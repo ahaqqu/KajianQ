@@ -533,4 +533,111 @@ run("RagStore admin contract (real Postgres)", () => {
     );
     expect(page.rows.map((row) => row.messageId)).toContain(seeded.messageId);
   });
+
+  /**
+   * The feedback queue's real-Postgres contract: the read joins the report to the answer
+   * it names (the transcript's question and answer), and a decision is written in place.
+   * A report whose trace is gone still lists, with empty content — the queue is an audit
+   * surface, so a row it cannot decorate must not vanish from it.
+   */
+  describe("feedback review queue", () => {
+    it("lists a report with the answer it names and records a decision", async () => {
+      if (!URL || !DISPOSABLE) return;
+      const seeded = await seedAnswer({
+        question: "Apa arti istilah ini?",
+        answer: "Istilah ini dijelaskan pada bagian pertama.",
+        trace: twoCallTrace(),
+      });
+      const session = await Effect.runPromise(store.createSession());
+      const id = await Effect.runPromise(
+        store.insertFeedback({
+          messageId: seeded.messageId,
+          userId: session.userId,
+          rating: -1,
+          anchorType: "citation",
+          anchorId: "vol. 2, p. 14",
+          category: "wrong_citation",
+          freeText: "the note flags the wrong passage",
+        }),
+      );
+
+      const page = await Effect.runPromise(
+        store.listAdminFeedback({ status: "pending" }, { limit: 50, offset: 0 }),
+      );
+      const row = page.rows.find((candidate) => candidate.id === id);
+      expect(row?.question).toBe("Apa arti istilah ini?");
+      expect(row?.answer).toContain("dijelaskan pada bagian pertama");
+      expect(row?.anchorId).toBe("vol. 2, p. 14");
+      expect(row?.status).toBe("pending");
+
+      // The header is the whole queue: this report is pending, its reason is counted,
+      // and the oldest pending timestamp is a real instant rather than null.
+      const before = await Effect.runPromise(
+        store.adminFeedbackSummary({ status: "pending", windowDays: 30 }),
+      );
+      expect(before.total).toBeGreaterThanOrEqual(1);
+      expect(before.byStatus.pending).toBeGreaterThanOrEqual(1);
+      expect(before.byCategory.wrong_citation).toBeGreaterThanOrEqual(1);
+      expect(before.oldestAt).not.toBeNull();
+      expect(before.reportedInWindow).toBeGreaterThanOrEqual(1);
+
+      const rejected = await Effect.runPromise(
+        store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
+      );
+      expect(rejected?.status).toBe("rejected");
+      expect(rejected?.reviewReason).toBe("the user misread the citation");
+      expect(rejected?.reviewedAt).toBeGreaterThan(0);
+
+      // Re-deciding is allowed and the newest decision wins.
+      const accepted = await Effect.runPromise(
+        store.reviewFeedback({ id, status: "accepted", reason: null }),
+      );
+      expect(accepted?.status).toBe("accepted");
+      expect(accepted?.reviewReason).toBeNull();
+
+      // Accepting moves exactly this report: pending loses one, accepted gains one,
+      // and the reason breakdown stops counting it.
+      const after = await Effect.runPromise(
+        store.adminFeedbackSummary({ status: "pending", windowDays: 30 }),
+      );
+      // The record is sparse: a state no report is in has no key at all, so the
+      // absent states read as zero here exactly as the API projects them.
+      expect(after.byStatus.pending ?? 0).toBe((before.byStatus.pending ?? 0) - 1);
+      expect(after.byStatus.accepted ?? 0).toBe((before.byStatus.accepted ?? 0) + 1);
+      expect(after.byCategory.wrong_citation ?? 0).toBe(
+        (before.byCategory.wrong_citation ?? 0) - 1,
+      );
+    });
+
+    it("reopens a decided report on a repeat submission and clears the decision", async () => {
+      if (!URL || !DISPOSABLE) return;
+      const seeded = await seedAnswer({
+        question: "Apa arti istilah ini?",
+        answer: "Istilah ini dijelaskan pada bagian pertama.",
+        trace: twoCallTrace(),
+      });
+      const session = await Effect.runPromise(store.createSession());
+      const feedback = {
+        messageId: seeded.messageId,
+        userId: session.userId,
+        rating: -1,
+        anchorType: "citation",
+        anchorId: "vol. 2, p. 14",
+        category: "wrong_citation",
+        freeText: "the note flags the wrong passage",
+      } as const;
+      const id = await Effect.runPromise(store.insertFeedback(feedback));
+      await Effect.runPromise(
+        store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
+      );
+
+      // The reader reports the same element again: the report resurfaces for the next
+      // sweep, and the decided row's verdict must not survive the reopen.
+      expect(await Effect.runPromise(store.insertFeedback(feedback))).toBe(id);
+      const reopened = await Effect.runPromise(store.getAdminFeedback(id));
+      expect(reopened?.status).toBe("pending");
+      expect(reopened?.reviewedAt).toBeNull();
+      expect(reopened?.reviewReason).toBeNull();
+    });
+  });
 });

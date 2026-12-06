@@ -247,6 +247,10 @@ export function createMemoryRagStore(): RagStore & MemoryStoreIntrospection {
     cleanupExpiredSessions: authMethods.cleanupExpiredSessions,
     insertFeedback: feedbackMethods.insertFeedback,
     getAnswerFeedbackTarget: feedbackMethods.getAnswerFeedbackTarget,
+    listAdminFeedback: feedbackMethods.listAdminFeedback,
+    getAdminFeedback: feedbackMethods.getAdminFeedback,
+    reviewFeedback: feedbackMethods.reviewFeedback,
+    adminFeedbackSummary: feedbackMethods.adminFeedbackSummary,
   };
 
   return {

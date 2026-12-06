@@ -40,6 +40,39 @@ async function storeWithOneAnswer() {
   return { store, chatRowId };
 }
 
+describe("memory RagStore feedback upsert reopens a decided report", () => {
+  it("clears the decision when the same element is reported again", async () => {
+    const store = createMemoryRagStore();
+    const input = {
+      messageId: TRACE_MESSAGE_ID,
+      userId: "user-1",
+      rating: -1 as const,
+      anchorType: "citation",
+      anchorId: "vol. 2, p. 14",
+      category: "wrong_citation",
+      freeText: "the note flags the wrong passage",
+    };
+    const id = await Effect.runPromise(store.insertFeedback(input));
+    await Effect.runPromise(
+      store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
+    );
+    const decided = await Effect.runPromise(store.getAdminFeedback(id));
+    expect(decided?.status).toBe("rejected");
+
+    // The same (user, answer, element) is reported again: the row keeps its id and
+    // resurfaces for the next sweep, with no verdict left on it.
+    const again = await Effect.runPromise(
+      store.insertFeedback({ ...input, freeText: "reported again" }),
+    );
+    expect(again).toBe(id);
+    const reopened = await Effect.runPromise(store.getAdminFeedback(id));
+    expect(reopened?.status).toBe("pending");
+    expect(reopened?.reviewedAt).toBeNull();
+    expect(reopened?.reviewReason).toBeNull();
+    expect(reopened?.freeText).toBe("reported again");
+  });
+});
+
 describe("memory RagStore feedback target resolves either message-id arm by case", () => {
   it("finds the answer for an UPPERCASE spelling of the chat row id", async () => {
     const { store, chatRowId } = await storeWithOneAnswer();

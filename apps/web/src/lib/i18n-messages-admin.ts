@@ -6,11 +6,14 @@
  * operator's words: what was asked, what was answered, what it cost, and how to get
  * back to it — never a product promise.
  */
+import { adminFeedbackMessages } from "./i18n-messages-admin-feedback";
+
 export const adminMessages = {
   en: {
+    ...adminFeedbackMessages.en,
     adminTitle: "Trace browser",
     adminLead:
-      "Search the answers this deployment produced, read how each one was built, and download the stored trace. Reads are recorded in an append-only access log; the surface is read-only.",
+      "Search the answers this deployment produced, read how each one was built, and download the stored trace. Reads are recorded in an append-only access log; only the Models and Feedback tabs write.",
     adminPasswordLabel: "Admin password",
     adminSignIn: "Sign in",
     adminSignOut: "Sign out",
@@ -89,13 +92,14 @@ export const adminMessages = {
     adminModelsSaveFailed: "That save failed. Nothing changed.",
     adminCancel: "Cancel",
     adminReadOnlyNote:
-      "Trace browsing is read-only; the Models tab changes which provider answers.",
+      "Trace browsing is read-only; the Models and Feedback tabs change what the deployment records.",
     adminDeepLinkNote: "The address bar holds this answer's link — copy it to share the read.",
   },
   id: {
+    ...adminFeedbackMessages.id,
     adminTitle: "Penjelajah jejak",
     adminLead:
-      "Telusuri jawaban yang dihasilkan penerapan ini, baca bagaimana tiap jawaban disusun, dan unduh jejak yang tersimpan. Setiap pembacaan dicatat di log akses yang hanya bisa ditambah; permukaan ini hanya-baca.",
+      "Telusuri jawaban yang dihasilkan penerapan ini, baca bagaimana tiap jawaban disusun, dan unduh jejak yang tersimpan. Setiap pembacaan dicatat di log akses yang hanya bisa ditambah; hanya tab Model dan Masukan yang menulis.",
     adminPasswordLabel: "Kata sandi admin",
     adminSignIn: "Masuk",
     adminSignOut: "Keluar",
@@ -173,7 +177,8 @@ export const adminMessages = {
     adminModelsResetDone: "Dikembalikan ke bawaan katalog.",
     adminModelsSaveFailed: "Penyimpanan gagal. Tidak ada yang berubah.",
     adminCancel: "Batal",
-    adminReadOnlyNote: "Penjelajahan jejak hanya-baca; tab Model mengubah penyedia yang menjawab.",
+    adminReadOnlyNote:
+      "Penjelajahan jejak hanya-baca; tab Model dan Masukan mengubah apa yang dicatat penerapan ini.",
     adminDeepLinkNote: "Bilah alamat memuat tautan jawaban ini — salin untuk membagikan pembacaan.",
   },
 } as const;

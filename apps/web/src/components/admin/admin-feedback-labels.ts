@@ -1,0 +1,110 @@
+import type { AdminFeedbackItem } from "@app/contracts";
+import { t, type Locale, type MessageKey } from "../../lib/i18n";
+
+/**
+ * The feedback queue's human labels: one closed-vocabulary map per field, so a
+ * server value the UI has no sentence for is a typecheck failure rather than a
+ * blank cell. The copy itself lives in `i18n-messages-admin-feedback`; this module
+ * only decides which key a wire value reads as.
+ *
+ * The filter descriptors live here too: the queue's three filters and the queue's
+ * labels are the same closed vocabularies, so both are derived from these maps and
+ * the two cannot drift apart.
+ */
+type Status = AdminFeedbackItem["status"];
+type Rating = AdminFeedbackItem["rating"];
+type Category = NonNullable<AdminFeedbackItem["category"]>;
+type AnchorType = AdminFeedbackItem["anchorType"];
+
+const STATUS_KEYS: { [S in Status]: MessageKey } = {
+  pending: "adminFeedbackStatus_pending",
+  accepted: "adminFeedbackStatus_accepted",
+  rejected: "adminFeedbackStatus_rejected",
+};
+
+const CATEGORY_KEYS: { [C in Category]: MessageKey } = {
+  wrong_citation: "adminFeedbackCategory_wrong_citation",
+  irrelevant_chunk: "adminFeedbackCategory_irrelevant_chunk",
+  bad_machine_translation: "adminFeedbackCategory_bad_machine_translation",
+  questionable_grade: "adminFeedbackCategory_questionable_grade",
+};
+
+/** A thumb's own words are the product's words for the same two verdicts. */
+const RATING_KEYS: { [R in Rating]: MessageKey } = {
+  up: "feedbackUp",
+  down: "feedbackDown",
+};
+
+const ANCHOR_KEYS: { [A in AnchorType]: MessageKey } = {
+  answer: "adminFeedbackAnchor_answer",
+  chunk: "adminFeedbackAnchor_chunk",
+  citation: "adminFeedbackAnchor_citation",
+  translation: "adminFeedbackAnchor_translation",
+  grade: "adminFeedbackAnchor_grade",
+  chain: "adminFeedbackAnchor_chain",
+};
+
+export function feedbackStatusLabel(locale: Locale, status: Status): string {
+  return t(locale, STATUS_KEYS[status]);
+}
+
+/** A thumb carries no category; the column still says so rather than blanking. */
+export function feedbackCategoryLabel(locale: Locale, category: Category | null): string {
+  return category === null
+    ? t(locale, "adminFeedbackCategoryNone")
+    : t(locale, CATEGORY_KEYS[category]);
+}
+
+export function feedbackRatingLabel(locale: Locale, rating: Rating): string {
+  return t(locale, RATING_KEYS[rating]);
+}
+
+export function feedbackAnchorLabel(locale: Locale, anchorType: AnchorType): string {
+  return t(locale, ANCHOR_KEYS[anchorType]);
+}
+
+export type FeedbackFilterName = "status" | "category" | "rating";
+
+type FeedbackFilterOption = { value: string; labelKey: MessageKey };
+
+export type FeedbackFilter = {
+  name: FeedbackFilterName;
+  labelKey: MessageKey;
+  /** The unfiltered choice first: "" never reaches the wire. */
+  options: readonly FeedbackFilterOption[];
+};
+
+function optionsOf(keys: { [value: string]: MessageKey }): readonly FeedbackFilterOption[] {
+  return [
+    { value: "", labelKey: "adminAny" },
+    ...Object.entries(keys).map(([value, labelKey]) => ({ value, labelKey })),
+  ];
+}
+
+export const FEEDBACK_FILTERS: readonly FeedbackFilter[] = [
+  {
+    name: "status",
+    labelKey: "adminFeedbackStatusFilter",
+    options: optionsOf(STATUS_KEYS),
+  },
+  {
+    name: "category",
+    labelKey: "adminFeedbackCategoryFilter",
+    options: optionsOf(CATEGORY_KEYS),
+  },
+  {
+    name: "rating",
+    labelKey: "adminFeedbackRatingFilter",
+    options: optionsOf(RATING_KEYS),
+  },
+];
+
+/** A breakdown key from the server: a category the labels know, the `"none"` bucket,
+ * or a reason class this build has no sentence for — which reads as "Other" rather
+ * than as a raw column value. */
+export function feedbackCategoryKeyLabel(locale: Locale, key: string): string {
+  if (key === "none") return t(locale, "adminFeedbackCategoryNone");
+  return key in CATEGORY_KEYS
+    ? t(locale, CATEGORY_KEYS[key as Category])
+    : t(locale, "adminFeedbackCategoryOther");
+}

@@ -4,6 +4,7 @@ import {
   ModelPriceSchema,
   traceProviderCalls,
   type AdminCallModelMatch,
+  type AdminFeedbackPassage,
   type AdminTraceCall,
   type AdminTraceDetail,
   type AdminTraceList,
@@ -19,6 +20,7 @@ import * as v from "valibot";
 import {
   chunkFetcher,
   chunksByIdOrEmpty,
+  citedPassagesOf,
   citedSourcesOf,
   deriveTraceFrame,
   traceChunkIds,
@@ -180,6 +182,10 @@ export function adminTraceCallOf(
  * per-call rows are one arithmetic: a total can never disagree with the calls it
  * claims to sum. The mirror half is additive: it never replaces a recorded cost, it
  * explains which mirrored price reproduces it.
+ *
+ * It returns the cited sources' passages beside the detail. They come from the same
+ * chunk read the frame is built from, so the export that ships the text offline pays
+ * no second read, and the source list and the passages always describe one set.
  */
 export async function adminTraceDetail(input: {
   row: AdminTraceRow;
@@ -188,7 +194,7 @@ export async function adminTraceDetail(input: {
   modelConfigs: readonly ModelConfigRecord[];
   fetchChunks: CitationChunkSource;
   warn: Warn;
-}): Promise<AdminTraceDetail> {
+}): Promise<{ detail: AdminTraceDetail; passages: Record<string, AdminFeedbackPassage> }> {
   const { row, trace } = input;
   const chunksById = await chunksByIdOrEmpty({
     ids: traceChunkIds(trace),
@@ -214,9 +220,12 @@ export async function adminTraceDetail(input: {
     }),
   );
   return {
-    ...adminTraceItemOf(row),
-    calls: traceProviderCalls(trace).map((call) => adminTraceCallOf(call, input.modelConfigs)),
-    frame,
+    detail: {
+      ...adminTraceItemOf(row),
+      calls: traceProviderCalls(trace).map((call) => adminTraceCallOf(call, input.modelConfigs)),
+      frame,
+    },
+    passages: citedPassagesOf(sources, chunksById),
   };
 }
 
@@ -225,7 +234,13 @@ export async function adminTraceDetail(input: {
  * `unreadable` is a mirror row whose payload this contract cannot read: the mirror
  * names the requested model, so the detail refuses rather than reporting it absent. */
 export type AdminTraceLookup =
-  | { kind: "found"; detail: AdminTraceDetail; trace: Trace }
+  | {
+      kind: "found";
+      detail: AdminTraceDetail;
+      trace: Trace;
+      /** The cited sources' passages, for the export that ships the text offline. */
+      passages: Record<string, AdminFeedbackPassage>;
+    }
   | { kind: "missing" }
   | { kind: "unparseable" }
   | { kind: "unreadable"; key: string };
@@ -252,14 +267,14 @@ export async function adminTracePayload(input: {
   }
   if (record === null) return { kind: "missing" };
   try {
-    const detail = await adminTraceDetail({
+    const { detail, passages } = await adminTraceDetail({
       row: record.row,
       trace: record.trace,
       modelConfigs: input.modelConfigs,
       fetchChunks: chunkFetcher(input.store.fullStore, input.store.runStore),
       warn: input.warn,
     });
-    return { kind: "found", detail, trace: record.trace };
+    return { kind: "found", detail, trace: record.trace, passages };
   } catch (err) {
     if (err instanceof ModelConfigPayloadError) return { kind: "unreadable", key: err.key };
     throw err;

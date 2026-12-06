@@ -134,7 +134,13 @@ export function postgresTraceMethods(
           DO UPDATE SET
             rating = EXCLUDED.rating,
             free_text = EXCLUDED.free_text,
+            -- A repeat submission is the reader reporting again: it reopens the report
+            -- for the next sweep, and the operator's decision goes with the state it
+            -- belonged to. Clearing both columns in the same statement is what keeps a
+            -- pending row from carrying a verdict nobody can act on.
             status = EXCLUDED.status,
+            reviewed_at = NULL,
+            review_reason = NULL,
             created_at = now()
           RETURNING id
         ` as Promise<{ id: string }[]>,

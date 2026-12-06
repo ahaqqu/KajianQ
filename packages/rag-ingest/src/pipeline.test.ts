@@ -128,6 +128,24 @@ function fakeStore() {
     getAnswerFeedbackTarget() {
       return Effect.succeed(null);
     },
+    listAdminFeedback() {
+      return Effect.succeed({ rows: [], total: 0 });
+    },
+    getAdminFeedback() {
+      return Effect.succeed(null);
+    },
+    adminFeedbackSummary() {
+      return Effect.succeed({
+        total: 0,
+        byStatus: {},
+        byCategory: {},
+        oldestAt: null,
+        reportedInWindow: 0,
+      });
+    },
+    reviewFeedback() {
+      return Effect.succeed(null);
+    },
     // The admin reads are not part of ingestion's surface: this fake only has to
     // satisfy the seam.
     recordAdminAccess() {

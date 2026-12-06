@@ -1,9 +1,17 @@
 import {
+  AdminFeedbackExportSchema,
+  AdminFeedbackItemSchema,
+  AdminFeedbackListSchema,
+  AdminFeedbackSummarySchema,
   AdminModelConfigSchema,
   AdminModelTestResultSchema,
   AdminSessionSchema,
   AdminTraceListSchema,
   AdminTraceDetailSchema,
+  type AdminFeedbackItem,
+  type AdminFeedbackList,
+  type AdminFeedbackSummary,
+  type AdminFeedbackReview,
   type AdminModelConfig,
   type AdminModelConfigUpdate,
   type AdminModelTestRequest,
@@ -129,16 +137,31 @@ export type AdminTraceQuery = {
   pageSize?: string;
 };
 
-export async function fetchAdminTraces(
-  query: AdminTraceQuery,
-  signal?: AbortSignal,
-): Promise<AdminTraceList> {
+/** The queue's filter and page, as URL values: the server parses and validates
+ * them. An empty value means "not filtered", so it is never sent. */
+export type AdminFeedbackQuery = {
+  status?: string;
+  category?: string;
+  rating?: string;
+  page?: string;
+  pageSize?: string;
+};
+
+/** Every set dimension as a URL parameter, absent or empty ones omitted: the server
+ * reads an absent parameter as its default, which "" is not. */
+function querySuffix(query: Record<string, string | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== "") params.set(key, value);
   }
-  const suffix = params.size === 0 ? "" : `?${params.toString()}`;
-  const response = await adminRequest(`/traces${suffix}`, { signal });
+  return params.size === 0 ? "" : `?${params.toString()}`;
+}
+
+export async function fetchAdminTraces(
+  query: AdminTraceQuery,
+  signal?: AbortSignal,
+): Promise<AdminTraceList> {
+  const response = await adminRequest(`/traces${querySuffix(query)}`, { signal });
   return parseBody(response, AdminTraceListSchema);
 }
 
@@ -198,4 +221,76 @@ export async function testAdminModelCandidate(
     csrf: csrfToken,
   });
   return parseBody(response, AdminModelTestResultSchema);
+}
+
+/** One page of the review queue, filtered and paged by the server. */
+export async function fetchAdminFeedback(
+  query: AdminFeedbackQuery,
+  signal?: AbortSignal,
+): Promise<AdminFeedbackList> {
+  const response = await adminRequest(`/feedback${querySuffix(query)}`, { signal });
+  return parseBody(response, AdminFeedbackListSchema);
+}
+
+/** The queue's aggregate: what is waiting, by state and by reason, over the whole
+ * queue rather than the page on screen. */
+export async function fetchAdminFeedbackSummary(
+  signal?: AbortSignal,
+): Promise<AdminFeedbackSummary> {
+  const response = await adminRequest("/feedback/summary", { signal });
+  return parseBody(response, AdminFeedbackSummarySchema);
+}
+
+/** Record the operator's decision. The answer is the updated row, so the caller
+ * re-renders from the server's state rather than from its draft. */
+export async function reviewAdminFeedback(
+  csrfToken: string,
+  id: string,
+  review: AdminFeedbackReview,
+): Promise<AdminFeedbackItem> {
+  const response = await adminRequest(`/feedback/${encodeURIComponent(id)}/review`, {
+    method: "POST",
+    body: review,
+    csrf: csrfToken,
+  });
+  return parseBody(response, AdminFeedbackItemSchema);
+}
+
+/** The name the queue's own download falls back to when the server sends no name. */
+export const FEEDBACK_EXPORT_FALLBACK_NAME = "kajianq-feedback-export.json";
+
+/** The suggested filename in a `Content-Disposition` header, or the queue's own.
+ * Only the plain `filename` parameter is read: the route sends an ASCII name, so
+ * the RFC 5987 `filename*` form is not interpreted here. The result is a name,
+ * never a path. */
+export function exportFilenameOf(header: string | null): string {
+  const match = header === null ? null : /(?:^|;)\s*filename=(?:"([^"]*)"|([^;]*))/i.exec(header);
+  const name = (match?.[1] ?? match?.[2] ?? "").trim();
+  return name === "" ? FEEDBACK_EXPORT_FALLBACK_NAME : name.replace(/[\\/]/g, "_");
+}
+
+/**
+ * The export as the file the browser saves: the response's bytes, named by its
+ * `Content-Disposition`, plus the counts the document itself carries — the reports it
+ * holds and whether it is a partial view of the filtered set.
+ *
+ * The bytes are parsed against the shared contract before they become a file: a
+ * malformed export is an error the operator sees, never a document a reviewer
+ * would trust. The original text ships unmodified — the export is the artifact,
+ * so it is validated, not re-serialised.
+ */
+export async function fetchAdminFeedbackExport(
+  query: AdminFeedbackQuery,
+  signal?: AbortSignal,
+): Promise<{ filename: string; count: number; total: number; truncated: boolean; json: string }> {
+  const response = await adminRequest(`/feedback/export${querySuffix(query)}`, { signal });
+  const json = await response.text();
+  const parsed = v.parse(AdminFeedbackExportSchema, JSON.parse(json));
+  return {
+    filename: exportFilenameOf(response.headers.get("Content-Disposition")),
+    count: parsed.count,
+    total: parsed.total,
+    truncated: parsed.truncated,
+    json,
+  };
 }

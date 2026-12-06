@@ -133,7 +133,15 @@ and reclaimed by a retention window.
    every provider call it made, each call's model identity and configured-price
    consistency, and the stored trace as a JSON download. The recorded cost stays the
    figure shown; the registry explains it and never replaces it.
-2. **Feedback queue** — accept or reject; accepted items become Golden Set cases.
+2. **Feedback queue** — a manual, periodic sweep. An operator records accept or
+   reject, a rejection carrying its reason; the record is a decision, not an action.
+   A header counts the whole queue by state and, for the pending reports, by reason,
+   with the oldest one's age — so the operator sees the backlog before filtering it.
+   The queue exports the reports with the answer and trace each one names, so the
+   reviewer — a human or an agent, working offline — can read the evidence and return
+   recommendations. Nothing on this path promotes a report, calls a model, or edits
+   the Golden Set; a curated question reaches it the way every question does, by a
+   recorded curation change.
 3. **Harness results viewer** — benchmark and eval runs, trends, model comparisons (the harness itself is CLI). Prompt and model configuration stay in files, reviewed via PRs — no UI editing in v1.
 
 ### 3.7 Integration testing (real)
