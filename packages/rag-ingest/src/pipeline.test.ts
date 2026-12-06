@@ -134,6 +134,15 @@ function fakeStore() {
     getAdminFeedback() {
       return Effect.succeed(null);
     },
+    adminFeedbackSummary() {
+      return Effect.succeed({
+        total: 0,
+        byStatus: {},
+        byCategory: {},
+        oldestPendingAt: null,
+        reportedLast30Days: 0,
+      });
+    },
     reviewFeedback() {
       return Effect.succeed(null);
     },

@@ -146,6 +146,7 @@ describe("the feedback queue is behind the admin credential", () => {
 
     for (const [method, path] of [
       ["GET", `${ADMIN_API_PREFIX}/feedback`],
+      ["GET", `${ADMIN_API_PREFIX}/feedback/summary`],
       ["GET", `${ADMIN_API_PREFIX}/feedback/export`],
       ["POST", `${ADMIN_API_PREFIX}/feedback/${crypto.randomUUID()}/review`],
     ] as const) {
@@ -247,6 +248,62 @@ describe("the queue lists reports", () => {
       env,
     );
     expect(invalid.status).toBe(400);
+  });
+});
+
+describe("the queue's header", () => {
+  it("counts the whole queue, not the page on screen", async () => {
+    const store = createMemoryRagStore();
+    currentStore = store;
+    await seedReport(store);
+    const acceptedId = await seedReport(store);
+    await runStoreEffect(
+      store.reviewFeedback({ id: acceptedId, status: "accepted", reason: null }),
+    );
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback/summary`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      total: number;
+      byStatus: { pending: number; accepted: number; rejected: number };
+      pendingByCategory: Record<string, number>;
+      oldestPendingAt: number | null;
+      reportedLast30Days: number;
+    };
+    expect(body.total).toBe(2);
+    expect(body.byStatus).toEqual({ pending: 1, accepted: 1, rejected: 0 });
+    expect(body.pendingByCategory).toEqual({ wrong_citation: 1 });
+    expect(body.oldestPendingAt).toBeGreaterThan(0);
+    expect(body.reportedLast30Days).toBe(2);
+  });
+
+  it("answers an empty inbox with no oldest report", async () => {
+    currentStore = createMemoryRagStore();
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback/summary`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      total: number;
+      byStatus: { pending: number };
+      oldestPendingAt: number | null;
+    };
+    expect(body.total).toBe(0);
+    expect(body.byStatus.pending).toBe(0);
+    expect(body.oldestPendingAt).toBeNull();
   });
 });
 

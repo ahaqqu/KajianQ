@@ -250,6 +250,7 @@ export function createMemoryRagStore(): RagStore & MemoryStoreIntrospection {
     listAdminFeedback: feedbackMethods.listAdminFeedback,
     getAdminFeedback: feedbackMethods.getAdminFeedback,
     reviewFeedback: feedbackMethods.reviewFeedback,
+    adminFeedbackSummary: feedbackMethods.adminFeedbackSummary,
   };
 
   return {

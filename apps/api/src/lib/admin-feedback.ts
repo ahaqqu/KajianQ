@@ -1,16 +1,23 @@
 import {
   AdminFeedbackExportSchema,
   AdminFeedbackListSchema,
+  AdminFeedbackSummarySchema,
   AdminFeedbackQuerySchema,
   AdminFeedbackReviewSchema,
   type AdminFeedbackExport,
   type AdminFeedbackExportItem,
   type AdminFeedbackItem,
   type AdminFeedbackList,
+  type AdminFeedbackSummary,
   type AdminFeedbackQuery,
   type AdminFeedbackReview,
 } from "@app/contracts";
-import type { AdminAccessSummary, AdminFeedbackFilter, AdminFeedbackRow } from "@app/infra";
+import type {
+  AdminAccessSummary,
+  AdminFeedbackFilter,
+  AdminFeedbackRow,
+  AdminFeedbackSummaryRow,
+} from "@app/infra";
 import * as v from "valibot";
 import { isTraceRowId } from "./admin-query";
 import type { AdminReadPlan } from "./admin-route";
@@ -25,6 +32,10 @@ import type { AdminReadPlan } from "./admin-route";
  * never the value. The row a detail read or a review names is recorded as the opaque
  * id, exactly as the trace routes record theirs.
  */
+
+/** The state the queue treats as its inbox. Named here, in the layer that owns the
+ * product's vocabulary, and passed to the store so the engine carries none of it. */
+export const QUEUE_PENDING_STATUS = "pending";
 
 export const ADMIN_FEEDBACK_EXPORT_DEFAULT = 50;
 export const ADMIN_FEEDBACK_EXPORT_MAX = 100;
@@ -174,5 +185,28 @@ export function adminFeedbackExportOf(input: {
     generatedAt: input.generatedAt,
     count: input.items.length,
     items: [...input.items],
+  });
+}
+
+/** The header's plan: nothing to parse, and the log records that an unfiltered
+ * aggregate ran — no dimension, no row id, and certainly no content. */
+export function feedbackSummaryPlan(): AdminReadPlan<null> {
+  return { summary: { textSearch: false }, read: null };
+}
+
+/** The store's aggregate onto the wire shape. The three state names live here, not
+ * in the engine, and a status the product does not know is simply not one of the
+ * three counters it publishes. */
+export function adminFeedbackSummaryOf(row: AdminFeedbackSummaryRow): AdminFeedbackSummary {
+  return v.parse(AdminFeedbackSummarySchema, {
+    total: row.total,
+    byStatus: {
+      pending: row.byStatus[QUEUE_PENDING_STATUS] ?? 0,
+      accepted: row.byStatus.accepted ?? 0,
+      rejected: row.byStatus.rejected ?? 0,
+    },
+    pendingByCategory: row.byCategory,
+    oldestPendingAt: row.oldestPendingAt,
+    reportedLast30Days: row.reportedLast30Days,
   });
 }

@@ -22,6 +22,7 @@ Feature: Admin feedback review queue
     And I sign in with the admin password
     And I open the feedback tab
     Then I see the pending report with its category and question
+    And the summary shows one report waiting
     When I accept the report with the note "confirmed on the trace"
     Then the report shows as accepted
 

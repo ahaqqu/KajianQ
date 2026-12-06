@@ -6,4 +6,5 @@
 export { AdminFeedbackDetail } from "./AdminFeedbackDetail";
 export { AdminFeedbackExport } from "./AdminFeedbackExport";
 export { AdminFeedbackRow } from "./AdminFeedbackRow";
+export { AdminFeedbackSummary } from "./AdminFeedbackSummary";
 export { FEEDBACK_FILTERS } from "./admin-feedback-labels";

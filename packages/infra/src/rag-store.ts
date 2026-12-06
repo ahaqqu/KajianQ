@@ -284,6 +284,7 @@ export type {
   AdminFeedbackFilter,
   AdminFeedbackPage,
   AdminFeedbackRow,
+  AdminFeedbackSummaryRow,
   AnswerFeedbackTarget,
   FeedbackInsert,
   FeedbackReviewInput,

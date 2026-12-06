@@ -1,10 +1,13 @@
 import {
   adminFeedbackItemOf,
   adminFeedbackListOf,
+  adminFeedbackSummaryOf,
   feedbackDetailPlan,
   feedbackListPlan,
   feedbackReviewPlan,
   feedbackStoreFilter,
+  feedbackSummaryPlan,
+  QUEUE_PENDING_STATUS,
 } from "../lib/admin-feedback";
 import { serveFeedbackExport } from "../lib/admin-feedback-export";
 import { withAdminRead } from "../lib/admin-route";
@@ -42,6 +45,16 @@ export const adminFeedbackRoutes = newRouter()
     );
     c.header("Cache-Control", "no-store");
     return c.json(adminFeedbackListOf({ rows: result.rows, query, total: result.total }));
+  })
+  .get("/feedback/summary", async (c): Promise<Response> => {
+    const context = await withAdminRead(c, "feedback.summary", feedbackSummaryPlan);
+    if (context instanceof Response) return context;
+
+    const summary = await context.store.runStore(
+      context.store.fullStore.adminFeedbackSummary(QUEUE_PENDING_STATUS),
+    );
+    c.header("Cache-Control", "no-store");
+    return c.json(adminFeedbackSummaryOf(summary));
   })
   .get("/feedback/export", (c) => serveFeedbackExport(c))
   .get("/feedback/:id", async (c): Promise<Response> => {

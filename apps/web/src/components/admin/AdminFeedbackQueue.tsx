@@ -6,6 +6,7 @@ import {
   AdminFeedbackDetail,
   AdminFeedbackExport,
   AdminFeedbackRow,
+  AdminFeedbackSummary,
   FEEDBACK_FILTERS,
 } from "./admin-feedback-parts";
 
@@ -55,6 +56,8 @@ export function AdminFeedbackQueue({
   return (
     <section className="space-y-4">
       <p className="max-w-3xl text-sm text-muted-foreground">{t(locale, "adminFeedbackLead")}</p>
+
+      <AdminFeedbackSummary locale={locale} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-4">
@@ -194,6 +197,8 @@ export function AdminFeedbackQueue({
                       },
                 );
                 void queryClient.invalidateQueries({ queryKey: ["admin-feedback"] });
+                // The header counts the whole queue, so a decision moves it too.
+                void queryClient.invalidateQueries({ queryKey: ["admin-feedback-summary"] });
               }}
             />
           )}

@@ -82,6 +82,24 @@ async function stubFeedbackQueue(page: Page): Promise<void> {
       });
       return;
     }
+    if (last === "summary") {
+      // The header counts the whole queue, from the same state the list answers with.
+      const pending = current.status === "pending" ? 1 : 0;
+      await route.fulfill({
+        json: {
+          total: 1,
+          byStatus: {
+            pending,
+            accepted: current.status === "accepted" ? 1 : 0,
+            rejected: 0,
+          },
+          pendingByCategory: pending === 1 ? { wrong_citation: 1 } : {},
+          oldestPendingAt: pending === 1 ? current.createdAt : null,
+          reportedLast30Days: 1,
+        },
+      });
+      return;
+    }
     if (last === "review") {
       const body = route.request().postDataJSON() as {
         status: "accepted" | "rejected";
@@ -121,6 +139,13 @@ Then("I see the pending report with its category and question", async ({ page })
   await expect(page.getByTestId(`admin-feedback-status-${REPORT_ID}`)).toHaveText("Menunggu");
   await expect(row).toContainText("Sitasi salah");
   await expect(row).toContainText("What does this term mean?");
+});
+
+Then("the summary shows one report waiting", async ({ page }) => {
+  const tile = page.getByTestId("admin-feedback-summary-pending");
+  await expect(tile).toContainText("Menunggu");
+  await expect(tile).toContainText("1");
+  await expect(page.getByTestId("admin-feedback-summary-age")).toContainText("Tertua menunggu");
 });
 
 When("I open the pending report", async ({ page }) => {

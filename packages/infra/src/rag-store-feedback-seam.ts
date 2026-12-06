@@ -82,6 +82,27 @@ export type FeedbackReviewInput = {
   reason: string | null;
 };
 
+/**
+ * The queue's aggregate, for the header the operator reads before filtering: the
+ * whole queue, never the page on screen.
+ *
+ * The state and reason vocabularies are the caller's, not the engine's: statuses come
+ * back as a record keyed by whatever the column holds, and the reason breakdown is
+ * scoped to the state the caller named (`pending`, in the product). A report with no
+ * category is counted under `"none"`, so the breakdown always sums to that state's
+ * total instead of quietly dropping uncategorised reports.
+ */
+export type AdminFeedbackSummaryRow = {
+  total: number;
+  byStatus: Record<string, number>;
+  /** Stored category (`"none"` when absent) → count, for the named state only. */
+  byCategory: Record<string, number>;
+  /** Epoch ms of the oldest report in the named state, or null when none. */
+  oldestPendingAt: number | null;
+  /** Reports created in the last 30 days, in any state. */
+  reportedLast30Days: number;
+};
+
 export interface RagStoreFeedback {
   /** Persist one feedback row (anonymous thumb or trace-anchored flag) against
    * an answer message and return the id of the stored row. What a repeat
@@ -111,4 +132,9 @@ export interface RagStoreFeedback {
   /** Record the operator's decision on a report. The row is updated in place; a
    * report already decided can be re-decided, and the newest decision wins. */
   reviewFeedback(input: FeedbackReviewInput): Effect.Effect<AdminFeedbackRow | null, StoreError>;
+
+  /** The queue's counts, over every report: the header the operator sees before any
+   * filter is applied. `pendingStatus` names the state whose age and reason
+   * breakdown are reported, so the engine carries no state vocabulary of its own. */
+  adminFeedbackSummary(pendingStatus: string): Effect.Effect<AdminFeedbackSummaryRow, StoreError>;
 }

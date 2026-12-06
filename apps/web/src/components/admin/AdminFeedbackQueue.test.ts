@@ -83,6 +83,24 @@ function stubFeedbackApi({
         },
       );
     }
+    if (href.startsWith("/v1/admin/feedback/summary")) {
+      // The header counts the whole queue, so it is derived from the same state the
+      // list answers with: accepting a report must move both.
+      const count = (status: Report["status"]) =>
+        list.items.filter((item) => item.status === status).length;
+      const pending = count("pending");
+      return Response.json({
+        total: list.items.length,
+        byStatus: {
+          pending,
+          accepted: count("accepted"),
+          rejected: count("rejected"),
+        },
+        pendingByCategory: pending === 0 ? {} : { wrong_citation: pending },
+        oldestPendingAt: pending === 0 ? null : 1_700_000_000_000,
+        reportedLast30Days: list.items.length,
+      });
+    }
     if (method === "POST" && /\/v1\/admin\/feedback\/[^/]+\/review$/.test(href)) {
       if (failReview) return Response.json({ error: "invalid_request" }, { status: 400 });
       const body = JSON.parse(String(init?.body)) as {
@@ -175,6 +193,33 @@ describe("admin feedback queue", () => {
     expect(within(detail).getByTestId("admin-feedback-open-trace").getAttribute("href")).toBe(
       `/admin?trace=${TRACE_ID}`,
     );
+  });
+
+  it("summarises the whole queue and moves the counts with a decision", async () => {
+    stubFeedbackApi();
+    await openQueue();
+
+    const pending = await screen.findByTestId("admin-feedback-summary-pending");
+    expect(within(pending).getByText("Menunggu")).toBeTruthy();
+    expect(within(pending).getByText("1")).toBeTruthy();
+    expect(screen.getByTestId("admin-feedback-summary-age").textContent).toContain(
+      "Tertua menunggu",
+    );
+    expect(screen.getByTestId("admin-feedback-summary-breakdown").textContent).toContain(
+      "Sitasi salah",
+    );
+
+    fireEvent.click(await screen.findByTestId(`admin-feedback-${REPORT_ID}`));
+    fireEvent.click(await screen.findByTestId("admin-feedback-accept"));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("admin-feedback-summary-pending")).getByText("0"),
+      ).toBeTruthy(),
+    );
+    expect(
+      within(screen.getByTestId("admin-feedback-summary-accepted")).getByText("1"),
+    ).toBeTruthy();
   });
 
   it("accepts with no reason and refetches the list to the accepted state", async () => {

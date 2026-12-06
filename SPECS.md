@@ -136,6 +136,8 @@ and reclaimed by a retention window.
    figure shown; the registry explains it and never replaces it.
 2. **Feedback queue** — a manual, periodic sweep. An operator records accept or
    reject, a rejection carrying its reason; the record is a decision, not an action.
+   A header counts the whole queue by state and, for the pending reports, by reason,
+   with the oldest one's age — so the operator sees the backlog before filtering it.
    The queue exports the reports with the answer and trace each one names, so the
    reviewer — a human or an agent, working offline — can read the evidence and return
    recommendations. Nothing on this path promotes a report, calls a model, or edits

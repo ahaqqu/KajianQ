@@ -3,6 +3,7 @@ import {
   type AdminFeedbackFilter,
   type AdminFeedbackPage,
   type AdminFeedbackRow,
+  type AdminFeedbackSummaryRow,
   type FeedbackReviewInput,
   type RagStore,
 } from "./rag-store";
@@ -133,7 +134,10 @@ function whereOf(filter: AdminFeedbackFilter): { text: string; params: unknown[]
 
 export function postgresFeedbackReviewMethods(
   sql: SqlRunner,
-): Pick<RagStore, "listAdminFeedback" | "getAdminFeedback" | "reviewFeedback"> {
+): Pick<
+  RagStore,
+  "listAdminFeedback" | "getAdminFeedback" | "reviewFeedback" | "adminFeedbackSummary"
+> {
   const getById = (id: string) =>
     Effect.map(
       sqlEffect(
@@ -190,6 +194,65 @@ export function postgresFeedbackReviewMethods(
 
     getAdminFeedback(id) {
       return getById(id);
+    },
+
+    adminFeedbackSummary(pendingStatus) {
+      // Three small aggregates, not one clever statement: each is a straight scan of
+      // a table the queue keeps small, and the reason breakdown is scoped to the
+      // state the caller named, so the engine never spells a state name.
+      const statuses = sqlEffect(
+        sql,
+        () =>
+          sql.query(
+            "SELECT status, COUNT(*)::double precision AS count FROM feedback GROUP BY status",
+            [],
+          ) as Promise<{ status: string; count: number | string }[]>,
+      );
+      const categories = sqlEffect(
+        sql,
+        () =>
+          sql.query(
+            `SELECT COALESCE(category, 'none') AS category, COUNT(*)::double precision AS count
+               FROM feedback WHERE status = $1 GROUP BY 1`,
+            [pendingStatus],
+          ) as Promise<{ category: string; count: number | string }[]>,
+      );
+      const totals = sqlEffect(
+        sql,
+        () =>
+          sql.query(
+            `SELECT COUNT(*)::double precision AS total,
+                    (extract(epoch FROM MIN(created_at) FILTER (WHERE status = $1)) * 1000)
+                      AS oldest_ms,
+                    (COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days'))
+                      ::double precision AS last30
+               FROM feedback`,
+            [pendingStatus],
+          ) as Promise<
+            { total: number | string; oldest_ms: number | string | null; last30: number | string }[]
+          >,
+      );
+      return Effect.map(
+        Effect.all({ statuses, categories, totals }),
+        ({ statuses: statusRows, categories: categoryRows, totals: totalRows }) => {
+          const [total] = totalRows;
+          const summary: AdminFeedbackSummaryRow = {
+            total: Math.round(num(total?.total ?? 0)),
+            byStatus: Object.fromEntries(
+              statusRows.map((row) => [row.status, Math.round(num(row.count))]),
+            ),
+            byCategory: Object.fromEntries(
+              categoryRows.map((row) => [row.category, Math.round(num(row.count))]),
+            ),
+            oldestPendingAt:
+              total?.oldest_ms === null || total?.oldest_ms === undefined
+                ? null
+                : Math.round(num(total.oldest_ms)),
+            reportedLast30Days: Math.round(num(total?.last30 ?? 0)),
+          };
+          return summary;
+        },
+      );
     },
 
     reviewFeedback(input: FeedbackReviewInput) {

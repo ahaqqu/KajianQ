@@ -63,6 +63,13 @@ export const adminFeedbackMessages = {
     adminFeedbackExportPartial:
       "The file holds {count} of {total} matching reports; narrow the filters to export the rest.",
     adminFeedbackExportFailed: "That export failed. Try again.",
+    adminFeedbackSummaryHeading: "Queue at a glance",
+    adminFeedbackSummaryEmpty: "The inbox is empty.",
+    adminFeedbackSummaryOldest: "Oldest pending: {days} days",
+    adminFeedbackSummaryLast30: "{count} new in the last 30 days",
+    adminFeedbackSummaryByReason: "Waiting by reason",
+    adminFeedbackSummaryFailed: "The summary could not be read; the queue below still works.",
+    adminFeedbackCategoryOther: "Other",
   },
   id: {
     adminTabFeedback: "Masukan",
@@ -119,5 +126,12 @@ export const adminFeedbackMessages = {
     adminFeedbackExportPartial:
       "Berkas berisi {count} dari {total} laporan yang cocok; persempit filter untuk mengekspor sisanya.",
     adminFeedbackExportFailed: "Ekspor itu gagal. Coba lagi.",
+    adminFeedbackSummaryHeading: "Ringkasan antrean",
+    adminFeedbackSummaryEmpty: "Antrean kosong.",
+    adminFeedbackSummaryOldest: "Tertua menunggu: {days} hari",
+    adminFeedbackSummaryLast30: "{count} baru dalam 30 hari terakhir",
+    adminFeedbackSummaryByReason: "Menunggu per alasan",
+    adminFeedbackSummaryFailed: "Ringkasan tidak dapat dibaca; antrean di bawah tetap berfungsi.",
+    adminFeedbackCategoryOther: "Lainnya",
   },
 } as const;

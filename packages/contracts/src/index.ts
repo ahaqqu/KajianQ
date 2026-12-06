@@ -255,6 +255,7 @@ export {
   AdminFeedbackQuerySchema,
   AdminFeedbackReviewSchema,
   AdminFeedbackStatusSchema,
+  AdminFeedbackSummarySchema,
   type AdminFeedbackAnchorType,
   type AdminFeedbackExport,
   type AdminFeedbackExportItem,
@@ -263,4 +264,5 @@ export {
   type AdminFeedbackQuery,
   type AdminFeedbackReview,
   type AdminFeedbackStatus,
+  type AdminFeedbackSummary,
 } from "./admin-feedback";

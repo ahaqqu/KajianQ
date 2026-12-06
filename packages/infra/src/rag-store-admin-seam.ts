@@ -33,6 +33,7 @@ export type AdminAccessRoute =
   | "model_config.write"
   | "model_config.test"
   | "feedback.list"
+  | "feedback.summary"
   | "feedback.detail"
   | "feedback.review"
   | "feedback.export";

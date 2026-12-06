@@ -78,6 +78,7 @@ export {
   type AdminFeedbackFilter,
   type AdminFeedbackPage,
   type AdminFeedbackRow,
+  type AdminFeedbackSummaryRow,
   type AlignedPairInsert,
   type AnswerFeedbackTarget,
   type ChatMessage,

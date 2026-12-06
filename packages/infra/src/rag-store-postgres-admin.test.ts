@@ -570,6 +570,15 @@ run("RagStore admin contract (real Postgres)", () => {
       expect(row?.anchorId).toBe("vol. 2, p. 14");
       expect(row?.status).toBe("pending");
 
+      // The header is the whole queue: this report is pending, its reason is counted,
+      // and the oldest pending timestamp is a real instant rather than null.
+      const before = await Effect.runPromise(store.adminFeedbackSummary("pending"));
+      expect(before.total).toBeGreaterThanOrEqual(1);
+      expect(before.byStatus.pending).toBeGreaterThanOrEqual(1);
+      expect(before.byCategory.wrong_citation).toBeGreaterThanOrEqual(1);
+      expect(before.oldestPendingAt).not.toBeNull();
+      expect(before.reportedLast30Days).toBeGreaterThanOrEqual(1);
+
       const rejected = await Effect.runPromise(
         store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
       );
@@ -583,6 +592,17 @@ run("RagStore admin contract (real Postgres)", () => {
       );
       expect(accepted?.status).toBe("accepted");
       expect(accepted?.reviewReason).toBeNull();
+
+      // Accepting moves exactly this report: pending loses one, accepted gains one,
+      // and the reason breakdown stops counting it.
+      const after = await Effect.runPromise(store.adminFeedbackSummary("pending"));
+      // The record is sparse: a state no report is in has no key at all, so the
+      // absent states read as zero here exactly as the API projects them.
+      expect(after.byStatus.pending ?? 0).toBe((before.byStatus.pending ?? 0) - 1);
+      expect(after.byStatus.accepted ?? 0).toBe((before.byStatus.accepted ?? 0) + 1);
+      expect(after.byCategory.wrong_citation ?? 0).toBe(
+        (before.byCategory.wrong_citation ?? 0) - 1,
+      );
     });
   });
 });

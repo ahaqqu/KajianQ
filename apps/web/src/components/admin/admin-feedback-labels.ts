@@ -98,3 +98,13 @@ export const FEEDBACK_FILTERS: readonly FeedbackFilter[] = [
     options: optionsOf(RATING_KEYS),
   },
 ];
+
+/** A breakdown key from the server: a category the labels know, the `"none"` bucket,
+ * or a reason class this build has no sentence for — which reads as "Other" rather
+ * than as a raw column value. */
+export function feedbackCategoryKeyLabel(locale: Locale, key: string): string {
+  if (key === "none") return t(locale, "adminFeedbackCategoryNone");
+  return key in CATEGORY_KEYS
+    ? t(locale, CATEGORY_KEYS[key as Category])
+    : t(locale, "adminFeedbackCategoryOther");
+}

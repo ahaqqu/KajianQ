@@ -131,3 +131,31 @@ export const AdminFeedbackExportSchema = v.object({
 });
 
 export type AdminFeedbackExport = v.InferOutput<typeof AdminFeedbackExportSchema>;
+
+/**
+ * What is waiting, for the queue's header: the state counts, where the pending
+ * reports cluster by reason class, how old the oldest one is, and how many arrived
+ * in the last 30 days.
+ *
+ * It is an **aggregate over the whole queue**, not over the page on screen — the
+ * list is filtered and paged, so a total computed from it would change as the
+ * operator clicked a filter. The reason breakdown is a record keyed by the stored
+ * category (`"none"` for a report with no category) rather than four named fields:
+ * a reason class the catalog does not know must still be counted, never dropped
+ * from a number the operator reads as "pending".
+ */
+export const AdminFeedbackSummarySchema = v.object({
+  total: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  byStatus: v.object({
+    pending: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    accepted: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    rejected: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
+  pendingByCategory: v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(0))),
+  /** Epoch ms of the oldest pending report, or null when the inbox is empty. */
+  oldestPendingAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  /** Reports created in the last 30 days, whatever their state. */
+  reportedLast30Days: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+
+export type AdminFeedbackSummary = v.InferOutput<typeof AdminFeedbackSummarySchema>;

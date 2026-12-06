@@ -46,6 +46,7 @@ export function memoryFeedbackMethods(
   | "listAdminFeedback"
   | "getAdminFeedback"
   | "reviewFeedback"
+  | "adminFeedbackSummary"
 > {
   return {
     insertFeedback(input: FeedbackInsert) {
@@ -142,6 +143,33 @@ export function memoryFeedbackMethods(
       });
     },
 
+    adminFeedbackSummary(pendingStatus) {
+      return Effect.sync(() => {
+        const rows = [...state.feedback.values()];
+        const byStatus: Record<string, number> = {};
+        const byCategory: Record<string, number> = {};
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        let oldest: number | null = null;
+        let last30 = 0;
+        for (const row of rows) {
+          const status = row.status ?? FEEDBACK_INITIAL_STATUS;
+          const createdAt = row.createdAt ?? 0;
+          byStatus[status] = (byStatus[status] ?? 0) + 1;
+          if (createdAt >= cutoff) last30 += 1;
+          if (status !== pendingStatus) continue;
+          const category = row.category ?? "none";
+          byCategory[category] = (byCategory[category] ?? 0) + 1;
+          if (oldest === null || createdAt < oldest) oldest = createdAt;
+        }
+        return {
+          total: rows.length,
+          byStatus,
+          byCategory,
+          oldestPendingAt: oldest,
+          reportedLast30Days: last30,
+        };
+      });
+    },
     reviewFeedback(input) {
       return Effect.sync(() => {
         const row = state.feedback.get(input.id);

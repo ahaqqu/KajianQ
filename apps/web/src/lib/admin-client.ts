@@ -2,6 +2,7 @@ import {
   AdminFeedbackExportSchema,
   AdminFeedbackItemSchema,
   AdminFeedbackListSchema,
+  AdminFeedbackSummarySchema,
   AdminModelConfigSchema,
   AdminModelTestResultSchema,
   AdminSessionSchema,
@@ -9,6 +10,7 @@ import {
   AdminTraceDetailSchema,
   type AdminFeedbackItem,
   type AdminFeedbackList,
+  type AdminFeedbackSummary,
   type AdminFeedbackReview,
   type AdminModelConfig,
   type AdminModelConfigUpdate,
@@ -228,6 +230,15 @@ export async function fetchAdminFeedback(
 ): Promise<AdminFeedbackList> {
   const response = await adminRequest(`/feedback${querySuffix(query)}`, { signal });
   return parseBody(response, AdminFeedbackListSchema);
+}
+
+/** The queue's aggregate: what is waiting, by state and by reason, over the whole
+ * queue rather than the page on screen. */
+export async function fetchAdminFeedbackSummary(
+  signal?: AbortSignal,
+): Promise<AdminFeedbackSummary> {
+  const response = await adminRequest("/feedback/summary", { signal });
+  return parseBody(response, AdminFeedbackSummarySchema);
 }
 
 /** Record the operator's decision. The answer is the updated row, so the caller
