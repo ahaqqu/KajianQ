@@ -129,6 +129,18 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     expect(texts("trace-reviewer-unscored")).toEqual(["tidak dinilai"]);
   });
 
+  it("renders a citation the screen could not attest as its own reason", () => {
+    renderTechnical(
+      withReviewer({ outcome: "escalate", reason: "no_passage", threshold: 0.5, items: [] }),
+    );
+
+    // The empty passage is a verdict of its own — not a low score and not the
+    // absence of a verdict — so the reader sees what the screen could not judge.
+    expect(texts("trace-reviewer-reason")).toEqual([
+      "Ada sitasi tanpa cuplikan sumber untuk dinilai",
+    ]);
+  });
+
   it("renders an unknown reason verbatim, never an empty line", () => {
     renderTechnical(
       withReviewer({
