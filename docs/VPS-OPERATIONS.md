@@ -332,15 +332,15 @@ value, its jobs read the other environment's box instead of failing by name — 
 **a superseded copy is removed rather than left.** Re-measure the split with
 `gh variable list` / `gh secret list`, with and without `--env`.
 
-| Kind   | Name                      | Scope             | Read by                                                                                                                                  |
-| ------ | ------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| var    | `VPS_HOST`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_HOST`) and the Staging tunnel                                                                          |
-| var    | `VPS_USER`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_USER`) and the Staging tunnel                                                                          |
-| var    | `VPS_ROOT`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_ROOT`, optional log label — §1.3)                                                                      |
-| var    | `VPS_PUBLIC_URL`          | `staging`, `prod` | the deploy smoke, and the Staging smoke, ZAP and Schemathesis steps                                                                      |
-| secret | `VPS_DEPLOY_SSH_KEY`      | `staging`, `prod` | the deploy job and the Staging tunnel — each at the scope it declares                                                                    |
-| secret | `STAGING_DATABASE_URL`    | repository        | the deploy job's migration preflight and the Staging Golden Set smoke — the VPS Postgres loopback URL **through the tunnel port** (§2.8) |
-| secret | `RATE_BYPASS_PRIVATE_KEY` | repository        | the Staging Schemathesis fuzz — the purpose-locked bypass token (ADR-0041)                                                               |
+| Kind   | Name                      | Scope             | Read by                                                                                                                                                                      |
+| ------ | ------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| var    | `VPS_HOST`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_HOST`) and the Staging tunnel                                                                                                              |
+| var    | `VPS_USER`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_USER`) and the Staging tunnel                                                                                                              |
+| var    | `VPS_ROOT`                | `staging`, `prod` | the deploy job (→ `KAJIANQ_DEPLOY_ROOT`, optional log label — §1.3)                                                                                                          |
+| var    | `VPS_PUBLIC_URL`          | `staging`, `prod` | the deploy smoke, and the Staging smoke, ZAP and Schemathesis steps                                                                                                          |
+| secret | `VPS_DEPLOY_SSH_KEY`      | `staging`, `prod` | the deploy job and the Staging tunnel — each at the scope it declares                                                                                                        |
+| secret | `STAGING_DATABASE_URL`    | repository        | the deploy job's migration preflight and, when `RUN_GOLDEN_SET_SMOKE` is on, the Staging Golden Set smoke — the VPS Postgres loopback URL **through the tunnel port** (§2.8) |
+| secret | `RATE_BYPASS_PRIVATE_KEY` | repository        | the Staging Schemathesis fuzz — the purpose-locked bypass token (ADR-0041)                                                                                                   |
 
 Both `VPS_HOST`s point at the **one box** (§1.2), because no production
 deployment is provisioned (ADR-0044 decision 2; deferred 2026-10-03).
@@ -959,7 +959,7 @@ Backups are **never** used to answer a subject request.
 
 The listener is loopback-only, so any external access is an **ssh tunnel** — the
 tunnel is the loopback peer. This is the pattern for the post-cutover snapshot,
-for the Staging workflow's Golden Set smoke, and for any ad-hoc query:
+for the Staging workflow's opt-in Golden Set smoke, and for any ad-hoc query:
 
 ```bash
 # keep this shell open for as long as the tunnel is needed
@@ -1041,15 +1041,15 @@ done.
 
 What exists today, and what notices a problem:
 
-| Signal                        | Mechanism                                                                                                                                                                                                                                                                                                         | Notices                                                   |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| API process death             | `Restart=on-failure` + `RestartSec=5` on `kajianq-api.service`; `systemctl status kajianq-api`                                                                                                                                                                                                                    | systemd restarts it; a human sees it in `status`/journald |
-| API structured logs           | JSON to stdout → journald, correlation id and no IP; 14-day/512M cap                                                                                                                                                                                                                                              | greppable by correlation id, bounded on disk              |
-| Proxy + Postgres logs         | 14-day rotated files                                                                                                                                                                                                                                                                                              | incident triage, bounded                                  |
-| Nightly jobs ran              | `systemctl list-timers kajianq-cron.timer kajianq-backup.timer`; `journalctl -u kajianq-cron` / `-u kajianq-backup`; a deploy runs the cron oneshot once                                                                                                                                                          | a missed or failed run is visible **if someone looks**    |
-| Backups exist                 | `restic snapshots` in the repository                                                                                                                                                                                                                                                                              | on demand                                                 |
-| Post-cutover health (staging) | The `Staging` workflow's `post-deploy-checks` job: Golden Set smoke plus ZAP baseline (`fail_action: true`) and Schemathesis fuzz, on every main merge outside `paths-ignore` — the DAST scan and the API fuzz are independent gates that run even when the smoke is red, and the job still ends red on the smoke | a push/merge outside `paths-ignore`, not a clock          |
-| TLS expiry                    | certbot's renewal                                                                                                                                                                                                                                                                                                 | certbot only; no alert if renewal stops                   |
+| Signal                        | Mechanism                                                                                                                                                                                                                                         | Notices                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| API process death             | `Restart=on-failure` + `RestartSec=5` on `kajianq-api.service`; `systemctl status kajianq-api`                                                                                                                                                    | systemd restarts it; a human sees it in `status`/journald |
+| API structured logs           | JSON to stdout → journald, correlation id and no IP; 14-day/512M cap                                                                                                                                                                              | greppable by correlation id, bounded on disk              |
+| Proxy + Postgres logs         | 14-day rotated files                                                                                                                                                                                                                              | incident triage, bounded                                  |
+| Nightly jobs ran              | `systemctl list-timers kajianq-cron.timer kajianq-backup.timer`; `journalctl -u kajianq-cron` / `-u kajianq-backup`; a deploy runs the cron oneshot once                                                                                          | a missed or failed run is visible **if someone looks**    |
+| Backups exist                 | `restic snapshots` in the repository                                                                                                                                                                                                              | on demand                                                 |
+| Post-cutover health (staging) | The `Staging` workflow's `post-deploy-checks` job: ZAP baseline (`fail_action: true`) and Schemathesis fuzz on every main merge outside `paths-ignore`; the Golden Set smoke is opt-in (`RUN_GOLDEN_SET_SMOKE`) because it spends provider tokens | a push/merge outside `paths-ignore`, not a clock          |
+| TLS expiry                    | certbot's renewal                                                                                                                                                                                                                                 | certbot only; no alert if renewal stops                   |
 
 **The gaps, stated plainly.** Nothing on or off the box proactively tells the
 owner that something is wrong:

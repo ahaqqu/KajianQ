@@ -563,11 +563,20 @@ describe("staging.yml: the attribution must not weaken the gate", () => {
     expect(zap).not.toMatch(/\|\|\s*echo/);
   });
 
-  it("keeps the smoke blocking, but does not let a red smoke skip the DAST steps (A2)", () => {
-    // The smoke step itself stays unconditional and blocking: it fails the job.
+  it("keeps the opt-in smoke blocking when enabled, and does not let a red smoke skip the DAST steps (A2)", () => {
+    // The smoke is opt-in by exactly one explicit variable (it spends provider
+    // tokens on every run); once enabled it is blocking and fails the job — no
+    // second condition may silently skip it.
     const smoke = stepBlock("Golden Set smoke");
-    expect(smoke).not.toMatch(/^\s*if:/m);
+    expect(smoke).toMatch(/^\s*if: vars\.RUN_GOLDEN_SET_SMOKE == 'true'$/m);
     expect(smoke).not.toMatch(/continue-on-error/);
+    // The session mint and the DB tunnel exist only for the smoke, so they
+    // carry the same gate and cannot spend on a run the smoke skips.
+    for (const name of ["Mint anonymous eval session", "Open ssh tunnel to the VPS database"]) {
+      expect(stepBlock(name), `${name} must carry the smoke's gate`).toMatch(
+        /^\s*if: vars\.RUN_GOLDEN_SET_SMOKE == 'true'$/m,
+      );
+    }
     // DAST is its own gate: the post-deploy checks after the smoke run even
     // when it is red, and the job still ends red on the smoke's failure.
     for (const name of ["ZAP image pre-pull", "ZAP baseline", "Schemathesis fuzz"]) {
