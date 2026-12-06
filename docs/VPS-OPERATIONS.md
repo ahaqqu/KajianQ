@@ -270,7 +270,8 @@ entry's, which reads the same `DATABASE_URL`). The authoritative template is
 `kajianq/env/api.env.example` in [ahaqqu/vps](https://github.com/ahaqqu/vps); the
 serving code binds `APP_ENV`, `DATABASE_URL`, `ALLOWED_ORIGINS`,
 `KAJIANQ_WEB_ROOT`, `SENTRY_DSN`, the provider keys (`OLLAMA_API_KEY`,
-`GOOGLE_EMBEDDING_API_KEY`), the tuning knobs
+`GOOGLE_EMBEDDING_API_KEY`, and the optional `OPENROUTER_API_KEY` for the
+aggregator rows an operator may assign), the tuning knobs
 (`SCOPE_EXPANSION_CAP`, `NEIGHBOUR_EXPANSION_RADIUS`, `NEIGHBOUR_EXPANSION_CAP`,
 `LABEL_LOOKUP_CAP`, `CALLER_PRIORITY_K`, `CHAIN_EVIDENCE_CHILD_CAP`,
 `CHAIN_EVIDENCE_CHAIN_CAP`) and `ADMIN_PASSWORD`. Two keys are serving
@@ -278,7 +279,10 @@ preconditions: `OLLAMA_API_KEY` carries every chat role and the decision seam,
 and `GOOGLE_EMBEDDING_API_KEY` carries the embedder. Without the first, every
 chat stage fails with a typed error; without the second, retrieval cannot embed
 the user's sub-queries. `/v1/health` and anonymous minting stay green either
-way, so the deploy's smokes alone do not prove they are present.
+way, so the deploy's smokes alone do not prove they are present. A third,
+optional key, `OPENROUTER_API_KEY`, enables the aggregator rows: without it the
+Models tab marks them key-missing and assigning one fails its calls, while the
+two defaults above keep serving.
 
 **Switching a role's model (ADR-0070).** Which provider and model each role
 serves is deployment state, not an environment value: the catalog
@@ -286,7 +290,11 @@ serves is deployment state, not an environment value: the catalog
 Postgres and is edited on the admin surface's Models tab. A save applies to the
 next request in every instance — no restart, no deploy. `PROVIDER_PROFILE` is
 read by offline CLIs and benches only; serving ignores it, so a leftover value
-on the box changes nothing. If a save is refused, the reason names the role and
+on the box changes nothing. The picker lists the reviewed entries — Ollama
+Cloud's chat and decision models, the direct Google embedder, and OpenRouter's
+chat, embedding and decision rows — and a role may be moved to any of them and
+back; the default chains stay on Ollama Cloud and Google. If a save is refused,
+the reason names the role and
 the catalog key (for example, a model that cannot do what the role buys, or a
 vendor that does not permit personal data) and nothing is written. Confirm which
 vendor answered from the answer trace's model identity.

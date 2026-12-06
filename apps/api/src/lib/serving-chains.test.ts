@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  applyRoleChains,
+  defaultRoleChains,
   loadProviderConfig,
   ProviderConfigError,
   resolveChain,
@@ -153,5 +155,37 @@ describe("the default chains resolve against the deployment's keys", () => {
     const resolved = resolveDecider(config, "decision", { env: { OLLAMA_API_KEY: "sk-ollama" } });
     expect(resolved.missingKeys).toEqual([]);
     expect(resolved.deciders.map((entry) => entry.modelId)).toEqual(["clef:27b"]);
+  });
+});
+
+describe("the aggregator stays a selectable catalog vendor", () => {
+  it("keeps it out of every default chain", () => {
+    for (const [role, chain] of Object.entries(defaultRoleChains(loadProviderConfig()))) {
+      expect(
+        chain.some((key) => key.startsWith("openrouter")),
+        `${role} defaults must not spend on the aggregator`,
+      ).toBe(false);
+    }
+  });
+
+  it("lets an assignment move the chat, embedding and decision roles to it", () => {
+    const config = loadProviderConfig();
+    const moved = applyRoleChains(config, {
+      ...defaultRoleChains(config),
+      generator: ["openrouter:google/gemini-3.8-flash"],
+      embedder: ["openrouter:google/gemini-embedding-001"],
+      decision: ["openrouter-decisions:perplexity/pplx-decider-v1.2-20261016"],
+    });
+
+    expect(resolveChain(moved, "generator")[0]?.vendorConfig.protocol).toBe("chat-completions");
+    // The aggregator's embedding row names the corpus's own model at the corpus's width.
+    expect(resolveChain(moved, "embedder")[0]?.modelConfig.dimensions).toBe(1536);
+    const decision = resolveDecider(moved, "decision", {
+      env: { OPENROUTER_API_KEY: "aggregator-key" },
+    });
+    expect(decision.deciders[0]?.modelId).toBe("perplexity/pplx-decider-v1.2-20261016");
+
+    // The switch is data: the catalog's own chains still point at the defaults.
+    expect(resolveChain(config, "generator")[0]?.vendor).toBe("ollama-cloud");
   });
 });

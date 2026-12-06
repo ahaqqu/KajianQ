@@ -126,7 +126,8 @@ Hand the owner the commands, not the conclusion:
 ## Local repro
 
 `bun run apps/api/src/boot.ts` serves `127.0.0.1:8787`, configured from the
-environment (`DATABASE_URL`, `OLLAMA_API_KEY`, `GOOGLE_EMBEDDING_API_KEY`). Before
+environment (`DATABASE_URL`, `OLLAMA_API_KEY`, `GOOGLE_EMBEDDING_API_KEY`, plus
+`OPENROUTER_API_KEY` only when a role is assigned to the aggregator). Before
 blaming code for a local wiring failure, verify the environment actually
 provides what the boot log says is missing: a stale or empty `DATABASE_URL`
 reproduces as `chat_not_configured` or a store that hangs, which reads like a

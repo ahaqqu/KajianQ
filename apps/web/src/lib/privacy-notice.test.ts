@@ -137,6 +137,7 @@ const retentionById = (id: string): RetentionItem => {
 const CATALOG_IDS: Record<string, string> = {
   "gemini-paid": "google",
   "ollama-cloud": "ollama-cloud",
+  openrouter: "openrouter",
 };
 
 const STATUS_KEY = {

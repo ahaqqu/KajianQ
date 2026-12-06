@@ -67,6 +67,57 @@
         }
       }
     },
+    "openrouter": {
+      "$comment": "OpenRouter — the paid, DPA-covered aggregator (ADR-0069), kept in the catalog as a switchable vendor and deliberately NOT in any default chain: its credits are the constraint the migration off it answered (ADR-0070). Selecting it for a role is an operator action through the admin surface, and the row's prices are the adopted listings, so an off-listing answer over- or under-records visibly on the trace. Zero-retention is enabled on the account (training opted out); the register records the dated owner acceptance of its published DPA (docs/GDPR-ARTICLE-30-RECORD.md \u00a78).",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "protocol": "chat-completions",
+      "freeTier": false,
+      "personalDataAllowed": true,
+      "models": {
+        "google/gemini-3.8-flash": {
+          "$comment": "Aggregator listing ($0.825 in / $4.125 out per MTok). Carries `decide` so the decision role can switch back to schema-constrained chat output; the model id names the upstream vendor, the aggregator is the contracting one.",
+          "capabilities": ["generate", "stream", "decide"],
+          "priceMicroUsdPerMTok": {
+            "in": 825000,
+            "out": 4125000
+          }
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "$comment": "Aggregator listing ($0.30 in / $1.20 out per MTok) — the same model the Ollama Cloud row heads the generator with, at the same published peak rate. `decide` marks it a candidate for the decision seam on the chat wire.",
+          "capabilities": ["generate", "stream", "decide"],
+          "priceMicroUsdPerMTok": {
+            "in": 300000,
+            "out": 1200000
+          }
+        },
+        "z-ai/glm-5.3-flash": {
+          "$comment": "Aggregator listing ($0.0399 in / $0.0784 out per MTok), the cheapest chat-capable OpenRouter row in the catalog.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 39900,
+            "out": 78400
+          }
+        },
+        "openai/gpt-5-nano": {
+          "$comment": "Aggregator listing ($0.05 in / $0.40 out per MTok), a cheap alternative for the cheap tier.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 50000,
+            "out": 400000
+          }
+        },
+        "google/gemini-embedding-001": {
+          "$comment": "The SAME Google model id the corpus was embedded with, reached through the aggregator: the embedding space is the model's, so switching the embedder between this row and the direct Google row stays valid with no re-embed. The wire sends `dimensions: 1536`; the store rejects any other length loudly (CORPUS_EMBEDDING_DIM).",
+          "capabilities": ["embed"],
+          "dimensions": 1536,
+          "priceMicroUsdPerMTok": {
+            "in": 150000,
+            "out": 0
+          }
+        }
+      }
+    },
     "ollama-cloud-decisions": {
       "$comment": "Ollama Cloud's typed System One wire — the same account, key and terms as the ollama-cloud row. The wire answers the seam's own question primitives (a yes/no probability, a choice over a rubric, a weighted score over ordered levels) over a text or JSON state, so the decision role serves without schema-constrained chat output. Input-priced only (output free — the model row prices `out: 0`). The serving calls carry personal data, so this row is paid and never a free tier (ADR-0043).",
       "baseUrl": "https://ollama.com",
@@ -80,6 +131,32 @@
           "capabilities": ["decide"],
           "priceMicroUsdPerMTok": {
             "in": 240000,
+            "out": 0
+          }
+        }
+      }
+    },
+    "openrouter-decisions": {
+      "$comment": "ADR-0042's typed decisions wire on OpenRouter (alpha) — the same account, key and DPA as the openrouter row. Kept selectable so the decision role can switch back to the aggregator; not a default chain. Priced on input tokens only (output free). The serving calls carry personal data, so this row is paid and never a free tier (ADR-0043).",
+      "baseUrl": "https://openrouter.ai/api/alpha",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "protocol": "decisions",
+      "freeTier": false,
+      "personalDataAllowed": true,
+      "models": {
+        "~typesafe/jev-latest": {
+          "$comment": "The newest Jev release alias — resolves server-side to a dated build; $0.042 per input MTok, output free.",
+          "capabilities": ["decide"],
+          "priceMicroUsdPerMTok": {
+            "in": 42000,
+            "out": 0
+          }
+        },
+        "perplexity/pplx-decider-v1.2-20261016": {
+          "$comment": "Pinned to the dated v1.2 listing (the v1.3 listing had no serving endpoints when probed); $0.02 per input MTok, output free.",
+          "capabilities": ["decide"],
+          "priceMicroUsdPerMTok": {
+            "in": 20000,
             "out": 0
           }
         }

@@ -5,7 +5,8 @@
  *
  *   bun run provider:smoke
  *
- * Vendors whose api-key env (OLLAMA_API_KEY, GOOGLE_EMBEDDING_API_KEY) is
+ * Vendors whose api-key env (OLLAMA_API_KEY, GOOGLE_EMBEDDING_API_KEY,
+ * OPENROUTER_API_KEY) is
  * absent are reported NOT RUN and do NOT fail the script — CI stays green before
  * the keys exist. A keyed vendor that fails its call exits non-zero. NOTE: the
  * role drill intentionally makes real (billable) API calls when keys are present.

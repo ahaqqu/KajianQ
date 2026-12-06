@@ -96,6 +96,13 @@ const DEFAULTS: Config = {
         freeTier: false,
         personalDataAllowed: true,
       },
+      {
+        provider: "openrouter",
+        keyEnv: "OPENROUTER_API_KEY",
+        keyPresent: false,
+        freeTier: false,
+        personalDataAllowed: true,
+      },
     ],
     models: [
       {
@@ -122,6 +129,12 @@ const DEFAULTS: Config = {
         modelId: "clef:27b",
         capabilities: ["decide"],
         priceMicroUsdPerMTok: { in: 240_000, out: 0 },
+      },
+      {
+        provider: "openrouter",
+        modelId: "google/gemini-3.8-flash",
+        capabilities: ["generate", "stream", "decide"],
+        priceMicroUsdPerMTok: { in: 825_000, out: 4_125_000 },
       },
     ],
   },
@@ -225,6 +238,13 @@ Then("I see the embedder's missing key warning", async ({ page }) => {
   );
 });
 
+When(
+  "I choose provider {string} for the {word} role",
+  async ({ page }, provider: string, role: string) => {
+    await page.getByTestId(`admin-model-provider-${role}-0`).selectOption(provider);
+  },
+);
+
 When("I choose {string} for the {word} role", async ({ page }, modelId: string, role: string) => {
   await page.getByTestId(`admin-model-model-${role}-0`).selectOption({ label: modelId });
 });
@@ -236,6 +256,17 @@ When("I save the model roles", async ({ page }) => {
 Then("I am told the model roles were saved", async ({ page }) => {
   await expect(page.getByTestId("admin-model-status")).toContainText(/Saved\.|Tersimpan\./);
 });
+
+Then("the {word} role's provider is {string}", async ({ page }, role: string, provider: string) => {
+  await expect(page.getByTestId(`admin-model-provider-${role}-0`)).toHaveValue(provider);
+});
+
+Then(
+  "the {word} role says the {string} key is missing",
+  async ({ page }, role: string, key: string) => {
+    await expect(page.getByTestId(`admin-model-key-missing-${role}-0`)).toContainText(key);
+  },
+);
 
 Then("the {word} role serves {string}", async ({ page }, role: string, modelId: string) => {
   const select = page.getByTestId(`admin-model-model-${role}-0`);

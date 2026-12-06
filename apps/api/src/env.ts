@@ -34,6 +34,11 @@ export type AppBindings = {
   /** The embedder's key: the direct Google row serves the corpus's own model. Absent,
    * retrieval cannot embed a sub-query; the boot posture names the variable. */
   GOOGLE_EMBEDDING_API_KEY?: string;
+  /** The aggregator's key for the OpenRouter rows — an optional vendor an operator may
+   * switch a role to from the admin surface. Absent, those rows are not selectable in
+   * practice: the Models tab marks the key missing and a role pointed there fails with
+   * a typed error, never a silent route to another vendor. */
+  OPENROUTER_API_KEY?: string;
   /** The scope-expansion budget both triggers share — the surah the question names
    * and the short surah a retrieved verse completes — as a non-negative integer
    * string. Absent = the domain default; `0` disables both. Config, never a secret,

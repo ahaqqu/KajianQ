@@ -48,3 +48,15 @@ Feature: Admin model roles
     When I confirm the reset
     Then I am told the model roles were reset
     And the generator role serves "deepseek-v4.1-flash"
+
+  Scenario: An operator switches the generator to another provider
+    When I open the admin surface
+    And I sign in with the admin password
+    And I open the Models tab
+    And I choose provider "openrouter" for the generator role
+    And I choose "google/gemini-3.8-flash" for the generator role
+    And I save the model roles
+    Then I am told the model roles were saved
+    And the generator role's provider is "openrouter"
+    And the generator role serves "google/gemini-3.8-flash"
+    And the generator role says the "OPENROUTER_API_KEY" key is missing

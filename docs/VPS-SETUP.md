@@ -445,7 +445,14 @@ The chat path's **hard preconditions** (ADR-0070) are two keys:
   the user's sub-queries, and the embedder cannot switch to another model
   without a re-embed, so this is a precondition rather than a preference.
 
-Without either, a chat question fails its stage with a typed error while
+A third key is **optional by design**: `OPENROUTER_API_KEY` enables the
+aggregator rows in the catalog. Nothing spends there unless an operator assigns
+a role to one; with the key absent the Models tab marks those rows
+key-missing, and assigning one anyway fails its calls with a typed error. Keep
+it bound if you want the aggregator as a switchable alternative, drop it if you
+do not.
+
+Without either required key, a chat question fails its stage with a typed error while
 `/v1/health` and anonymous session minting stay green — so the deploy smokes
 alone will not tell you they are missing. Set them before you deploy.
 
@@ -902,12 +909,13 @@ run that next.
 The engine is model-agnostic and the vendor/model selection is configuration, so
 you are not locked to any provider. What the default configuration expects:
 
-| Role               | Default head                   | Key                        | Required?                                           |
-| ------------------ | ------------------------------ | -------------------------- | --------------------------------------------------- |
-| Generator + router | DeepSeek / GLM on Ollama Cloud | `OLLAMA_API_KEY`           | **Yes** — chat fails without it                     |
-| Reviewer           | GLM on Ollama Cloud            | `OLLAMA_API_KEY`           | **Yes** — shares the key above                      |
-| Decision seam      | Clef on Ollama Cloud           | `OLLAMA_API_KEY`           | No — both adoptions fail open without it (ADR-0042) |
-| Embedder           | Gemini Embedding, direct       | `GOOGLE_EMBEDDING_API_KEY` | **Yes** — retrieval fails without it                |
+| Role                   | Default head                   | Key                        | Required?                                           |
+| ---------------------- | ------------------------------ | -------------------------- | --------------------------------------------------- |
+| Generator + router     | DeepSeek / GLM on Ollama Cloud | `OLLAMA_API_KEY`           | **Yes** — chat fails without it                     |
+| Reviewer               | GLM on Ollama Cloud            | `OLLAMA_API_KEY`           | **Yes** — shares the key above                      |
+| Decision seam          | Clef on Ollama Cloud           | `OLLAMA_API_KEY`           | No — both adoptions fail open without it (ADR-0042) |
+| Embedder               | Gemini Embedding, direct       | `GOOGLE_EMBEDDING_API_KEY` | **Yes** — retrieval fails without it                |
+| Switchable alternative | OpenRouter listings            | `OPENROUTER_API_KEY`       | No — only used when a role is assigned to it        |
 
 Prices live in `packages/infra/src/providers/models.json`, per model, in
 micro-USD per million tokens, and every query's cost is recorded on its trace.

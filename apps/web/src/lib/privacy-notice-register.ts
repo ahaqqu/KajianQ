@@ -134,22 +134,20 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
   {
     id: "openrouter",
     name: "OpenRouter",
-    status: "no-serving-role",
+    status: "current",
     role: {
-      // Retired at the migration to Ollama Cloud and direct Google (ADR-0070). The row
-      // stays for the register's history, like the other retired vendors above it.
-      id: "Dipensiunkan pada migrasi ke Ollama Cloud dan Google langsung (ADR-0070); tidak ada lalu lintas lagi.",
-      en: "Retired at the migration to Ollama Cloud and direct Google (ADR-0070); no traffic routes here anymore.",
+      id: "LLM: vendor katalog yang dapat dipilih — bukan rantai bawaan — untuk peran obrolan (generator, reviewer, murah), peran embedder pada id model yang sama dengan korpus, dan seam keputusan lewat wire pertanyaan bertipe. Operator memilihnya lewat tab Model; tanpa pilihan itu tidak ada lalu lintas yang lewat sini (ADR-0070).",
+      en: "LLM: a selectable catalog vendor — not a default chain — for the chat roles (generator, reviewer, cheap), the embedder role on the same model id the corpus was embedded with, and the decision seam over a typed-questions wire. The operator chooses it on the Models tab; absent that choice no traffic routes here (ADR-0070).",
     },
     personalData: {
-      id: "Tidak ada lagi — sebelumnya: pertanyaan obrolan + konteks, sub-kueri yang di-embed, dan klaim/petikan saat pratinjau sitasi berjalan.",
-      en: "None anymore — previously: the chat question + context, the embedded sub-queries, and claim spans/cited passages while the citation screen ran.",
+      id: "Saat dipilih: pertanyaan obrolan + konteks yang tersusun; sub-kueri pengguna yang di-embed; klaim jawaban dan petikan bukti saat pratinjau sitasi berjalan.",
+      en: "When selected: the chat question + assembled context; the user's embedded sub-queries; claim spans and cited passages while the citation screen runs.",
     },
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Baris dipertahankan untuk riwayat register: peran-perannya pindah ke baris Ollama Cloud (obrolan dan seam keputusan) dan baris Google berbayar (embedder).",
-      en: "The row is kept for the register's history: its roles moved to the Ollama Cloud row (chat and the decision seam) and the paid Google row (embedder).",
+      id: "Ketentuan berbayar (kredit prabayar) di bawah DPA terbitan OpenRouter, diterima pemilik 2026-11-14 — konfirmasi bertanggal itu bukti yang tercatat. Retensi nol diaktifkan pada akun (pelatihan dinyalakan keluar). Agregator meneruskan panggilan ke penyedia upstream di bawah rantai sub-prosessor-nya sendiri. Hanya dapat dijangkau lewat penetapan operator; rantai bawaan tidak menunjuk ke sini.",
+      en: "Paid terms (prepaid credits) under OpenRouter's published DPA, accepted by the owner 2026-11-14 — that dated confirmation is the evidence of record. Zero-retention is enabled on the account (training opted out). The aggregator forwards calls to upstream providers under its own sub-processor chain. Reachable only through an operator assignment; the default chains do not point here.",
     },
   },
   {
@@ -169,8 +167,8 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Ketentuan nol-retensi, tidak pernah dicatat, dan tidak untuk pelatihan — **tidak ada DPA yang ditandatangani di berkas**. Pemilik menerima basis itu (ADR-0070); ini bukan klaim DPA. Vendor ini adalah bawaan katalog untuk setiap peran obrolan; operator hanya dapat memilih entri katalog lain yang berbayar dan mengizinkan data pribadi.",
-      en: "Zero-retention, never-logged, never-trained terms — **no signed DPA is on file**. The owner accepted that basis (ADR-0070); this is not a DPA claim. It is the catalog default for every chat role; the operator may choose another catalog entry only if it is paid and permits personal data.",
+      id: "Ketentuan nol-retensi, tidak pernah dicatat, dan tidak untuk pelatihan — **tidak ada DPA yang ditandatangani di berkas**. Pemilik menerima basis itu (ADR-0070); ini bukan klaim DPA. Vendor ini adalah bawaan katalog untuk setiap peran obrolan; operator hanya dapat memilih entri katalog lain yang berbayar dan mengizinkan data pribadi — misalnya baris OpenRouter.",
+      en: "Zero-retention, never-logged, never-trained terms — **no signed DPA is on file**. The owner accepted that basis (ADR-0070); this is not a DPA claim. It is the catalog default for every chat role; the operator may choose another catalog entry only if it is paid and permits personal data — the OpenRouter row, for example.",
     },
   },
   {

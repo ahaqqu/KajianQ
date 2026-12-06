@@ -36,6 +36,10 @@ const PASSTHROUGH_KEYS = [
   // Dropped here, retrieval cannot embed a sub-query and every answer fails; the
   // posture report names the variable at boot, never silence.
   "GOOGLE_EMBEDDING_API_KEY",
+  // The aggregator's key, for the OpenRouter rows an operator may switch a role to.
+  // Optional by design: absent, those rows report the key missing and are not usable,
+  // while the catalog defaults keep serving on the two rows above.
+  "OPENROUTER_API_KEY",
   // Optional config (absent = the domain default) that must ride this filtered
   // view or the knob is dead in serving.
   "SCOPE_EXPANSION_CAP",
