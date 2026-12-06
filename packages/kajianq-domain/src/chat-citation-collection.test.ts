@@ -7,11 +7,8 @@ import {
   canonicalCollectionName,
 } from "./chat-citation-collection";
 import { HADITH_COLLECTION_NAMES } from "./hadith-source";
-import {
-  citationMatchText,
-  normalizeCitationLabel,
-  validateCitations,
-} from "./chat-citation-validator";
+import { normalizeCitationLabel, validateCitations } from "./chat-citation-validator";
+import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 
 /**
  * The fold's contract: a collection name the corpus carries spells one address
@@ -195,7 +192,7 @@ describe("the collection fold is spelling only", () => {
     // The other direction: folding is bounded by what the grammar reads, so a
     // spelling it excludes is never rewritten into a label that grounds.
     const excluded = "HRIbnu Majah no. 224 disebutkan";
-    expect(citationMatchText(excluded)).toBe(excluded);
+    expect(canonicalizeCitationSpelling(excluded)).toBe(excluded);
     expect(validateCitations(excluded, [chunk("HR. Ibn Majah no. 224 (Dhaif)")])).toEqual({
       grounded: [],
       ungrounded: [],

@@ -217,10 +217,9 @@ function hadithCollectionSlot(match: RegExpExecArray): CitationCollectionSlot | 
 
 /**
  * Rewrite the collection name of **every** hadith address a text carries,
- * through `fold`. Every occurrence, never only the first: a comparison form that
- * folded one position would stop preserving containment — a label inside a
- * longer text would no longer be findable in that text's comparison form — and
- * the grounded-label passes read a whole answer that way.
+ * through `fold`. Every occurrence, never only the first: the fold is total over
+ * the text it is given, so two spellings of one text compare equal wherever its
+ * citations sit in it.
  */
 export function rewriteHadithCollections(
   text: string,

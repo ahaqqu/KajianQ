@@ -50,10 +50,10 @@ const WEAK_ROW = {
 /**
  * A label per passage whose **number is a prefix of the next passage's number**
  * (`… no. 1`, `… no. 11`, `… no. 111`, …). The nested fixture is deliberate: the
- * gate's grounded pass is a containment read, so a label that only *prefixes* a
- * cited one is the counterexample its address boundary must exclude, and a
- * padded or single-width label set would assume that boundary instead of
- * generating across it.
+ * scan reads the whole number word as one address, so a shorter label that is
+ * only a *prefix* of a cited one must not be grounded on it — a padded or
+ * single-width label set would assume that boundary instead of generating
+ * across it.
  */
 const label = (index: number): string => `HR. Test no. ${"1".repeat(index + 1)}`;
 

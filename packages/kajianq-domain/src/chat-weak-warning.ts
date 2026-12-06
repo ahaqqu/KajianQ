@@ -69,9 +69,9 @@ function weakGradeScope(chunks: readonly Chunk[]): WeakGradeScope | null {
  * The retrieved passages whose own citation label is in the citation gate's
  * grounded set — the only evidence the weak-evidence rule may read.
  *
- * The set is the gate's own: its `grounded` labels are the whole addresses the
- * draft carries that a retrieved chunk grounds, so this cannot disagree with the
- * gate about what the answer cited. A label the draft never wrote is not in it,
+ * The set is the gate's own: its `grounded` labels are the ones the draft's
+ * citation spans ground, so this cannot disagree with the gate about what the
+ * answer cited. A label the draft never wrote as a citation span is not in it,
  * however prominently retrieval placed the chunk in the context.
  */
 function citedChunks(grounded: readonly string[], chunks: readonly Chunk[]): readonly Chunk[] {

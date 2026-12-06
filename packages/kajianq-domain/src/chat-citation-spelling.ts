@@ -13,24 +13,73 @@ import { rewriteHadithCollections } from "./chat-citation-grammar";
  * Reached through a function, never a shared `g` regex: `lastIndex` state would
  * make the gate order-dependent.
  */
-const INVISIBLE_FORMATTING = /\p{Cf}+/gu;
-
-/** One format character, stateless (no `g`, so no `lastIndex`). */
 const INVISIBLE_FORMATTING_CHAR = /\p{Cf}/u;
 
-/** Drop the invisible formatting characters from a label or an answer. */
-export function stripInvisibleFormatting(text: string): string {
-  return text.replace(INVISIBLE_FORMATTING, "");
+/**
+ * Markdown emphasis wrappers: the other characters a citation's comparison form
+ * drops. They are formatting, not address — `_HR. Bukhari no. 5010_` says what
+ * the bare label says — and **one rule decides that for both directions of the
+ * gate**: the comparison form drops them from a label, and the scan that finds
+ * citation spans reads through them the same way. A wrapper the scan did not
+ * read through would hide the answer's own italic citation from the grounded
+ * direction (a false refusal) and leave a fabricated italic citation unjudged
+ * (the fail-open direction), because the two sides would disagree about what is
+ * formatting.
+ *
+ * **A marker between two digits is not a wrapper.** The draft wrote two digit
+ * runs, and dropping the marker would join them into one address — `QS. 2:2*55`
+ * would compare as `QS. 2:255` and ground a garbled citation. It becomes a
+ * separator instead, so the runs stay two addresses and the garbled citation
+ * refuses. A marker beside a non-digit — the wrapper around a whole number
+ * (`QS. 2:**255**`) or around an address — drops as a wrapper and grounds.
+ */
+const MARKDOWN_EMPHASIS_CHAR = /[*_`]/u;
+
+/** The digit class the grammars read an address in, for the between-digits rule. */
+const DIGIT_CHAR = /\p{Nd}/u;
+
+/** True for the characters a citation's comparison form drops as formatting. */
+function isFormatting(character: string): boolean {
+  return INVISIBLE_FORMATTING_CHAR.test(character) || MARKDOWN_EMPHASIS_CHAR.test(character);
 }
 
 /**
- * The same drop as {@link stripInvisibleFormatting}, carrying the **offset
- * policy** a scan of the stripped text needs: `offsets[i]` is the index in
- * `text` of the character at `i` in the returned string, plus a final sentinel
- * at `text.length`, so each match maps back to where the draft wrote it and
- * dropped characters inside the match stay inside the mapped span.
+ * Whether the marker at `index` sits between two digits the draft wrote apart:
+ * the last kept character is a digit, and the next character the comparison form
+ * keeps is one too. The lookahead skips the rest of the marker run, so
+ * `2**55` and `2*\u200c*55` split once.
  */
-export function stripInvisibleFormattingWithOffsets(text: string): {
+function sitsBetweenDigits(text: string, index: number, before: string | undefined): boolean {
+  let next = index + 1;
+  while (next < text.length && isFormatting(text[next] ?? "")) next += 1;
+  const after = text[next];
+  return (
+    before !== undefined && DIGIT_CHAR.test(before) && after !== undefined && DIGIT_CHAR.test(after)
+  );
+}
+
+/**
+ * Drop the characters a citation's comparison form treats as formatting —
+ * invisible formatting and markdown emphasis wrappers — from a label or an
+ * answer. Both directions of the gate read through this one set, so what the
+ * comparison form calls formatting is never a character the scan reads as
+ * address. The one exception is a markdown marker **between two digits**, which
+ * becomes a separator instead of vanishing (see {@link MARKDOWN_EMPHASIS_CHAR}).
+ */
+export function stripCitationFormatting(text: string): string {
+  return stripCitationFormattingWithOffsets(text).text;
+}
+
+/**
+ * {@link stripCitationFormatting}, carrying the **offset policy** a scan of the
+ * stripped text needs: `offsets[i]` is the index in `text` of the character at
+ * `i` in the returned string, plus a final sentinel at `text.length`, so each
+ * match maps back to where the draft wrote it and dropped characters inside the
+ * match stay inside the mapped span. The separator the between-digits rule
+ * inserts maps to the first marker it replaced, so a span ends where the draft
+ * stopped naming one address.
+ */
+export function stripCitationFormattingWithOffsets(text: string): {
   text: string;
   offsets: number[];
 } {
@@ -39,6 +88,16 @@ export function stripInvisibleFormattingWithOffsets(text: string): {
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index] ?? "";
     if (INVISIBLE_FORMATTING_CHAR.test(character)) continue;
+    if (MARKDOWN_EMPHASIS_CHAR.test(character)) {
+      // A marker between two digits keeps them apart; any other marker is a
+      // wrapper and vanishes. The second marker of a run sees the inserted space
+      // as its `before`, so a run inserts one separator, not one per character.
+      if (sitsBetweenDigits(text, index, stripped[stripped.length - 1])) {
+        stripped += " ";
+        offsets.push(index);
+      }
+      continue;
+    }
     stripped += character;
     offsets.push(index);
   }

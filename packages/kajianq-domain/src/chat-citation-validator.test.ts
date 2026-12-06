@@ -4,7 +4,6 @@ import {
   addressesNamedBy,
   citationCandidatesIn,
   citationLabelsOf,
-  citationMatchText,
   citationSpansIn,
   declaresAddressList,
   groundingLabelsFor,
@@ -13,6 +12,7 @@ import {
 } from "./chat-citation-validator";
 import { CITATION_GRAMMARS } from "./chat-citation-grammar";
 import { reduceCitationLabel } from "./chat-citation-reduce";
+import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 
 /**
  * The deterministic citation validator (the trust invariant). These tests
@@ -56,15 +56,36 @@ describe("validateCitations — grounded direction", () => {
   });
 
   it("ignores markdown emphasis wrapped around a citation", () => {
-    // The hadith grammar stops at sentence punctuation but not at `*`, so
-    // `**HR. Malik no. 18**` reaches the comparison with its markers attached;
-    // markdown emphasis is stripped so a grounded answer is not refused.
+    // The comparison form drops markdown emphasis from a label, and the scan
+    // reads through the same formatting characters, so `**HR. Malik no. 18**`
+    // is scanned and compared as the citation it wraps; a grounded answer is
+    // not refused for the rendering.
     const { grounded, ungrounded } = validateCitations(
       "Menurut **HR. Malik no. 18**, puasa dalam perjalanan …",
       [chunk("HR. Malik no. 18")],
     );
     expect(grounded).toEqual(["HR. Malik no. 18"]);
     expect(ungrounded).toEqual([]);
+  });
+
+  it("keeps a markdown marker between two digits from joining them into one address", () => {
+    // A marker is a wrapper where it sits beside a non-digit and a separator
+    // where it sits between two digit runs the draft wrote apart: `QS. 2:2*55`
+    // refuses as the head it wrote instead of grounding a garbled `QS. 2:255`.
+    // The wrapper around the whole number is beside non-digits and still drops.
+    expect(validateCitations("Lihat QS. 2:2*55.", [chunk("QS. 2:255")])).toEqual({
+      grounded: [],
+      ungrounded: ["QS. 2:2"],
+    });
+    expect(validateCitations("Lihat QS. 2:**255**.", [chunk("QS. 2:255")])).toEqual({
+      grounded: ["QS. 2:255"],
+      ungrounded: [],
+    });
+    // The hadith number splits the same way: a marker inside the number is not a
+    // wrapper, so `no. 50*10` refuses rather than grounding the joined `5010`.
+    expect(
+      validateCitations("Hadits HR. Bukhari no. 50*10.", [chunk("HR. Bukhari no. 5010")]),
+    ).toEqual({ grounded: [], ungrounded: ["HR. Bukhari no. 50"] });
   });
 
   it("grounds a hadith citation written with an introducing colon (#253)", () => {
@@ -729,9 +750,11 @@ describe("validateCitations — grounded direction", () => {
       expect(addressesNamedBy(span), span).toBeNull();
       expect(groundingLabelsFor(span, new Set([retrieved])), span).toBeNull();
       // Head verse retrieved, tail not: BOTH spellings refuse, and the spaced
-      // one reports the whole span it could not verify.
+      // one reports the whole span it could not verify. No label the span
+      // contains is grounded — the head's literal presence in the text is not a
+      // citation the rule accepted, so the refusal claims none of its addresses.
       expect(validateCitations(spaced, [chunk(retrieved)]), spaced).toEqual({
-        grounded: [retrieved],
+        grounded: [],
         ungrounded: [span],
       });
       const glued = span.replace(/ - /g, "-");
@@ -858,10 +881,11 @@ describe("validateCitations — grounded direction", () => {
         ungrounded: [],
       });
       // Through the gate, on a chunk whose label IS a bare marker: the span stays
-      // ungrounded. `grounded` holds `QS` because the marker is literally present in
-      // the answer text — the gate's substring pass, never a grounding of this span.
+      // ungrounded, and the marker is not grounded either — the answer's only
+      // citation span names `QS. 2:4`, so the gate claims no label the span did
+      // not name.
       expect(validateCitations(`Lihat ${written} ya`, [chunk(marker)]), written).toEqual({
-        grounded: ["QS"],
+        grounded: [],
         ungrounded: ["QS. 2:4"],
       });
     }
@@ -1343,8 +1367,9 @@ describe("validateCitations — ungrounded direction (the trap cases)", () => {
     // A letter continuing the number word absorbs the marker the same way, and
     // the merged address refuses — the fabricated label is not named, even when
     // both real addresses were retrieved. The scan register states that scope.
-    // The absorbed head is not grounded either: the letter continues its address
-    // word, so the draft wrote the merged token, not the shorter address.
+    // Neither real label is grounded: the letter continues the first address
+    // word, so the draft wrote the merged token rather than the shorter address,
+    // and the marker the tail absorbed leaves the second address unnamed.
     const mergedLetter = "HR. Ibn Majah no. 224和HR";
     expect(
       validateCitations("参阅HR. Ibn Majah no. 224和HR. Muslim no. 224", [
@@ -1352,7 +1377,7 @@ describe("validateCitations — ungrounded direction (the trap cases)", () => {
         chunk("HR. Muslim no. 224"),
       ]),
     ).toEqual({
-      grounded: ["HR. Muslim no. 224"],
+      grounded: [],
       ungrounded: [mergedLetter],
     });
   });
@@ -1368,10 +1393,13 @@ describe("validateCitations — ungrounded direction (the trap cases)", () => {
     const phantom = "HR. “HR. Muslim no. 224";
     const text = "参阅“HR. Ibn Majah no. 224”HR. “HR Muslim no. 224”";
     expect(citationCandidatesIn(text)).toEqual(["HR. Ibn Majah no. 224", phantom]);
+    // The phantom is the only span the second address sits in, so the gate
+    // claims the first address and nothing else: the second label is not
+    // grounded, because the scan named a span that is not it.
     expect(
       validateCitations(text, [chunk("HR. Ibn Majah no. 224"), chunk("HR. Muslim no. 224")]),
     ).toEqual({
-      grounded: ["HR. Ibn Majah no. 224", "HR. Muslim no. 224"],
+      grounded: ["HR. Ibn Majah no. 224"],
       ungrounded: [phantom],
     });
   });
@@ -1638,7 +1666,6 @@ describe("the hadith marker's CJK punctuation (fullwidth and ideographic stops)"
     // a grounded citation is not refused for the punctuation its prose carries.
     expect(normalizeCitationLabel("HR．Muslim no. 224")).toBe(fabricated);
     expect(normalizeCitationLabel("HR． Muslim no. 224")).toBe(fabricated);
-    expect(citationMatchText("Menurut HR．Muslim no. 224")).toContain(fabricated);
     // The same address written with no space after the ASCII marker is one
     // spelling too: the grammar reads it, so the fold leaves no false ungrounded.
     expect(normalizeCitationLabel("HR.Muslim no. 224")).toBe(fabricated);
@@ -1739,12 +1766,15 @@ describe("normalizeCitationLabel", () => {
     expect(normalizeCitationLabel("HR. Bukhari no. 5010：")).toBe("HR. Bukhari no. 5010");
   });
 
-  it("keeps a label findable inside a longer text whose collection it folds", () => {
-    // The grounded-label passes read a whole answer: a comparison form that folded
-    // only the text's first hadith address would stop preserving containment, and a
-    // label the answer carries later in the prose would read as absent.
-    const answer = "Lihat QS. 2:255. Menurut HR. Ibnu Majah no. 224 hal ini sah.";
-    expect(citationMatchText(answer)).toContain(citationMatchText("HR. Ibn Majah no. 224"));
+  it("folds every hadith collection a text carries, not only the first", () => {
+    // The spelling fold is total over the text it is given: two spellings of one
+    // text must fold alike wherever its citations sit in it, so a later
+    // occurrence's collection is folded exactly as a leading one's is.
+    const text =
+      "Lihat QS. 2:255. Menurut HR. Ibnu Majah no. 224 dan HR. Muslim no. 224 hal ini sah.";
+    expect(canonicalizeCitationSpelling(text)).toBe(
+      "Lihat QS. 2:255. Menurut HR. Ibn Majah no. 224 dan HR. Muslim no. 224 hal ini sah.",
+    );
   });
 
   it("does not fold the marker-address spelling the grammar excludes (A2)", () => {
@@ -1754,7 +1784,7 @@ describe("normalizeCitationLabel", () => {
     // the comparison agree, and the fold never rewrites a spelling the scan
     // cannot read.
     expect(normalizeCitationLabel("QS2:255")).toBe("QS2:255");
-    expect(citationMatchText("di QS2:255 ya")).toBe("di QS2:255 ya");
+    expect(canonicalizeCitationSpelling("di QS2:255 ya")).toBe("di QS2:255 ya");
     expect(citationCandidatesIn("QS2:255")).toEqual([]);
     expect(validateCitations("Ayat Kursi ada di QS2:255", [chunk("QS. 2:255")]).grounded).toEqual(
       [],

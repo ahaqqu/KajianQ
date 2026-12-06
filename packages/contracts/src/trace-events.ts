@@ -212,7 +212,7 @@ export const TraceEventSchema = v.variant("kind", [
     detail: v.object({
       verdict: v.pipe(v.string(), v.minLength(1)),
       /** The retrieved citation labels the answer actually cited — the
-       * deterministic gate's *pass* case. */
+       * deterministic gate's *pass* case. A set: order is not a contract. */
       grounded: v.optional(v.array(v.string())),
       /** True when the reviewer's reply carried no readable verdict:
        * distinguishes "passed" from "output unusable". */

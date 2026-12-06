@@ -3,8 +3,8 @@ import { reduceCitationLabel } from "./chat-citation-reduce";
 import {
   canonicalizeCitationSpelling,
   foldAddressDigits,
-  stripInvisibleFormatting,
-  stripInvisibleFormattingWithOffsets,
+  stripCitationFormatting,
+  stripCitationFormattingWithOffsets,
 } from "./chat-citation-spelling";
 
 /**
@@ -101,9 +101,7 @@ function trimCitationTail(label: string): string {
  * erase every Quran citation.
  */
 export function normalizeCitationLabel(label: string): string {
-  const flattened = foldAddressDigits(stripInvisibleFormatting(label.replace(/[*_`]+/g, "")))
-    .replace(/\s+/g, " ")
-    .trim();
+  const flattened = foldAddressDigits(stripCitationFormatting(label)).replace(/\s+/g, " ").trim();
   const reduction = reduceCitationLabel(flattened);
   const reduced =
     reduction === null || reduction.keepWhole ? trimCitationTail(flattened) : reduction.address;
@@ -138,11 +136,13 @@ export function citationSpansIn(text: string): { start: number; end: number; lab
 /**
  * The one grammar scan behind both citation-list exports (first-seen wins).
  *
- * The scan reads the **stripped** text, not the raw draft: the ungrounded
- * direction must read the same characters the comparison form does, or a
- * fabricated `HR. Bukhari no\u200c. 99999` is invisible to the gate and passes
- * unseen. {@link stripInvisibleFormattingWithOffsets} carries the offset policy
- * that keeps each span pointing at where the draft wrote it.
+ * The scan reads the **formatting-stripped** text, not the raw draft: the
+ * ungrounded direction must read the same characters the comparison form does,
+ * or a fabricated `HR. Bukhari no\u200c. 99999` or `_QS. 9:99_` is invisible to
+ * the gate and passes unseen. {@link stripCitationFormattingWithOffsets}
+ * carries the one formatting set (invisible formatting and markdown emphasis)
+ * and the offset policy that keeps each span pointing at where the draft wrote
+ * it.
  *
  * **A marker's separator is a spelling axis, not a residual.** The hadith
  * grammar admits the ASCII dot, the fullwidth full stop (U+FF0E), the ideographic
@@ -184,14 +184,28 @@ export function citationSpansIn(text: string): { start: number; end: number; lab
  *   that exclusion too.
  *
  * **Recorded boundary, same direction, different cause.** A marker glued to a
- * preceding ASCII word character (`42HR. Muslim no. 224`, or in a previous
+ * preceding **visible** word character (`42HR. Muslim no. 224`, or in a previous
  * citation's tail `… no. 224”42HR. Muslim no. 224`) is invisible at **every**
  * scan position, because every grammar's start requires `\b` and that boundary
  * is read from the character before the marker, wherever the scan begins. No
  * token rule can reach it — the hadith tail stops only at a marker this grammar
  * could itself match — and closing it is a start-boundary widening of all three
  * grammars, which is what keeps `XHR.` and a word ending in `hr` (`Mohr. Bukhari
- * no. 1`) out of the scan.
+ * no. 1`) out of the scan. Markdown emphasis is not such a character: `_`, `*`
+ * and `` ` `` are formatting the comparison form drops, so the scan drops them
+ * with the same rule before it reads the boundary — `_HR. Bukhari no. 5010_` is
+ * the label it wraps, and a fabricated `_QS. 9:99_` is named and refused like
+ * the bare shape. A marker between two digits is the exception: it separates the
+ * runs instead of vanishing, so a garbled address refuses as the head the draft
+ * wrote (`QS. 2:2*55`) while a wrapper around the whole number still grounds
+ * (`QS. 2:**255**`). The drop also means such a delimiter no longer supplies a
+ * start boundary: a citation glued to a word character **through** it
+ * (`hadits*QS. 9:99*` and its backtick twin, `42*HR. Muslim no. 224`,
+ * `QS. 2:255*HR. Malik no. 185*`) scans as though the delimiter were not there,
+ * so it joins the residual class above — the fabricated address is not named,
+ * and a real one written the same way is not credited. The delimiters that are
+ * not dropped (`~~`, `<em>`, `[`) still supply the boundary and keep those
+ * shapes judged.
  *
  * **A marker is judged exactly when the scan reaches it**: the address word ended
  * before it (the character after its digits is not a letter or digit) and it has
@@ -228,7 +242,7 @@ export function citationSpansIn(text: string): { start: number; end: number; lab
 function scanCitations(text: string): { start: number; end: number; label: string }[] {
   const found: { start: number; end: number; label: string }[] = [];
   const seen = new Set<string>();
-  const { text: scanned, offsets } = stripInvisibleFormattingWithOffsets(text);
+  const { text: scanned, offsets } = stripCitationFormattingWithOffsets(text);
   for (const grammar of CITATION_GRAMMARS) {
     for (const match of scanned.matchAll(grammar.pattern())) {
       const label = normalizeCitationLabel(match[0]);
