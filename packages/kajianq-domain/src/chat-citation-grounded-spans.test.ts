@@ -114,6 +114,34 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
     ).toEqual({ grounded: [retrieved], ungrounded: [] });
   });
 
+  it("leaves a marker glued through a dropped delimiter unjudged, in both directions", () => {
+    // The recorded residual includes the delimiter the scan dropped: once `*`
+    // or a backtick is read as formatting, `hadits*QS. 9:99*` scans as
+    // `haditsQS. 9:99` with no start boundary, exactly like `XHR.`. Both
+    // directions are silent — the fabricated address is not named, and a real
+    // one written the same way is not credited — so QA reads this as the
+    // accepted `XHR.` class, not as a refusal. `~~`, `<em>` and `[` are not
+    // dropped, so they still give the marker its boundary.
+    const chunks = [chunk("HR. Bukhari no. 5010"), chunk("QS. 2:255"), chunk("HR. Muslim no. 224")];
+    for (const answer of [
+      "hadits*QS. 9:99*",
+      "hadits`QS. 9:99`",
+      "hadits*HR. Bukhari no. 99999*",
+      "42*HR. Muslim no. 224",
+      "hadits*HR. Bukhari no. 5010*",
+    ]) {
+      expect(validateCitations(answer, chunks), answer).toEqual({ grounded: [], ungrounded: [] });
+    }
+    // A second citation behind the dropped delimiter leaves the scan; the first
+    // one, written before it, still grounds.
+    expect(
+      validateCitations("QS. 2:255*HR. Malik no. 185*", [
+        chunk("QS. 2:255"),
+        chunk("HR. Malik no. 185"),
+      ]),
+    ).toEqual({ grounded: ["QS. 2:255"], ungrounded: [] });
+  });
+
   it("grounds a citation inside every wrapper a draft can render it in, and refuses a fabricated one inside the same wrapper", () => {
     // The comparison form drops markdown emphasis (`[*_`]`) from a label, so the
     // scan has to read through the same characters: `_` is a regex word
@@ -406,8 +434,17 @@ describe("the refusal decision reads the one-rule grounded set", () => {
       ),
     ).toBe("passage");
     // The delivered text, not only the scope helper: `applyProductRules` is what
-    // appends the copy, so a refactor that restored the warning without the
-    // gate's list reddens here rather than in behaviour the user reads.
+    // appends the copy, so the pair pins both the rule and the evidence set it
+    // reads. The canonical control keeps the positive half red when the weak
+    // rule is deleted from `applyProductRules`; the glued half pins that the
+    // gate's list is what the rule reads.
+    const canonical = applyProductRules(
+      { text: "Hadits HR. Bukhari no. 5010." },
+      assembledContext([weak]),
+      "id",
+    );
+    expect(canonical.applied).toContain("dhaif_warning");
+    expect(canonical.draft.text).toContain(dhaifWarning("id"));
     const applied = applyProductRules(
       { text: "Hadits XHR. Bukhari no. 5010." },
       assembledContext([weak]),

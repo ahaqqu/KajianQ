@@ -195,7 +195,17 @@ export function citationSpansIn(text: string): { start: number; end: number; lab
  * and `` ` `` are formatting the comparison form drops, so the scan drops them
  * with the same rule before it reads the boundary — `_HR. Bukhari no. 5010_` is
  * the label it wraps, and a fabricated `_QS. 9:99_` is named and refused like
- * the bare shape.
+ * the bare shape. A marker between two digits is the exception: it separates the
+ * runs instead of vanishing, so a garbled address refuses as the head the draft
+ * wrote (`QS. 2:2*55`) while a wrapper around the whole number still grounds
+ * (`QS. 2:**255**`). The drop also means such a delimiter no longer supplies a
+ * start boundary: a citation glued to a word character **through** it
+ * (`hadits*QS. 9:99*` and its backtick twin, `42*HR. Muslim no. 224`,
+ * `QS. 2:255*HR. Malik no. 185*`) scans as though the delimiter were not there,
+ * so it joins the residual class above — the fabricated address is not named,
+ * and a real one written the same way is not credited. The delimiters that are
+ * not dropped (`~~`, `<em>`, `[`) still supply the boundary and keep those
+ * shapes judged.
  *
  * **A marker is judged exactly when the scan reaches it**: the address word ended
  * before it (the character after its digits is not a letter or digit) and it has

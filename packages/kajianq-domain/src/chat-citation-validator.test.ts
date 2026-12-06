@@ -68,6 +68,26 @@ describe("validateCitations — grounded direction", () => {
     expect(ungrounded).toEqual([]);
   });
 
+  it("keeps a markdown marker between two digits from joining them into one address", () => {
+    // A marker is a wrapper where it sits beside a non-digit and a separator
+    // where it sits between two digit runs the draft wrote apart: `QS. 2:2*55`
+    // refuses as the head it wrote instead of grounding a garbled `QS. 2:255`.
+    // The wrapper around the whole number is beside non-digits and still drops.
+    expect(validateCitations("Lihat QS. 2:2*55.", [chunk("QS. 2:255")])).toEqual({
+      grounded: [],
+      ungrounded: ["QS. 2:2"],
+    });
+    expect(validateCitations("Lihat QS. 2:**255**.", [chunk("QS. 2:255")])).toEqual({
+      grounded: ["QS. 2:255"],
+      ungrounded: [],
+    });
+    // The hadith number splits the same way: a marker inside the number is not a
+    // wrapper, so `no. 50*10` refuses rather than grounding the joined `5010`.
+    expect(
+      validateCitations("Hadits HR. Bukhari no. 50*10.", [chunk("HR. Bukhari no. 5010")]),
+    ).toEqual({ grounded: [], ungrounded: ["HR. Bukhari no. 50"] });
+  });
+
   it("grounds a hadith citation written with an introducing colon (#253)", () => {
     // The hadith number token stops at `;`, `.`, `)` and `]` but absorbs `:`,
     // so `… no. 5010: <matn>` reaches the comparison colon-suffixed unless the
