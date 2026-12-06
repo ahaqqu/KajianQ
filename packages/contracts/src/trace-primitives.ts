@@ -1,6 +1,24 @@
 import * as v from "valibot";
 
 /**
+ * The closed vocabulary of a **decision-model screen's** escalation reasons, one
+ * per situation every adoption can reach: `below_threshold` (a scored item
+ * missed the threshold), `no_items` (nothing to judge), `no_passage` (an item
+ * carries no passage to judge it against, so no call was made for it),
+ * `malformed_answer` (no usable vendor answer for an item), `vendor_failure`
+ * (the call itself failed). Generic by design — a stage names its own screen in
+ * the event's `purpose`, never here — and closed so a reader of a persisted
+ * trace can tell the situations apart without reading the caller's code.
+ */
+export const DECISION_ESCALATION_REASONS = [
+  "below_threshold",
+  "no_items",
+  "no_passage",
+  "malformed_answer",
+  "vendor_failure",
+] as const;
+
+/**
  * The field schemas a trace event is built from — the cost record, the stage
  * vocabulary, and a retrieval chunk ref. Split from `trace.ts` to stay under
  * the agentic-limits line cap and so the event vocabulary can import them
