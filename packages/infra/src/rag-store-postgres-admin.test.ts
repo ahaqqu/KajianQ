@@ -632,12 +632,19 @@ run("RagStore admin contract (real Postgres)", () => {
       );
 
       // The reader reports the same element again: the report resurfaces for the next
-      // sweep, and the decided row's verdict must not survive the reopen.
+      // sweep, and the decided row's verdict must not survive the reopen. The reopen is
+      // a new report, so created_at moves with it; the store clock is the database's,
+      // hence the pause that makes the two statements land at distinct instants.
+      const decided = await Effect.runPromise(store.getAdminFeedback(id));
+      const decidedAt = decided?.createdAt ?? 0;
+      expect(decidedAt).toBeGreaterThan(0);
+      await new Promise((resolve) => setTimeout(resolve, 10));
       expect(await Effect.runPromise(store.insertFeedback(feedback))).toBe(id);
       const reopened = await Effect.runPromise(store.getAdminFeedback(id));
       expect(reopened?.status).toBe("pending");
       expect(reopened?.reviewedAt).toBeNull();
       expect(reopened?.reviewReason).toBeNull();
+      expect(reopened?.createdAt).toBeGreaterThan(decidedAt);
     });
   });
 });
