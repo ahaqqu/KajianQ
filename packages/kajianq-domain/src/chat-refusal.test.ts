@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { validateCitations } from "./chat-citation-validator";
+import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import {
   DEFAULT_REFUSALS,
-  DELIVERED_REFUSAL_TRIGGERS,
   isEarnedRefusal,
   isRefusalDraft,
   isRefusalOnly,

@@ -59,7 +59,6 @@ import * as evalpkg from "@app/eval";
 // The required coverage classes and the held-out cases are the domain pack's
 // vocabulary, imported so a rename cannot strand the gate.
 import { SMOKE_COVERAGE_TAGS, SMOKE_HELD_OUT_IDS } from "@app/kajianq-domain";
-import { refusalDeliveryGate } from "./refusal-delivery.mjs";
 import { createStagingHarness } from "./staging-harness.mjs";
 import { createChatReadinessGate, waitForReadiness } from "./readiness.mjs";
 import {
@@ -69,6 +68,7 @@ import {
   loadConfig,
   loadFixture,
   printSummary,
+  refusalDeliveryGate,
 } from "./eval-cli.mjs";
 
 const config = loadConfig("eval:smoke", process.env);

@@ -1,13 +1,15 @@
 /**
  * eval-cli.mjs — the CLI glue shared by `eval-run.mjs` and `eval-smoke.mjs`: the
- * validated config load, the budget banner, the fixture load, and the exit policy,
- * with the run summary rendered by `eval-summary.mjs`. One copy, so the commands
- * cannot drift into opposite failure semantics.
+ * validated config load, the budget banner, the fixture load, the exit policy and
+ * the smoke's refusal-delivery gate, with the run summary rendered by
+ * `eval-summary.mjs`. One copy, so the commands cannot drift into opposite failure
+ * semantics.
  */
 import * as evalpkg from "@app/eval";
-// The trap marker is the domain pack's label vocabulary, imported rather than
-// written as a literal so a rename cannot leave the gate looking for a stale tag.
-import { DAIF_TRAP_LABEL } from "@app/kajianq-domain";
+// The trap marker and the delivered-refusal triggers are the domain pack's
+// vocabulary, imported rather than written as literals so a rename cannot leave
+// the gate looking for a stale value.
+import { DAIF_TRAP_LABEL, DELIVERED_REFUSAL_TRIGGERS } from "@app/kajianq-domain";
 import { readFixtureText } from "./fixture-path.mjs";
 
 /** Print a prefixed failure and exit non-zero. */
@@ -52,6 +54,36 @@ export function loadFixture(prefix, config, { assertV0 = false } = {}) {
 }
 
 export { expansionLines, failureLines, printSummary, skipLines } from "./eval-summary.mjs";
+
+/** The exit policy's name for the refusal-delivery dimension; the caller owns the
+ * requirement and the wording a red CI log shows. */
+const REFUSAL_COVERAGE = "refusal coverage";
+
+/**
+ * The smoke's refusal-delivery verdict, composed once: the engine's coverage over
+ * the run's persisted rows, the evidence line the summary prints, and the exit
+ * policy's `missingCoverage` names.
+ *
+ * The dimension exists because a trap question's acceptance (a refusal OR a
+ * grounded answer) cannot carry it: the same row is green on either branch, so a
+ * sample that grounded every question would pass every question with the refusal
+ * path never exercised. Reading the delivery instead — the persisted `refusal`
+ * event's trigger, never the answer text — makes a green run one that necessarily
+ * delivered a refusal, and a sample that delivered none red even though every
+ * question it asked passed. `lines` and `missingCoverage` are one derivation, so a
+ * green summary line and a red verdict cannot describe the same run.
+ */
+export function refusalDeliveryGate(result) {
+  const coverage = evalpkg.refusalDeliveryCoverage({
+    outcomes: result.results,
+    deliveredTriggers: DELIVERED_REFUSAL_TRIGGERS,
+  });
+  return {
+    coverage,
+    lines: evalpkg.formatRefusalDelivery(coverage),
+    missingCoverage: coverage.covered ? [] : [REFUSAL_COVERAGE],
+  };
+}
 /**
  * The exit policy both CLIs apply — the one place the gate's verdict is decided.
  * It reddens on any question that failed, any that was skipped, and any the run

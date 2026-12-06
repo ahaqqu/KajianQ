@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { exitPolicy } from "../../packages/eval/scripts/eval-cli.mjs";
-import { refusalDeliveryGate } from "../../packages/eval/scripts/refusal-delivery.mjs";
+import { exitPolicy, refusalDeliveryGate } from "../../packages/eval/scripts/eval-cli.mjs";
 
 /**
  * The smoke's refusal dimension, as the gate takes it. The property these cases
