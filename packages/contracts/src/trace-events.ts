@@ -243,11 +243,19 @@ export const TraceEventSchema = v.variant("kind", [
       /**
        * Why the call escalated — absent on a `skip`. Closed vocabulary, generic
        * by design: `below_threshold` (a scored item missed the threshold),
-       * `no_items` (nothing to judge), `malformed_answer` (no usable vendor
-       * answer for an item), `vendor_failure` (the call itself failed).
+       * `no_items` (nothing to judge), `no_passage` (an item carries no passage
+       * to judge it against, so no call was made for it), `malformed_answer` (no
+       * usable vendor answer for an item), `vendor_failure` (the call itself
+       * failed).
        */
       reason: v.optional(
-        v.picklist(["below_threshold", "no_items", "malformed_answer", "vendor_failure"]),
+        v.picklist([
+          "below_threshold",
+          "no_items",
+          "no_passage",
+          "malformed_answer",
+          "vendor_failure",
+        ]),
       ),
       /** The per-item score threshold the outcome was computed against. */
       threshold: v.optional(v.number()),

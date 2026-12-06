@@ -190,6 +190,7 @@ export function ReviewerSection({
 const REVIEWER_REASON_KEYS = new Map<string, MessageKey>([
   ["below_threshold", "traceReviewerReasonBelowThreshold"],
   ["no_items", "traceReviewerReasonNoItems"],
+  ["no_passage", "traceReviewerReasonNoPassage"],
   ["malformed_answer", "traceReviewerReasonMalformedAnswer"],
   ["vendor_failure", "traceReviewerReasonVendorFailure"],
 ]);

@@ -12,6 +12,7 @@ import type { Chunk } from "@app/rag-core";
 import {
   citationLabelsOf,
   citationSpansIn,
+  groundingLabelsFor,
   normalizeCitationLabel,
 } from "./chat-citation-validator";
 
@@ -70,7 +71,12 @@ export function citationClaimsIn(draft: string): readonly { label: string; claim
   }));
 }
 
-/** Citation label → the retrieved passages that carry it (in chunk order). */
+/**
+ * Retrieved label → the retrieved passages that carry it (in chunk order). Keyed
+ * by the **retrieved** label, which is the comparison form the gate grounds
+ * against; a citation's own written form reaches its entries through
+ * {@link passagesForCitation}, never by being looked up as written.
+ */
 export function passagesByCitation(chunks: readonly Chunk[]): Map<string, string[]> {
   const byLabel = new Map<string, string[]>();
   for (const chunk of chunks) {
@@ -83,4 +89,38 @@ export function passagesByCitation(chunks: readonly Chunk[]): Map<string, string
     }
   }
   return byLabel;
+}
+
+/**
+ * Every passage one **citation's** label stands on, read through the gate's own
+ * grounding rule ({@link groundingLabelsFor}) — the rule that accepted the
+ * citation, so the pre-gate judges the claim against exactly the text the gate
+ * attested.
+ *
+ * A label is not always one retrieved label. A citation that **declares a list of
+ * addresses** — the Quran range, of any width (ADR-0049) — stands on the passage
+ * of every address it names, in the order the grammar names them, each address's
+ * passages in context order; a label grounded by the extension rule stands on the
+ * passage of the label it extends. The union is returned as one flat list because
+ * every reader asks the same question — what text does this citation stand on? —
+ * so **a range straddling several passages is one passage block**: the vendor
+ * judges the claim against every address the gate grounded, never the head alone.
+ *
+ * `[]` is the one other state, and it means "nothing retrieved grounds this
+ * label" — no text to attest the claim against. It is not support, and the
+ * pre-gate refuses to screen it (`unattestedLabels`).
+ */
+export function passagesForCitation(
+  label: string,
+  byLabel: ReadonlyMap<string, readonly string[]>,
+): string[] {
+  const accepted = groundingLabelsFor(label, new Set(byLabel.keys()));
+  if (accepted === null) return [];
+  const passages: string[] = [];
+  for (const acceptedLabel of accepted) {
+    for (const passage of byLabel.get(acceptedLabel) ?? []) {
+      if (!passages.includes(passage)) passages.push(passage);
+    }
+  }
+  return passages;
 }
