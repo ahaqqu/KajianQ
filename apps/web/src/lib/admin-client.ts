@@ -1,10 +1,13 @@
 import {
   AdminModelConfigSchema,
+  AdminModelTestResultSchema,
   AdminSessionSchema,
   AdminTraceListSchema,
   AdminTraceDetailSchema,
   type AdminModelConfig,
   type AdminModelConfigUpdate,
+  type AdminModelTestRequest,
+  type AdminModelTestResult,
   type AdminSession,
   type AdminTraceDetail,
   type AdminTraceList,
@@ -181,4 +184,18 @@ export async function resetAdminModelConfig(csrfToken: string): Promise<AdminMod
     csrf: csrfToken,
   });
   return parseBody(response, AdminModelConfigSchema);
+}
+
+/** Probe one candidate with one small synthetic call. A provider-side failure comes
+ * back as a result, not a thrown error: the caller renders the reason in place. */
+export async function testAdminModelCandidate(
+  csrfToken: string,
+  request: AdminModelTestRequest,
+): Promise<AdminModelTestResult> {
+  const response = await adminRequest("/model-config/test", {
+    method: "POST",
+    body: request,
+    csrf: csrfToken,
+  });
+  return parseBody(response, AdminModelTestResultSchema);
 }

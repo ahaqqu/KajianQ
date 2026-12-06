@@ -95,3 +95,37 @@ export type AdminModelConfigUpdate = v.InferOutput<typeof AdminModelConfigUpdate
 /** The reset body: no fields. Present so the route still requires a JSON body, which
  * keeps every admin write one media type and one CSRF pair. */
 export const AdminModelConfigResetSchema = v.object({});
+
+/**
+ * One candidate to probe before it is trusted: the role whose capability the candidate
+ * must satisfy, plus the exact provider and model the picker holds. The server checks
+ * all three against the reviewed catalog — the body can name an entry, never add one.
+ */
+export const AdminModelTestRequestSchema = v.object({
+  role: nonEmpty(),
+  provider: nonEmpty(),
+  modelId: nonEmpty(),
+});
+
+export type AdminModelTestRequest = v.InferOutput<typeof AdminModelTestRequestSchema>;
+
+/**
+ * What the probe found. A provider-side failure is a result, not an HTTP error: the
+ * operator asked "does this answer?" and "no, with this reason" is the answer. The
+ * `error` is the vendor's typed failure or the missing-key name, never a credential.
+ */
+export const AdminModelTestResultSchema = v.object({
+  ok: v.boolean(),
+  provider: nonEmpty(),
+  modelId: nonEmpty(),
+  latencyMs: v.pipe(v.number(), v.minValue(0)),
+  /** The small thing the model returned: the reply text, the vector width, or that the
+   * decision seam answered. */
+  detail: v.optional(v.string()),
+  error: v.optional(v.string()),
+  /** What the probe's one bounded call cost, in micro-USD — shown so the operator can
+   * see that a test is not free, however small. */
+  costMicroUsd: v.optional(v.pipe(v.number(), v.minValue(0))),
+});
+
+export type AdminModelTestResult = v.InferOutput<typeof AdminModelTestResultSchema>;

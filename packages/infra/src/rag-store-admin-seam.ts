@@ -30,7 +30,8 @@ export type AdminAccessRoute =
   | "traces.detail"
   | "traces.raw"
   | "model_config.read"
-  | "model_config.write";
+  | "model_config.write"
+  | "model_config.test";
 
 /**
  * How long an access record is kept. The value is the published retention window
@@ -76,6 +77,11 @@ export type AdminAccessSummary = {
   modelRoles?: readonly string[];
   /** True when the write reset the assignment to the catalog defaults. */
   resetAssignment?: boolean;
+  /** The catalog candidate a test probed. Role, provider and model id are reviewed
+   * catalog data, never chat content, so naming them keeps the record explanatory. */
+  testedRole?: string;
+  testedProvider?: string;
+  testedModel?: string;
 };
 
 export type AdminAccessEntry = {

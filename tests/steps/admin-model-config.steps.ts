@@ -145,6 +145,32 @@ let current: Config = structuredClone(DEFAULTS);
 let refuseNext = false;
 
 async function stubModelConfig(page: Page): Promise<void> {
+  await page.route("**/v1/admin/model-config/test", async (route) => {
+    const body = route.request().postDataJSON() as Candidate & { role: string };
+    const vendor = current.catalog.vendors.find((entry) => entry.provider === body.provider);
+    if (vendor !== undefined && !vendor.keyPresent) {
+      await route.fulfill({
+        json: {
+          ok: false,
+          provider: body.provider,
+          modelId: body.modelId,
+          latencyMs: 0,
+          error: `The key ${vendor.keyEnv} is not set on this server.`,
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        ok: true,
+        provider: body.provider,
+        modelId: body.modelId,
+        latencyMs: 42,
+        detail: body.role === "embedder" ? "1536 dimensions" : "OK",
+        costMicroUsd: 3,
+      },
+    });
+  });
   await page.route("**/v1/admin/model-config", async (route) => {
     const request = route.request();
     if (request.method() === "GET") {
@@ -248,6 +274,25 @@ When(
 When("I choose {string} for the {word} role", async ({ page }, modelId: string, role: string) => {
   await page.getByTestId(`admin-model-model-${role}-0`).selectOption({ label: modelId });
 });
+
+When("I test the {word} role's current candidate", async ({ page }, role: string) => {
+  await page.getByTestId(`admin-model-test-${role}-0`).click();
+});
+
+Then("the {word} role's test reports it works", async ({ page }, role: string) => {
+  await expect(page.getByTestId(`admin-model-test-status-${role}-0`)).toContainText(
+    /Works|Berfungsi/,
+  );
+});
+
+Then(
+  "the {word} role's test reports a failure naming {string}",
+  async ({ page }, role: string, key: string) => {
+    const status = page.getByTestId(`admin-model-test-status-${role}-0`);
+    await expect(status).toContainText(/Failed|Gagal/);
+    await expect(status).toContainText(key);
+  },
+);
 
 When("I save the model roles", async ({ page }) => {
   await page.getByTestId("admin-model-save").click();

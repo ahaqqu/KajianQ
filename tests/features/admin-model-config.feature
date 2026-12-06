@@ -60,3 +60,12 @@ Feature: Admin model roles
     And the generator role's provider is "openrouter"
     And the generator role serves "google/gemini-3.8-flash"
     And the generator role says the "OPENROUTER_API_KEY" key is missing
+
+  Scenario: An operator checks a candidate before trusting it
+    When I open the admin surface
+    And I sign in with the admin password
+    And I open the Models tab
+    And I test the generator role's current candidate
+    Then the generator role's test reports it works
+    And I test the embedder role's current candidate
+    Then the embedder role's test reports a failure naming "GOOGLE_EMBEDDING_API_KEY"

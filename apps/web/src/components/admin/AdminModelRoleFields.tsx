@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { t, type Locale } from "../../lib/i18n";
 import { ADMIN_MODEL_CHAIN_MAX, type AdminModelCandidate } from "@app/contracts";
 import {
   CAPABILITY_KEY,
   modelsFor,
   vendorOf,
+  type Candidate,
   type Config,
   type Role,
+  type TestResult,
 } from "./admin-model-config-draft";
 
 /**
@@ -22,6 +25,7 @@ export function AdminModelRoleFields({
   onChangeModel,
   onAdd,
   onRemove,
+  onTest,
 }: {
   config: Config;
   role: Role;
@@ -31,8 +35,22 @@ export function AdminModelRoleFields({
   onChangeModel: (index: number, candidate: AdminModelCandidate) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
+  onTest: (candidate: Candidate) => Promise<TestResult>;
 }) {
   const options = modelsFor(config, role);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<number, TestResult>>({});
+
+  const runTest = async (index: number, candidate: Candidate) => {
+    const key = `${candidate.provider}:${candidate.modelId}`;
+    setTesting(key);
+    try {
+      const result = await onTest(candidate);
+      setResults((current) => ({ ...current, [index]: result }));
+    } finally {
+      setTesting(null);
+    }
+  };
   return (
     <fieldset
       data-testid={`admin-model-role-${role.role}`}
@@ -66,6 +84,13 @@ export function AdminModelRoleFields({
       <ol className="space-y-2">
         {chain.map((candidate, index) => {
           const vendor = vendorOf(config, candidate.provider);
+          const result = results[index];
+          const fresh =
+            result !== undefined &&
+            result.provider === candidate.provider &&
+            result.modelId === candidate.modelId
+              ? result
+              : undefined;
           return (
             <li key={`${role.role}-${index}`} className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1 text-xs">
@@ -126,6 +151,37 @@ export function AdminModelRoleFields({
                   {t(locale, "adminModelsKeyMissingHint")} {vendor.keyEnv}
                 </span>
               )}
+
+              <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  data-testid={`admin-model-test-${role.role}-${index}`}
+                  title={t(locale, "adminModelsTestHint")}
+                  className="rounded-lg border border-rule px-2 py-1 text-xs"
+                  disabled={testing !== null}
+                  onClick={() => void runTest(index, candidate)}
+                >
+                  {testing === `${candidate.provider}:${candidate.modelId}`
+                    ? t(locale, "adminModelsTesting")
+                    : t(locale, "adminModelsTest")}
+                </button>
+                {fresh && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    data-testid={`admin-model-test-status-${role.role}-${index}`}
+                    className={
+                      fresh.ok
+                        ? "text-xs text-emerald-700 dark:text-emerald-400"
+                        : "text-xs text-red-700 dark:text-red-400"
+                    }
+                  >
+                    {fresh.ok
+                      ? `${t(locale, "adminModelsTestWorks")} · ${fresh.latencyMs} ms${fresh.detail === undefined ? "" : ` · ${fresh.detail}`}`
+                      : `${t(locale, "adminModelsTestFailed")} ${fresh.error ?? ""}`}
+                  </span>
+                )}
+              </div>
 
               {index === 0 ? (
                 <span className="text-xs text-muted-foreground">

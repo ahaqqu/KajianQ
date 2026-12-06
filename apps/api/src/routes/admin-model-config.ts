@@ -3,6 +3,7 @@ import {
   parseModelConfigUpdate,
   readAdminModelConfig,
 } from "../lib/admin-model-config";
+import { parseModelTestRequest, probeModelCandidate, stringEnvOf } from "../lib/model-probe";
 import { withAdminRead } from "../lib/admin-route";
 import { withAdminWrite } from "../lib/admin-write";
 import { newRouter, type ApiContext } from "../lib/guard";
@@ -64,6 +65,36 @@ export const adminModelConfigRoutes = newRouter()
       return c.json({ error: "model_config_unavailable" }, 503);
     }
     return respondWithConfig(c, context.store);
+  })
+  .post("/model-config/test", async (c): Promise<Response> => {
+    const context = await withAdminWrite(c, "model_config.test", (body) => {
+      const plan = parseModelTestRequest(body);
+      if (!plan.ok) {
+        return {
+          refuse: { status: 400, error: "invalid_request" as const, message: plan.message },
+        };
+      }
+      return {
+        body: plan.request,
+        summary: {
+          textSearch: false,
+          testedRole: plan.request.role,
+          testedProvider: plan.request.provider,
+          testedModel: plan.request.modelId,
+        },
+      };
+    });
+    if (context instanceof Response) return context;
+    const result = await probeModelCandidate(context.body, stringEnvOf(c.env));
+    context.log.info("admin.model_test", {
+      role: context.body.role,
+      provider: result.provider,
+      modelId: result.modelId,
+      ok: result.ok,
+      latencyMs: result.latencyMs,
+      costMicroUsd: result.costMicroUsd ?? 0,
+    });
+    return c.json(result);
   })
   .delete("/model-config", async (c): Promise<Response> => {
     const context = await withAdminWrite(c, "model_config.write", () => ({

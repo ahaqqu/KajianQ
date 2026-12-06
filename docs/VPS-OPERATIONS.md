@@ -293,7 +293,11 @@ read by offline CLIs and benches only; serving ignores it, so a leftover value
 on the box changes nothing. The picker lists the reviewed entries — Ollama
 Cloud's chat and decision models, the direct Google embedder, and OpenRouter's
 chat, embedding and decision rows — and a role may be moved to any of them and
-back; the default chains stay on Ollama Cloud and Google. If a save is refused,
+back; the default chains stay on Ollama Cloud and Google. Each row also has a
+**Test** button: it sends one small fixed call — a short prompt, one embedding,
+or one yes/no question, never user data — and reports whether that provider and
+model answered and how long it took. A test costs a few tokens, not an answer,
+and it is recorded in the admin access log. If a save is refused,
 the reason names the role and
 the catalog key (for example, a model that cannot do what the role buys, or a
 vendor that does not permit personal data) and nothing is written. Confirm which

@@ -1,4 +1,4 @@
-import type { AdminModelCandidate, AdminModelConfig } from "@app/contracts";
+import type { AdminModelCandidate, AdminModelConfig, AdminModelTestResult } from "@app/contracts";
 import type { MessageKey } from "../../lib/i18n";
 
 /**
@@ -13,6 +13,8 @@ export type CatalogModel = Config["catalog"]["models"][number];
 export type CatalogVendor = Config["catalog"]["vendors"][number];
 export type Role = Config["roles"][number];
 export type Draft = Record<string, AdminModelCandidate[]>;
+export type Candidate = AdminModelCandidate;
+export type TestResult = AdminModelTestResult;
 
 export function draftOf(config: Config): Draft {
   return Object.fromEntries(

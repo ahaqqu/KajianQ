@@ -4,10 +4,18 @@ import {
   fetchAdminModelConfig,
   resetAdminModelConfig,
   saveAdminModelConfig,
+  testAdminModelCandidate,
 } from "../../lib/admin-client";
 import { t, type Locale } from "../../lib/i18n";
 import { AdminModelRoleFields } from "./AdminModelRoleFields";
-import { draftOf, modelsFor, type Config, type Draft } from "./admin-model-config-draft";
+import {
+  draftOf,
+  modelsFor,
+  type Candidate,
+  type Config,
+  type Draft,
+  type TestResult,
+} from "./admin-model-config-draft";
 
 /**
  * The model-config screen: which provider and model each LLM role serves with.
@@ -100,6 +108,23 @@ export function AdminModelConfig({ locale, csrfToken }: { locale: Locale; csrfTo
     setConfirmingReset(false);
   };
 
+  const testCandidate = async (role: string, candidate: Candidate): Promise<TestResult> => {
+    try {
+      return await testAdminModelCandidate(csrfToken, { role, ...candidate });
+    } catch (err) {
+      return {
+        ok: false,
+        provider: candidate.provider,
+        modelId: candidate.modelId,
+        latencyMs: 0,
+        error:
+          err instanceof AdminClientError
+            ? (err.detail ?? err.message)
+            : t(locale, "adminModelsTestFailed"),
+      };
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setOutcome("idle");
@@ -148,6 +173,7 @@ export function AdminModelConfig({ locale, csrfToken }: { locale: Locale; csrfTo
           onChangeModel={(index, candidate) => updateCandidate(role.role, index, candidate)}
           onAdd={() => addCandidate(role)}
           onRemove={(index) => removeCandidate(role.role, index)}
+          onTest={(candidate) => testCandidate(role.role, candidate)}
         />
       ))}
 

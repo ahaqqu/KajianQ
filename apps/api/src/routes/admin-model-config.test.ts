@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { runStoreEffect } from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import { createMemoryRateLimiter } from "@app/rate";
@@ -411,5 +411,139 @@ describe("the surface's own reads stay closed to a revoked or forged session", (
     );
     // A legacy token is not a session; the surface answers the same 401 as a miss.
     expect(response.status).toBe(401);
+  });
+});
+
+describe("POST /v1/admin/model-config/test", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function probe(
+    instance: ReturnType<typeof api>,
+    session: Session,
+    env: Record<string, unknown>,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    return await instance.request(
+      "/v1/admin/model-config/test",
+      {
+        method: "POST",
+        headers: {
+          cookie: `${session.cookie}; kajianq_admin_csrf=${session.csrfToken}`,
+          "x-csrf-token": session.csrfToken,
+          "content-type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+  }
+
+  const generator = {
+    role: "generator",
+    provider: "ollama-cloud",
+    modelId: "deepseek-v4.1-flash",
+  };
+
+  it("answers the same 401 as every other admin write without a session", async () => {
+    currentStore = createMemoryRagStore();
+    const response = await createApi().request(
+      "/v1/admin/model-config/test",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      adminEnv(),
+    );
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
+  });
+
+  it("needs the CSRF pair, like every admin write", async () => {
+    currentStore = createMemoryRagStore();
+    const instance = api();
+    const env = adminEnv({ OLLAMA_API_KEY: "sk-ollama" });
+    const session = await login(instance, env);
+    const response = await instance.request(
+      "/v1/admin/model-config/test",
+      {
+        method: "POST",
+        headers: { cookie: session.cookie, "content-type": "application/json" },
+        body: JSON.stringify(generator),
+      },
+      env,
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("probes the named catalog candidate and audits the action before serving", async () => {
+    currentStore = createMemoryRagStore();
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "OK" } }],
+            usage: { prompt_tokens: 7, completion_tokens: 1 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+    const instance = api();
+    const env = adminEnv({ OLLAMA_API_KEY: "sk-ollama" });
+    const session = await login(instance, env);
+    const response = await probe(instance, session, env, generator);
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as {
+      ok: boolean;
+      detail?: string;
+      latencyMs: number;
+    };
+    expect(result.ok).toBe(true);
+    expect(result.detail).toBe("OK");
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(calls[0]).toContain("/chat/completions");
+
+    const logged = currentStore.allAdminAccess();
+    expect(logged.at(-1)?.route).toBe("model_config.test");
+    expect(logged.at(-1)?.summary).toMatchObject({
+      testedRole: "generator",
+      testedProvider: "ollama-cloud",
+      testedModel: "deepseek-v4.1-flash",
+    });
+  });
+
+  it("reports a missing key without calling the vendor, and still records the test", async () => {
+    currentStore = createMemoryRagStore();
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+    const response = await probe(instance, session, env, generator);
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as { ok: boolean; error?: string };
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("OLLAMA_API_KEY");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(currentStore.allAdminAccess().at(-1)?.route).toBe("model_config.test");
+  });
+
+  it("refuses a malformed body before recording it", async () => {
+    currentStore = createMemoryRagStore();
+    const instance = api();
+    const env = adminEnv({ OLLAMA_API_KEY: "sk-ollama" });
+    const session = await login(instance, env);
+    const before = currentStore.allAdminAccess().length;
+    const response = await probe(instance, session, env, { role: "generator" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_request",
+      message: "The test request needs a role, a provider and a model id.",
+    });
+    expect(currentStore.allAdminAccess()).toHaveLength(before);
   });
 });
