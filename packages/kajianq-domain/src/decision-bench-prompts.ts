@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CitationCase, DecisionBenchPrompts, RelevanceCase, RerankCase } from "@app/contracts";
+import { DECISION_SYSTEM_PROMPT } from "@app/infra";
 
 /**
  * Decision-bench prompt templates (ADR-0042): the per-task question wording
@@ -69,4 +70,29 @@ export const DECISION_BENCH_PROMPTS_IDENTITY = JSON.stringify({
  */
 export function decisionBenchPromptsPin(identity: string): string {
   return `sha256:${createHash("sha256").update(Buffer.from(identity, "utf8")).digest("hex")}`;
+}
+
+/**
+ * The full wording a decision-bench run pins: the case wording plus the
+ * transport's system prompt, both vendor-facing. It is the one composition of
+ * that shape — the run writer and the serving posture both go through
+ * {@link decisionBenchRunPin}, so the pin they compare is the pin a run wrote.
+ */
+export function decisionBenchPromptsIdentity(
+  casesIdentity: string,
+  transportPrompt: string,
+): string {
+  return JSON.stringify({ cases: casesIdentity, transport: transportPrompt });
+}
+
+/**
+ * The pin of the wording now shipping: what a re-derived run writes and what a
+ * serving role's declared pin must equal for `committed`. A wording or
+ * transport change moves it, so the posture reports provisional until a run
+ * measured the new wording.
+ */
+export function decisionBenchRunPin(): string {
+  return decisionBenchPromptsPin(
+    decisionBenchPromptsIdentity(DECISION_BENCH_PROMPTS_IDENTITY, DECISION_SYSTEM_PROMPT),
+  );
 }

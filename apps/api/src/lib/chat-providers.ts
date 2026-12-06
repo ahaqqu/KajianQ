@@ -1,6 +1,6 @@
 import type { Decider, Provider } from "@app/rag-core";
 import { loadProviderConfig, resolveDecider, resolveRole, type ProviderConfig } from "@app/infra";
-import { DECISION_BENCH_PROMPTS_IDENTITY, decisionBenchPromptsPin } from "@app/kajianq-domain";
+import { decisionBenchRunPin } from "@app/kajianq-domain";
 
 /**
  * The chat composition root's provider roles, split out of the wiring so the store
@@ -92,7 +92,7 @@ export function createProvidersFromEnv(
   for (const key of decisionRole.missingKeys) missing.add(key);
   const declaredAdoption = config.roles.decision?.benchAdoption ?? "provisional";
   const measuredPin = config.roles.decision?.benchPromptsSha256;
-  const currentPin = decisionBenchPromptsPin(DECISION_BENCH_PROMPTS_IDENTITY);
+  const currentPin = decisionBenchRunPin();
   return {
     router: resolve("cheap"),
     generator: resolve("generator"),

@@ -1,10 +1,13 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { CALLER_PRIORITY_K, CHAIN_EVIDENCE_TRACE_LIMIT } from "@app/contracts";
 import {
-  DECISION_BENCH_PROMPTS_IDENTITY,
-  decisionBenchPromptsPin,
-  runStoreEffect,
-} from "@app/kajianq-domain";
+  CALLER_PRIORITY_K,
+  CHAIN_EVIDENCE_TRACE_LIMIT,
+  parseDecisionBenchRun,
+} from "@app/contracts";
+import { decisionBenchRunPin, runStoreEffect } from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import {
   authGuard,
@@ -312,7 +315,7 @@ describe("createProvidersFromEnv", () => {
     const base = loadProviderConfig();
     const decision = base.roles.decision;
     if (decision === undefined) throw new Error("the catalog declares no decision role");
-    const currentPin = decisionBenchPromptsPin(DECISION_BENCH_PROMPTS_IDENTITY);
+    const currentPin = decisionBenchRunPin();
     const withDecision = (over: {
       benchAdoption?: "provisional" | "committed";
       benchPromptsSha256?: string;
@@ -336,6 +339,65 @@ describe("createProvidersFromEnv", () => {
       withDecision({ benchAdoption: "provisional", benchPromptsSha256: currentPin }),
     );
     expect(declaredProvisional.benchAdoption).toBe("provisional");
+  });
+
+  it("reports committed for the pin a completed run file carries", async () => {
+    // The reachability half of the derivation: a run file written after a
+    // re-derivation carries the composite wording+transport pin, and a role that
+    // declares that pin must report committed. Without this, the posture could only
+    // ever say provisional.
+    const { loadProviderConfig } = await awaitImportConfig();
+    const base = loadProviderConfig();
+    const decision = base.roles.decision;
+    if (decision === undefined) throw new Error("the catalog declares no decision role");
+    const pin = decisionBenchRunPin();
+    const run = parseDecisionBenchRun({
+      schema: 1,
+      task: "decision-bench",
+      model: "synthetic/adopted-arm",
+      samples: { version: 1, casesSha256: `sha256:${"0".repeat(64)}` },
+      promptsSha256: pin,
+      budget: { capMicroUsd: null, plannedCases: 1, totalMicroUsd: 0 },
+      totals: { cases: 1, scored: 1, passed: 1, accuracy: 1 },
+      gate: {
+        gatePass: true,
+        overallAccuracy: 1,
+        failedLanguages: [],
+        floors: { overall: 0.85, perLanguage: 0.75, minCasesPerLanguage: 3 },
+      },
+      startedAt: "2026-12-06T00:00:00.000Z",
+      finishedAt: "2026-12-06T00:00:01.000Z",
+      records: [
+        {
+          caseId: "cit-en-01",
+          task: "citation",
+          language: "en",
+          expected: true,
+          got: 1,
+          passed: true,
+        },
+      ],
+    });
+    const dir = mkdtempSync(join(tmpdir(), "decision-run-"));
+    try {
+      const path = join(dir, "synthetic.json");
+      writeFileSync(path, JSON.stringify(run));
+      const onDisk = parseDecisionBenchRun(JSON.parse(readFileSync(path, "utf8")));
+      const config = {
+        ...base,
+        roles: {
+          ...base.roles,
+          decision: {
+            ...decision,
+            benchAdoption: "committed",
+            benchPromptsSha256: onDisk.promptsSha256,
+          },
+        },
+      } as typeof base;
+      expect(createProvidersFromEnv({}, config).benchAdoption).toBe("committed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("resolves every role from an empty env (calls fail, wiring never branches)", () => {

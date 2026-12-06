@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { parseDecisionBenchRun, type DecisionBenchRun } from "@app/contracts";
 import { loadProviderConfig } from "@app/infra";
 import { loadDecisionBenchFixtureJson } from "./decision-bench-config";
+import { evaluateDecisionGate } from "./decision-bench";
 import {
   countSupersededResults,
   decisionBenchPromptsPin,
@@ -175,17 +176,26 @@ describe("decision-bench store — run files", () => {
 });
 
 describe("decision-bench store — the serving adoption marker", () => {
-  it("the decision role's declared pin is one a committed run carries", () => {
-    // ADR-0042's committed marker names the wording its evidence measured. A marker
-    // pinned to a wording no committed run carries would claim coverage that does
-    // not exist, and the boot posture compares this same pin with the shipped
-    // wording — so the two checks together bind "committed" to a real measurement.
+  it("the decision role's declared pin is carried by a completed, gate-passing run", () => {
+    // ADR-0042's committed marker names the wording an adoption measured. It must be
+    // backed by an arm that completed and passed the gate it was judged against —
+    // an aborted or failing arm is evidence of a measurement, never of an adoption,
+    // and a marker pinned to one would claim coverage that does not exist. The boot
+    // posture compares the same pin with the shipped wording.
     const pin = loadProviderConfig().roles.decision?.benchPromptsSha256;
     if (pin === undefined) throw new Error("the decision role declares no bench prompts pin");
     expect(pin).toMatch(/^sha256:[0-9a-f]{64}$/);
     const fixture = loadDecisionBenchFixtureJson(readFileSync(CASES_PATH, "utf8"), CASES_PATH);
     const seal = loadDecisionBenchSeal(SEAL_PATH, CASES_PATH, fixture);
     const runs = loadDecisionBenchRuns(RUNS_PATH, seal);
-    expect(runs.some((run) => run.promptsSha256 === pin)).toBe(true);
+    const adopted = runs.filter(
+      (run) =>
+        run.aborted !== true &&
+        evaluateDecisionGate(
+          run.records.map((record) => ({ language: record.language, passed: record.passed })),
+        ).gatePass,
+    );
+    expect(adopted.length).toBeGreaterThan(0);
+    expect(adopted.some((run) => run.promptsSha256 === pin)).toBe(true);
   });
 });

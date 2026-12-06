@@ -126,7 +126,7 @@ export {
 } from "./embed-bench-corpus";
 export { EXPANSION_SYSTEM_PROMPT, expansionUserPrompt } from "./embed-bench-prompts";
 export { DECISION_BENCH_PROMPTS, DECISION_BENCH_PROMPTS_IDENTITY } from "./decision-bench-prompts";
-export { decisionBenchPromptsPin } from "./decision-bench-prompts";
+export { decisionBenchPromptsPin, decisionBenchRunPin } from "./decision-bench-prompts";
 export { ungroundedArabicTokens } from "./summarizer-bench-grounding";
 
 // -- Chat pipeline: Smart Router stages over the DARS seams ----------------
