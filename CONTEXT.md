@@ -17,7 +17,7 @@ A classical Islamic source text (author died pre-600 H) ingested from Shamela/Op
 _Avoid_: book (ambiguous with generic books)
 
 **Madzhab**:
-One of the four Sunni legal schools, stored as enum metadata: `hanafi | maliki | syafii | hambali`. Used for retrieval filtering and side-by-side comparison.
+One of the four Sunni legal schools, stored as enum metadata: `hanafi | maliki | syafii | hambali`. The router classifies it onto the Trace, and it is neither a retrieval filter nor a comparison axis while stored rows carry no such key (ADR-0071).
 _Avoid_: sect, denomination, school (unqualified)
 
 **Matn**:
@@ -57,7 +57,7 @@ A general Islamic legal/ethical maxim (e.g., _yusr_ "ease", _rahmah_ "mercy", _d
 _Avoid_: value, theme, concept (ambiguous)
 
 **Principle Index**:
-The planned curated table of ~10–20 Principles with verified source anchors (Quran verses, hadith, kitab passages), to be retrieved alongside specific rulings so answers keep the big picture; the table schema exists, but no entries do yet.
+A curated table of Principle documents with verified source anchors. No stage reads it and none is planned: a Principle is a lens, not evidence, so it cannot ground a citation, and an answer built on one would either break the answer-from-context rule or refuse (ADR-0071).
 _Avoid_: principle table, rules index
 
 **Smart Router**:

@@ -13,16 +13,16 @@ Islamic-domain knowledge lives in its own clearly separated layer.
 
 ## The moat — what makes KajianQ different
 
-| Feature         | Typical market         | KajianQ                                                                           |
-| --------------- | ---------------------- | --------------------------------------------------------------------------------- |
-| Sources         | Quran + Bukhari/Muslim | + pre-600 H kitab (Mudawwanah, Al-Umm, Ihya, Tabari, …)                           |
-| Corpus language | Modern translations    | Original Arabic + clearly labeled machine translation                             |
-| Chat language   | English/Arabic-first   | **Indonesian-first** + English                                                    |
-| Citations       | Partial                | Strict: `QS. Surah:Ayah` · `HR. Book no. (Grade)` · `Kitab, Author, Vol:Page:Bab` |
-| Madzhab         | Opaque                 | Filterable & comparable; Syafi'i-weighted with transparent gaps                   |
-| Reasoning       | Naive RAG              | Principle-aware: general maxims retrieved alongside rulings                       |
-| Transparency    | Black box              | Full user-facing Trace of how each answer was built                               |
-| Data quality    | Raw import             | Cleaned, translated, and validated before it ships                                |
+| Feature         | Typical market         | KajianQ                                                                            |
+| --------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| Sources         | Quran + Bukhari/Muslim | + pre-600 H kitab (Mudawwanah, Al-Umm, Ihya, Tabari, …)                            |
+| Corpus language | Modern translations    | Original Arabic + clearly labeled machine translation                              |
+| Chat language   | English/Arabic-first   | **Indonesian-first** + English                                                     |
+| Citations       | Partial                | Strict: `QS. Surah:Ayah` · `HR. Book no. (Grade)` · `Kitab, Author, Vol:Page:Bab`  |
+| Madzhab         | Opaque                 | Never a school filter; differences shown only where a retrieved source states them |
+| Reasoning       | Naive RAG              | Usul-derived authority order, and a refusal when the evidence is insufficient      |
+| Transparency    | Black box              | Full user-facing Trace of how each answer was built                                |
+| Data quality    | Raw import             | Cleaned, translated, and validated before it ships                                 |
 
 ## Principles
 
