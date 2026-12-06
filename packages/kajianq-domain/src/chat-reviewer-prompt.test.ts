@@ -13,7 +13,7 @@ import { routedQuery } from "./test-utils/routed-query";
  * 1. Missing backstop: a grounded, answer-form decline ("no date is stated;
  *    only Allah knows") for a question demanding a specific fact asserts
  *    nothing unsupported, so the reviewer passes it, no `refusal` event is
- *    recorded, and `detectRefusal` scores the refusal-coverage trap as an
+ *    recorded, and `detectRefusal` scores the trap question as an
  *    answer. Removing or rewording away the "declines to answer" fail case
  *    re-opens that silent pass with no test failing.
  *

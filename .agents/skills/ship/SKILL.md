@@ -189,6 +189,15 @@ curl -sf -X POST https://<host>/v1/auth/anonymous | grep -o '"token"'
 curl -sf -H 'accept: text/html' https://<host>/chat | grep -qi '<!doctype html'
 ```
 
+A **refusal-delivery red is a coverage miss, not a per-question failure**: the
+smoke requires its sample to have delivered at least one refusal (SPECS §3.7), so
+a run that grounded every trap reddens with no failed question in it — on the
+weekly cadence the checked-out head is not even the deployed build. Inspect the
+sample's trap rows and the persisted `refusal` triggers, and re-run or re-curate
+as a recorded curation change, before treating the red as a code regression and
+entering Phase 8. The gate stays fail-closed: never disable it or relabel the
+sample to get green.
+
 If a smoke fails, go to Phase 8.
 
 ## Phase 8 — Rollback

@@ -52,6 +52,25 @@ describe("EvalResultOutcomeSchema", () => {
     expect(v.safeParse(EvalResultOutcomeSchema, withoutRecall).success).toBe(false);
   });
 
+  it("parses and preserves the persisted refusal trigger", () => {
+    const parsed = v.parse(EvalResultOutcomeSchema, {
+      ...CURRENT_OUTCOME,
+      refused: true,
+      refusalTrigger: "trigger-a",
+    });
+    expect(parsed.refusalTrigger).toBe("trigger-a");
+  });
+
+  it("keeps a row without a refusal trigger readable — the delivery record is optional", () => {
+    // An older row, or a delivery the trace recorded without a trigger, carries
+    // none: "no record" must stay absent rather than become a default value a
+    // reader could take for a delivered refusal.
+    expect(v.parse(EvalResultOutcomeSchema, CURRENT_OUTCOME).refusalTrigger).toBeUndefined();
+    expect(
+      v.safeParse(EvalResultOutcomeSchema, { ...CURRENT_OUTCOME, refusalTrigger: "" }).success,
+    ).toBe(false);
+  });
+
   it("parses a pre-metric outcome without the quote-fidelity field", () => {
     const parsed = v.parse(EvalResultOutcomeSchema, PRE_CHANGE_OUTCOME);
     expect(parsed.quoteFidelity).toBeUndefined();

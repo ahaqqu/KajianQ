@@ -235,11 +235,25 @@ describe("selectSmokeSubset", () => {
       size: 5,
       requiredTags: ["trap-tag", "coverage-tag"],
     });
-    expect(reasons[0]?.reason).toBe("refusal coverage");
+    expect(reasons[0]?.reason).toBe("trap-question coverage (refusal or grounded answer accepted)");
     expect(reasons[1]?.reason).toBe("required tag coverage: trap-tag");
     expect(reasons[2]?.reason).toBe("required tag coverage: coverage-tag");
     expect(reasons[3]?.reason).toBe("English language coverage");
     expect(reasons[4]?.reason).toBe("Indonesian answer coverage");
+  });
+
+  it("labels the trap stratum for the dimension it measures, never as refusal coverage", () => {
+    // A `refuse` row is accepted on a refusal OR on a grounded answer (ADR-0046), so
+    // a grounded pass leaves this class green with the refusal path never exercised.
+    // The plan is the only place the sample reports what the class bought, so it must
+    // name the dimension the row really measures.
+    const { reasons } = selectSmokeSubset(set, { size: 5 });
+    const trap = reasons[0];
+    expect(trap?.reason).toBe("trap-question coverage (refusal or grounded answer accepted)");
+    expect(trap?.reason).not.toContain("refusal coverage");
+    // The label is true of the row it names: the class takes a `refuse` row, the
+    // only kind whose acceptance admits both renderings.
+    expect(set.questions.find((q) => q.id === trap?.id)?.expectedBehavior).toBe("refuse");
   });
 
   it("marks the subset with a derived id so runs are distinguishable", () => {

@@ -279,6 +279,20 @@ export function detectRefusal(
   return refusalMarkers.some((m) => m !== "" && answerText.includes(m));
 }
 
+/**
+ * The trace's single `refusal` event trigger, or `undefined` when it has none or no
+ * trigger: the delivery's own record of what the run settled on delivering, which
+ * {@link detectRefusal} cannot read from the answer text. A second `refusal` event
+ * is a contract violation and throws here; the value is opaque, and a missing or
+ * blank trigger is no trigger.
+ */
+export function recordedRefusalTrigger(events: readonly TraceEventLike[]): string | undefined {
+  const refusals = events.filter((event) => event.kind === "refusal");
+  if (refusals.length > 1) throw new Error("an answer trace records at most one refusal event");
+  const trigger = refusals[0]?.detail?.trigger;
+  return typeof trigger === "string" && trigger.trim() !== "" ? trigger : undefined;
+}
+
 /** The retrieval events of one trace, in order. */
 export function retrievalEventsOf(trace: { events: RetrievalLike[] }): RetrievalLike[] {
   return trace.events.filter((e) => e.kind === "retrieval");

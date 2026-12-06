@@ -4,9 +4,18 @@
  *
  * Runs a small, stratified slice of the Golden Set against a target `/v1/chat`,
  * through the same harness and ledger as the full run (`eval:run`). `selectSmokeSubset`
- * picks it deterministically — refusal, the label classes the product requires, English
- * and Indonesian cases first, then fill — so the deployed gate cannot pass by accident on
- * easy questions alone.
+ * picks it deterministically — the trap question, the label classes the product requires,
+ * English and Indonesian cases first, then fill — so the deployed gate cannot pass by
+ * accident on easy questions alone.
+ *
+ * Two dimensions the sample's questions cannot carry are read after the run, both from
+ * what the pipeline persisted rather than from the answer prose:
+ *   - the trap question is accepted on a refusal OR a grounded answer, so the plan labels
+ *     its class for that dimension, never as refusal coverage.
+ *   - the run must have DELIVERED a refusal, read from the persisted `refusal` event's
+ *     trigger. A sample that delivered none reddens the gate even when every question
+ *     passed: the refusal path was never exercised, and a trap question that grounds says
+ *     nothing about it.
  *
  * Env (the same validated config as `eval:run`, plus one knob):
  *   EVAL_API_BASE_URL      the staging /v1/chat origin (required)
@@ -59,6 +68,7 @@ import {
   loadConfig,
   loadFixture,
   printSummary,
+  refusalDeliveryGate,
 } from "./eval-cli.mjs";
 
 const config = loadConfig("eval:smoke", process.env);
@@ -157,11 +167,20 @@ printSummary("eval:smoke", {
 const readinessFailure = gate.readinessFailure();
 if (readinessFailure !== undefined) fail("eval:smoke", readinessFailure.message);
 
+// The refusal dimension, read from what the pipeline persisted: the `refusal`
+// event's trigger is the only record that separates a delivered refusal from
+// refusal-shaped prose, so the answer text is never consulted here. A trap question
+// accepted on a grounded answer is not this dimension — the delivery is.
+const refusalDelivery = refusalDeliveryGate(result);
+console.log(refusalDelivery.lines.join("\n"));
+
 // The shared policy: a skip fails the gate exactly as a failure does, and so does a
-// question the budget cap left unmeasured. `questionCount` is the subset actually
-// asked — not the fixture's full count, which would read as truncated.
+// question the budget cap left unmeasured, and a required run-level dimension the
+// sample did not carry. `questionCount` is the subset actually asked — not the
+// fixture's full count, which would read as truncated.
 exitWithPolicy("eval:smoke", {
   runId: result.runId,
   questionCount: selection.set.questions.length,
   result,
+  missingCoverage: refusalDelivery.missingCoverage,
 });
