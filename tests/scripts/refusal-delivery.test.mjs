@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { exitPolicy, refusalDeliveryGate } from "../../packages/eval/scripts/eval-cli.mjs";
 
@@ -57,7 +59,7 @@ describe("refusalDeliveryGate", () => {
     expect(gate.coverage.covered).toBe(false);
     expect(gate.missingCoverage).toEqual(["refusal coverage"]);
     expect(gate.lines).toEqual([
-      "refusal delivery: none — no sampled delivery is recorded as a refusal (no refusal event was recorded)",
+      "refusal delivery: none — no sampled delivery is recorded as a refusal (no readable refusal trigger was recorded)",
     ]);
     // The exact line CI shows: the dimension reddens a run with no failed, skipped,
     // or unmeasured question in it.
@@ -113,5 +115,36 @@ describe("refusalDeliveryGate", () => {
     );
     expect(gate.coverage.covered).toBe(false);
     expect(gate.missingCoverage).toEqual(["refusal coverage"]);
+  });
+});
+
+/**
+ * The smoke's wiring, pinned in the source. `eval-smoke.mjs` is a `.mjs` entry
+ * typecheck never sees: deleting the gate call, or replacing the gate's
+ * `missingCoverage` with `[]`, stops the smoke gating on the dimension while
+ * every function-level test stays green. The same instrument
+ * `eval-staging-harness.test.mjs` uses for the smoke's coverage wiring.
+ */
+describe("the smoke's refusal-delivery wiring", () => {
+  const smokeSource = () =>
+    readFileSync(resolve(process.cwd(), "packages/eval/scripts/eval-smoke.mjs"), "utf8");
+
+  it("computes the gate from the scored run and prints its evidence line", () => {
+    const source = smokeSource();
+    expect(source).toContain("const refusalDelivery = refusalDeliveryGate(result);");
+    expect(source).toContain('console.log(refusalDelivery.lines.join("\\n"));');
+    // One derivation, on the run's result: no second gate and no other input.
+    expect(source.match(/refusalDeliveryGate\(/g)).toHaveLength(1);
+    // The evidence is printed before the verdict is taken.
+    expect(source.indexOf("refusalDeliveryGate(result)")).toBeLessThan(
+      source.indexOf('exitWithPolicy("eval:smoke"'),
+    );
+  });
+
+  it("takes the gate's missing coverage into the shared exit policy", () => {
+    const source = smokeSource();
+    expect(source).toContain("missingCoverage: refusalDelivery.missingCoverage");
+    // The policy's only missing-coverage input is the gate's, never a literal.
+    expect(source.match(/missingCoverage:/g)).toHaveLength(1);
   });
 });

@@ -97,7 +97,7 @@ export function formatRefusalDelivery(coverage: RefusalDeliveryCoverage): readon
     `refusal delivery: none — no sampled delivery is recorded as a refusal${
       coverage.recorded.length > 0
         ? ` (refusal triggers recorded: ${coverage.recorded.map(label).join(", ")})`
-        : " (no refusal event was recorded)"
+        : " (no readable refusal trigger was recorded)"
     }`,
   ];
 }

@@ -62,7 +62,7 @@ export type EvalResultOutcome = {
   refused: boolean;
   /**
    * The `trigger` the persisted `refusal` event recorded, when the trace carries
-   * one: the delivery's own account of what shipped instead of a model draft. It
+   * one: the delivery's own account of what the run settled on delivering. It
    * is the only field that separates a delivered Refusal from refusal-shaped text
    * or from a decline that is not a Refusal at all, so a reader that needs the
    * stronger fact reads this one. Absent when the trace records no refusal event,

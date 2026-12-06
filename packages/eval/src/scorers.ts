@@ -280,15 +280,16 @@ export function detectRefusal(
 }
 
 /**
- * The trigger the trace's last `refusal` event recorded, or `undefined` when the
- * trace carries no refusal event or that event carries no trigger: the delivery's
- * own record of what shipped instead of a model draft, which {@link detectRefusal}
- * cannot supply from the answer text. The value is opaque — which triggers mean
- * what is the caller's vocabulary — and a missing or blank trigger is no trigger.
+ * The trace's single `refusal` event trigger, or `undefined` when it has none or no
+ * trigger: the delivery's own record of what the run settled on delivering, which
+ * {@link detectRefusal} cannot read from the answer text. A second `refusal` event
+ * is a contract violation and throws here; the value is opaque, and a missing or
+ * blank trigger is no trigger.
  */
 export function recordedRefusalTrigger(events: readonly TraceEventLike[]): string | undefined {
-  const refusal = events.filter((event) => event.kind === "refusal").at(-1);
-  const trigger = refusal?.detail?.trigger;
+  const refusals = events.filter((event) => event.kind === "refusal");
+  if (refusals.length > 1) throw new Error("an answer trace records at most one refusal event");
+  const trigger = refusals[0]?.detail?.trigger;
   return typeof trigger === "string" && trigger.trim() !== "" ? trigger : undefined;
 }
 

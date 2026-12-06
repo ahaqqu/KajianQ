@@ -132,12 +132,16 @@ describe("recordedRefusalTrigger", () => {
     expect(recordedRefusalTrigger(events)).toBe("delivered-one");
   });
 
-  it("takes the last refusal event, whose record is the settled delivery", () => {
-    const events: TraceEventLike[] = [
-      { kind: "refusal", stage: "reviewer", detail: { trigger: "delivered-one" } },
-      { kind: "refusal", stage: "generator", detail: { trigger: "delivered-two" } },
-    ];
-    expect(recordedRefusalTrigger(events)).toBe("delivered-two");
+  it("throws on a second refusal event instead of choosing one", () => {
+    // An answer records at most one `refusal` event; a trace carrying two is a
+    // contract violation, and the helper must not resolve an order the pipeline
+    // never produces.
+    expect(() =>
+      recordedRefusalTrigger([
+        { kind: "refusal", stage: "reviewer", detail: { trigger: "delivered-one" } },
+        { kind: "refusal", stage: "generator", detail: { trigger: "delivered-two" } },
+      ]),
+    ).toThrow(/at most one refusal event/);
   });
 
   it("has no trigger when the trace records no refusal event", () => {
@@ -177,9 +181,9 @@ describe("formatRefusalDelivery", () => {
     ]);
   });
 
-  it("says no refusal event was recorded when the sample recorded none", () => {
+  it("says no readable trigger was recorded when no refusal event carried one", () => {
     expect(formatRefusalDelivery({ covered: false, carriers: [], recorded: [] })).toEqual([
-      "refusal delivery: none — no sampled delivery is recorded as a refusal (no refusal event was recorded)",
+      "refusal delivery: none — no sampled delivery is recorded as a refusal (no readable refusal trigger was recorded)",
     ]);
   });
 });
@@ -278,7 +282,7 @@ function makeHarness(script: Record<string, Answer>) {
 
 describe("the harness's refusal delivery record", () => {
   it("covers a run whose persisted trace records the refusal trigger", async () => {
-    const { deps } = makeHarness({
+    const { deps, saved } = makeHarness({
       [TRAP.id]: {
         text: REFUSAL_TEXT,
         events: [{ kind: "refusal", stage: "generator", detail: { trigger: "delivered-one" } }],
@@ -287,6 +291,11 @@ describe("the harness's refusal delivery record", () => {
     const result = await runGoldenSet(setOf([TRAP]), deps);
     expect(result.results[0]?.refusalTrigger).toBe("delivered-one");
     expect(result.results[0]?.passed).toBe(true);
+    // The ledger's copy is the persisted row the dimension reads after a real
+    // run: the in-memory result alone would not prove the field was saved.
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.questionId).toBe(TRAP.id);
+    expect(saved[0]?.outcome.refusalTrigger).toBe("delivered-one");
     const coverage = refusalDeliveryCoverage({
       outcomes: result.results,
       deliveredTriggers: [...DELIVERED],
@@ -310,6 +319,47 @@ describe("the harness's refusal delivery record", () => {
       refusalDeliveryCoverage({ outcomes: result.results, deliveredTriggers: [...DELIVERED] })
         .covered,
     ).toBe(false);
+  });
+
+  it("stays uncovered for a refusal event the trace recorded without a readable trigger", async () => {
+    // The event exists but carries no readable trigger, so the red names that
+    // state rather than claiming the trace recorded no event.
+    const { deps } = makeHarness({
+      [TRAP.id]: {
+        text: REFUSAL_TEXT,
+        events: [{ kind: "refusal", stage: "generator" }],
+      },
+    });
+    const result = await runGoldenSet(setOf([TRAP]), deps);
+    expect(result.results[0]?.refused).toBe(true);
+    expect(result.results[0]?.refusalTrigger).toBeUndefined();
+    const coverage = refusalDeliveryCoverage({
+      outcomes: result.results,
+      deliveredTriggers: [...DELIVERED],
+    });
+    expect(coverage.covered).toBe(false);
+    expect(coverage.recorded).toEqual([]);
+    expect(formatRefusalDelivery(coverage)).toEqual([
+      "refusal delivery: none — no sampled delivery is recorded as a refusal (no readable refusal trigger was recorded)",
+    ]);
+  });
+
+  it("reddens a question whose trace records two refusal events", async () => {
+    // The helper throws on the contract violation, and the harness records the
+    // question as skipped — a red row with the cause on it, never a silent pass.
+    const { deps } = makeHarness({
+      [TRAP.id]: {
+        text: REFUSAL_TEXT,
+        events: [
+          { kind: "refusal", stage: "reviewer", detail: { trigger: "delivered-one" } },
+          { kind: "refusal", stage: "generator", detail: { trigger: "delivered-two" } },
+        ],
+      },
+    });
+    const result = await runGoldenSet(setOf([TRAP]), deps);
+    expect(result.results[0]?.skipped).toBe(true);
+    expect(result.results[0]?.passed).toBe(false);
+    expect(result.results[0]?.notes?.join(" ")).toContain("at most one refusal event");
   });
 
   it("leaves a grounded trap passing and the run uncovered — a green row is not coverage", async () => {
