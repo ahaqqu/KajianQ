@@ -21,6 +21,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # `vite-plus` bundles `vitest`, and `@vitest/coverage-v8` must carry the
+      # matching version or `vite-plus` refuses to start. Bump both in the same
+      # commit; never let Dependabot move the coverage provider on its own.
+      - dependency-name: "@vitest/coverage-v8"
 
   - package-ecosystem: "github-actions"
     directory: "/"
