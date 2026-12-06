@@ -30,11 +30,11 @@ export const DECISION_ESCALATION_REASONS = [
 ] as const;
 
 /**
- * The `decision` event's detail: what a decision-model screen concluded about
- * its stage's fast path, and the per-item verdicts it concluded it on. The event
- * envelope stays with the events; this record and the escalation vocabulary its
- * `reason` draws from are one contract, shaped by every screen that asks a
- * `Decider` (review, rerank, router).
+ * The `decision` event's detail: what the reviewer pre-gate concluded about its
+ * fast path, and the per-item verdicts it concluded it on. The event envelope
+ * stays with the events; this record and the escalation vocabulary its `reason`
+ * draws from are one contract. The pre-gate is the only screen that emits a
+ * `decision` event — the rerank and the router record their own event kinds.
  */
 export const DecisionDetailSchema = v.object({
   /** Caller-supplied label for the screen (e.g. "citation_support"). */
