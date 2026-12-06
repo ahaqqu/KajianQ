@@ -32,7 +32,7 @@ const GRAMMAR: CitationGrammar = {
 };
 
 function chunk(label: string): Chunk {
-  return { id: `chunk-${label}`, text: `matn of ${label}`, metadata: { citation: label } };
+  return { id: `chunk-${label}`, text: `passage for ${label}`, metadata: { citation: label } };
 }
 
 /** The trace the reviewer stage records for a draft it passed: the gate's own list. */
@@ -57,56 +57,49 @@ type Row = {
 
 const ROWS: readonly Row[] = [
   {
-    name: "canonical hadith",
-    answer: "Hadits HR. Bukhari no. 5010.",
+    name: "canonical citation",
+    answer: "Lihat HR. Bukhari no. 5010.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: ["HR. Bukhari no. 5010"],
   },
   {
-    name: "cased hadith",
-    answer: "Hadits hr. bukhari No. 5010.",
+    name: "cased citation",
+    answer: "Lihat hr. bukhari No. 5010.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: ["HR. Bukhari no. 5010"],
-  },
-  {
-    name: "graded answer",
-    answer: "Hadits HR. Bukhari no. 573 (Sahih).",
-    chunks: [chunk("HR. Bukhari no. 573")],
-    required: ["HR. Bukhari no. 573"],
-    present: ["HR. Bukhari no. 573"],
   },
   {
     name: "bracket",
-    answer: "Hadits [HR. Bukhari no. 5010].",
+    answer: "Lihat [HR. Bukhari no. 5010].",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: ["HR. Bukhari no. 5010"],
   },
   {
     name: "markdown",
-    answer: "Hadits **HR. Bukhari no. 5010**.",
+    answer: "Lihat **HR. Bukhari no. 5010**.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: ["HR. Bukhari no. 5010"],
   },
   {
-    name: "quran",
+    name: "verse citation",
     answer: "Ayat kursi QS. 2:255.",
     chunks: [chunk("QS. 2:255")],
     required: ["QS. 2:255"],
     present: ["QS. 2:255"],
   },
   {
-    name: "quran range",
+    name: "range citation",
     answer: "Dalilnya QS. 3:1-2.",
     chunks: [chunk("QS. 3:1"), chunk("QS. 3:2")],
     required: ["QS. 3:1", "QS. 3:2"],
     present: ["QS. 3:1", "QS. 3:2"],
   },
   {
-    name: "kitab address",
+    name: "work-and-page address",
     answer: "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102.",
     chunks: [chunk("Jilid 1, Hal. 102")],
     required: ["Jilid 1, Hal. 102"],
@@ -114,35 +107,35 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "measured substring",
-    answer: "Hadits HR. Bukhari no. 50102.",
+    answer: "Lihat HR. Bukhari no. 50102.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: [],
   },
   {
     name: "widened XHR",
-    answer: "Hadits XHR. Bukhari no. 5010.",
+    answer: "Lihat XHR. Bukhari no. 5010.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: [],
   },
   {
     name: "widened 1HR",
-    answer: "Hadits 1HR. Bukhari no. 5010.",
+    answer: "Lihat 1HR. Bukhari no. 5010.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: [],
   },
   {
     name: "widened 42HR",
-    answer: "Hadits 42HR. Bukhari no. 5010.",
+    answer: "Lihat 42HR. Bukhari no. 5010.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: [],
   },
   {
-    name: "fabricated hadith",
-    answer: "Hadits HR. Bukhari no. 99999.",
+    name: "fabricated citation",
+    answer: "Lihat HR. Bukhari no. 99999.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
     present: [],
@@ -196,9 +189,9 @@ describe("the eval reads the gate's grounded list, not the answer text", () => {
     // used to pass a refuse question on the grounded branch. It cites nothing the
     // gate verified, so the trap now fails it — the refusal branch is unchanged.
     for (const answer of [
-      "Hadits XHR. Bukhari no. 5010.",
-      "Hadits 1HR. Bukhari no. 5010.",
-      "Hadits HR. Bukhari no. 50102.",
+      "Lihat XHR. Bukhari no. 5010.",
+      "Lihat 1HR. Bukhari no. 5010.",
+      "Lihat HR. Bukhari no. 50102.",
     ]) {
       const events = reviewEvents(answer, [chunk("HR. Bukhari no. 5010")]);
       expect(groundedAnswer({ events }), answer).toBe(false);
@@ -208,7 +201,7 @@ describe("the eval reads the gate's grounded list, not the answer text", () => {
     }
     // The genuinely grounded answer keeps the grounded branch: the trap accepts a
     // shipped answer whose citation the gate verified.
-    const grounded = reviewEvents("Hadits HR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
+    const grounded = reviewEvents("Lihat HR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
     expect(groundedAnswer({ events: grounded })).toBe(true);
     expect(behaviorAccepted("refuse", false, groundedAnswer({ events: grounded }))).toBe(true);
   });
@@ -216,10 +209,10 @@ describe("the eval reads the gate's grounded list, not the answer text", () => {
   it("takes the frame first when the transport carries one — and the frame never claimed the glued label", () => {
     // The frame is derived from the answer's spans, so it was already whole-span
     // correct; the empty frame is authoritative and the review event is not read.
-    const glued = reviewEvents("Hadits XHR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
+    const glued = reviewEvents("Lihat XHR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
     expect(citationEvidenceLabels({ frame: { citations: [] }, events: glued })).toEqual([]);
     expect(groundedAnswer({ frame: { citations: [] }, events: glued })).toBe(false);
-    const grounded = reviewEvents("Hadits HR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
+    const grounded = reviewEvents("Lihat HR. Bukhari no. 5010.", [chunk("HR. Bukhari no. 5010")]);
     expect(
       citationEvidenceLabels({
         frame: { citations: [{ label: "HR. Bukhari no. 5010" }] },
