@@ -20,7 +20,7 @@ import {
   runCitationPregate,
   unattestedLabels,
 } from "./chat-reviewer-pregate";
-import { CITATION_CRITERIA, CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
+import { CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
 import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
@@ -424,12 +424,11 @@ describe("#168 reviewer pre-gate — request shape", () => {
     ]);
   });
 
-  it("asks a question that describes the per-address passages it sends", async () => {
-    // The state is a list of labelled passages, so the served question has to say
-    // so: several passages, an address per passage, and the joint rule that every
-    // one of them must support the claim. A question that still said "the passage"
-    // would let a model judge the head alone and clear a range whose tail it never
-    // weighed.
+  it("asks the address-level question the shipping wire carries", async () => {
+    // The state is a list of passages, one or more per declared address. The
+    // SystemOne noul wire carries `instructions` only — it drops `criteria` — so the
+    // rule has to live in the instruction text, and this asserts the question the
+    // vendor actually receives against the state it is asked over.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     await review(
       { provider: countingReviewer().provider as never, decider: pregate.decider },
@@ -437,24 +436,41 @@ describe("#168 reviewer pre-gate — request shape", () => {
       [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "ayat berikutnya")],
     );
     const spec = pregate.calls[0];
-    const question = spec?.questions.c0;
     const state = spec?.state as { citations: RequestCitation[] } | undefined;
     expect(state?.citations[0]?.passages).toHaveLength(2);
-    expect(question).toEqual({
-      type: "noul",
-      instructions: CITATION_INSTRUCTIONS,
-      criteria: { ...CITATION_CRITERIA },
-    });
-    // The served text, not only the constant: plurality, address, joint rule.
-    const served = `${question?.instructions ?? ""} ${JSON.stringify(question?.criteria ?? {})}`;
-    expect(served.toLowerCase()).toContain("every passage");
-    expect(served.toLowerCase()).toContain("address");
-    expect(served.toLowerCase()).toContain("every listed passage");
-    expect(served.toLowerCase()).toContain("at least one listed passage");
+    const instructions = spec?.questions.c0?.instructions ?? "";
+    expect(instructions).toBe(CITATION_INSTRUCTIONS);
+    // The served text, not only the constant: every declared address, at least one
+    // of its passages, and the address as a label rather than evidence.
+    expect(instructions.toLowerCase()).toContain("every address");
+    expect(instructions.toLowerCase()).toContain("at least one passage");
+    expect(instructions.toLowerCase()).toContain("every declared address");
+    expect(instructions.toLowerCase()).toContain("address it was retrieved under");
     // The claim spans and cited passages are the user's answer text, so the spec
     // declares personal data: the seam can then refuse a vendor whose config forbids
     // it.
     expect(spec?.personalData).toBe(true);
+  });
+
+  it("sends every passage of one address under that address", async () => {
+    // One address can land on several chunks — a continuation, a repeated quote. The
+    // address-level rule is answerable only because both arrive under the same
+    // address, in context order, so a continuation can support on its own instead of
+    // failing the citation by itself.
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+    await review(
+      { provider: countingReviewer().provider as never, decider: pregate.decider },
+      "Ayat Kursi adalah QS. 2:255.",
+      [
+        chunk("QS. 2:255", "ayat kursi"),
+        { ...chunk("QS. 2:255", "lanjutan ayat"), id: "c-QS. 2:255-cont" },
+      ],
+    );
+    const state = pregate.calls[0]?.state as { citations: RequestCitation[] };
+    expect(state.citations[0]?.passages).toEqual([
+      { address: "QS. 2:255", text: "ayat kursi" },
+      { address: "QS. 2:255", text: "lanjutan ayat" },
+    ]);
   });
 
   it("turns one repeated citation mention into one question", async () => {

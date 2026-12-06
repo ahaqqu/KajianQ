@@ -45,10 +45,11 @@ export { validateCitations } from "./chat-citation-validator";
  * A citation's item carries the passages it **stands on**, read through the gate's
  * own grounding rule: every address the label declares, each passage with the
  * address it was retrieved under, so the vendor weighs the declared addresses one
- * by one. The question states the same rule — supported only if every listed
- * passage supports the claim — because a state the question does not describe is
- * one the model can read as its head alone. A citation whose addresses do not all
- * carry text is unattestable and escalates with its own recorded reason.
+ * by one. The question states the same rule at the address level — supported only
+ * if every declared address has a passage that supports the claim — because a
+ * state the question does not describe is one the model can read as its head
+ * alone. A citation whose addresses do not all carry text is unattestable and
+ * escalates with its own recorded reason.
  *
  * The trust property it protects: *an answer is never cleared by the decision
  * model alone.* The pre-gate only ever **skips** the LLM reviewer on an explicit
