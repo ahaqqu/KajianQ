@@ -758,7 +758,7 @@ describe("#519 reviewer pre-gate — the passage a citation stands on", () => {
     expect(out.events.some((event) => event.kind === "decision")).toBe(false);
     const refusal = out.events.find((event) => event.kind === "refusal");
     if (refusal?.kind !== "refusal") throw new Error("no refusal event recorded");
-    expect(refusal.detail.trigger).toBe("ungrounded_citation");
+    expect(refusal.detail?.trigger).toBe("ungrounded_citation");
     expect(out.text).not.toContain("QS. 2:255-256");
   });
 });

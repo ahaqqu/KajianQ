@@ -63,7 +63,7 @@ test.prop([retrievedAddresses, citation])(
     const plan = planCitationPregate({ draft: draftFor(text), chunks });
     const item = plan?.items[0];
     expect(item?.label).toBe(text);
-    const grounded = addresses.every((ayahNumber) => retrieved.includes(ayahNumber));
+    const grounded = addresses.every((ayahNumber) => retrieved.some((held) => held === ayahNumber));
     const expected = addresses.map((ayahNumber) => `text of QS. 2:${ayahNumber}`).join("\n\n");
     expect(item?.passage, text).toBe(grounded ? expected : "");
   },
