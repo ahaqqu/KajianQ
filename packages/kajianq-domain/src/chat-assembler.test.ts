@@ -193,17 +193,17 @@ describe("createKajianQAssembler", () => {
 });
 
 /**
- * **The presentation order, pinned** (spec §3.3 item 5): Principles → Quran →
- * Tafsir → Hadith → Kitab, then any source type the order does not name.
+ * **The presentation order, pinned** (spec §3.3 item 5): Quran → Tafsir →
+ * Hadith → Kitab, then any source type the order does not name.
  *
  * It is deliberately NOT the usul authority order the system prompt states
  * (Quran → Hadith → Tafsir → Kitab), and the two must not be conflated: the
- * Principle is the reading *lens* and belongs first, while the authority order
- * says which evidence governs when the sources disagree. The failure mode is
- * silent — an assembler that sorts the evidence by authority still produces a
- * coherent, well-cited answer, just one whose lens arrives after the ruling it
- * was supposed to frame, and no gate reads the order. Hence an explicit pin on
- * the whole sequence rather than a pairwise comparison.
+ * presentation order says how the evidence is laid out, while the authority
+ * order says which evidence governs when the sources disagree. The failure
+ * mode is silent — an assembler that sorts the evidence by authority still
+ * produces a coherent, well-cited answer, just one whose strongest evidence
+ * arrives in the wrong slot, and no gate reads the order. Hence an explicit
+ * pin on the whole sequence rather than a pairwise comparison.
  */
 describe("the presentation order", () => {
   const chunkOf = (id: string, sourceType: string, score: number): Chunk => ({
@@ -216,8 +216,8 @@ describe("the presentation order", () => {
   it("lays the context out Quran → Tafsir → Hadith → Kitab, unnamed last", () => {
     // Deliberately fed in the reverse of the expected output, with scores that
     // would sort it the other way: the order must come from the slot, not from
-    // whatever retrieval happened to score highest. A source type the order no
-    // longer names rides in the unnamed-last bucket.
+    // whatever retrieval happened to score highest. A source type the order
+    // does not name rides in the unnamed-last bucket.
     const chunks = [
       chunkOf("kitab", "kitab", 9),
       chunkOf("hadith", "hadith", 8),

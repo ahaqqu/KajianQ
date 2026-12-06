@@ -12,8 +12,10 @@
 
 BEGIN;
 
--- Principle Index: a small curated set of interpretive lenses, retrieved
--- alongside evidence so answers keep the big picture (CONTEXT.md).
+-- Principle Index: a product-owned table of Principle documents with verified
+-- source anchors (CONTEXT.md). No stage reads or writes it, and none is
+-- planned: a Principle is a lens, not evidence, so it cannot ground a citation
+-- (ADR-0071). The table stays for the reopen condition that ADR names.
 CREATE TABLE principle_index (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug        text NOT NULL UNIQUE,

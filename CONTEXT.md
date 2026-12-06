@@ -17,7 +17,7 @@ A classical Islamic source text (author died pre-600 H) ingested from Shamela/Op
 _Avoid_: book (ambiguous with generic books)
 
 **Madzhab**:
-One of the four Sunni legal schools, stored as enum metadata: `hanafi | maliki | syafii | hambali`. The router classifies it onto the Trace, and it is neither a retrieval filter nor a comparison axis while stored rows carry no such key (ADR-0071).
+One of the four Sunni legal schools, a four-value enum the router classifies into: `hanafi | maliki | syafii | hambali`. The classification lands on the Trace and is neither a retrieval filter nor a comparison axis while stored rows carry no such key (ADR-0071).
 _Avoid_: sect, denomination, school (unqualified)
 
 **Matn**:
@@ -53,7 +53,7 @@ The two collections the term names — Bukhari and Muslim — whose content is c
 _Avoid_: sahih collection, canonical two, "the two sahihs" (unqualified), upgrading (that is a new Grade, not a reading)
 
 **Principle**:
-A general Islamic legal/ethical maxim (e.g., _yusr_ "ease", _rahmah_ "mercy", _dharar_ "harm must be removed") used as an interpretive lens when answering why/analogy questions.
+A general Islamic legal/ethical maxim (e.g., _yusr_ "ease", _rahmah_ "mercy", _dharar_ "harm must be removed"). It functions as an interpretive lens, but v1 has no layer that routes for one or cites one as ground (see **Principle Index**, ADR-0071).
 _Avoid_: value, theme, concept (ambiguous)
 
 **Principle Index**:

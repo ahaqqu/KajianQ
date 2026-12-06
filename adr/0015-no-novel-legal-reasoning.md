@@ -2,7 +2,7 @@
 
 ## Decision
 
-The generator may explain, compare and contextualize reasoning **found in retrieved sources** — a scholar's stated legal cause, a madzhab disagreement, corroboration between chains or collections, a principle's documented application. A principle is presented as the sources use it, from the human-verified principle index, never as the model's own generalization of a maxim to a case the sources do not cover.
+The generator may explain, compare and contextualize reasoning **found in retrieved sources** — a scholar's stated legal cause, a madzhab disagreement, corroboration between chains or collections, a principle's documented application. A principle is presented only where a retrieved source states it — with that source's documented application — never from a principle index, and never as the model's own generalization of a maxim to a case the sources do not cover.
 
 The generator never derives a ruling absent from retrieved evidence, never resolves a madzhab disagreement, and never upgrades a grade beyond the evidence. Insufficient evidence produces the refusal statement **even when a confident synthesis is available**: a fluent guess is a defect, not a partial success. Gap detection in the iterative mode distinguishes "more evidence exists" from "no classical source retrieved addresses this", and a gap is never closed by synthesis.
 

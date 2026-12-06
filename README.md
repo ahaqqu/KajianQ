@@ -75,13 +75,14 @@ Islamic-domain knowledge lives in its own clearly separated layer.
 
 Behind the scenes, every question passes through five steps:
 
-1. **Understand** — the Smart Router reads the question: the topic, whether a
-   general principle or a specific ruling is needed, and any madzhab context.
+1. **Understand** — the Smart Router reads the question: the topic, what kind
+   of answer it needs, and any madzhab context.
 2. **Retrieve** — the question is expanded into a few focused sub-queries and
    the corpus is searched in Arabic and Indonesian, matching both meaning and
    exact wording.
-3. **Assemble** — the most relevant passages are gathered in authority order:
-   Principles first as a lens, then Quran, hadith, and kitab.
+3. **Assemble** — the most relevant passages are gathered in presentation
+   order: Quran → Tafsir → Hadith → Kitab, with any source the order does not
+   name last.
 4. **Generate** — the answer is written in your language, with the Arabic
    original shown for every quoted passage and strict citations.
 5. **Review** — citations are checked automatically, weak (dhaif) hadith is
@@ -168,8 +169,8 @@ configuration, decided per pipeline stage.
 
 **Corpus processing:** later, LLMs will ingest and process the corpus itself —
 cleaning and structuring raw sources, translating classical Arabic into
-Indonesian (always labeled, with the Arabic shown), tagging principles, and
-preparing it for retrieval — while the raw texts are preserved untouched.
+Indonesian (always labeled, with the Arabic shown), and preparing it for
+retrieval — while the raw texts are preserved untouched.
 
 ## License
 
