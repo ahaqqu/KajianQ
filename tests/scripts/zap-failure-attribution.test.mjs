@@ -444,7 +444,7 @@ describe("the job-summary block is what a reader (or triage) sees first", () => 
     expect(md).toMatch(/plugin 40012 · XSS \(2 instance\(s\)\)/);
   });
 
-  it("ends with exactly one trailing newline (the repo's body normalisation)", () => {
+  it("ends with one trailing newline, not two (the repo's body normalisation)", () => {
     const md = renderAttribution(abort);
     expect(md.endsWith("\n")).toBe(true);
     expect(md.endsWith("\n\n")).toBe(false);
