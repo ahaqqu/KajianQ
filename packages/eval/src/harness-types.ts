@@ -53,6 +53,9 @@ export type TraceEventLike = {
      * event's KIND is read, and the fields are listed so a fixture stays real. */
     key?: string;
     value?: string;
+    /** The `refusal` event's machine-readable trigger: the delivery's own account
+     * of what shipped instead of a model draft, opaque to the engine. */
+    trigger?: string;
     returned?: number;
     cap?: number;
     remaining?: number;

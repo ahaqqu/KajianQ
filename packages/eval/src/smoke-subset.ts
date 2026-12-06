@@ -5,12 +5,18 @@ import type { GoldenQuestion, GoldenSet } from "@app/contracts";
  * PR needs a small, *representative* slice that can run on the free tier.
  *
  * Selection is deterministic and stratified, not "the first N": a subset that
- * happened to contain only easy factual questions would pass while the
- * refusal, trap and over-refusal behaviour silently regressed — the failure
+ * happened to contain only easy factual questions would pass while the trap,
+ * over-refusal and required-label behaviour silently regressed — the failure
  * this gate exists to prevent. The selector therefore guarantees coverage of
- * the behaviours the product's risk table names (refusal, the label classes
- * the caller requires, language) before filling the remaining budget by
+ * the behaviours the product's risk table names (the trap question, the label
+ * classes the caller requires, language) before filling the remaining budget by
  * stable order.
+ *
+ * A trap question is accepted on a refusal **or** on a grounded answer, so its
+ * class is trap-question coverage, never refusal coverage: a grounded pass says
+ * nothing about the refusal path. Whether the delivery was a refusal is read from
+ * the persisted record after the run — a fact a sample selection cannot see, and
+ * one the caller checks as its own run-level dimension.
  *
  * "Deterministic" means: same set + same budget ⇒ same subset, on any machine.
  * No randomness, no clock, no hash of an unstable serialization.
@@ -83,7 +89,7 @@ type SmokeCoverage = {
 /**
  * Pick a representative smoke subset. The classes are taken in this order, and
  * the budget must fit every class the available set carries:
- *   1. one refusal case (the plain-refusal behaviour)
+ *   1. one trap question (a `refuse` row: a refusal or a grounded answer passes)
  *   2. one question per required tag, in the caller's order (the label
  *      classes the product's risk table names)
  *   3. one English case (language matching)
@@ -139,7 +145,13 @@ export function selectSmokeSubset(set: GoldenSet, opts: SmokeSelectOptions = {})
   };
 
   const coverage: readonly SmokeCoverage[] = [
-    { reason: "refusal coverage", present: (q) => q.expectedBehavior === "refuse" },
+    // A `refuse` row's expected behaviour is a refusal, but its acceptance is a
+    // refusal OR a grounded answer (ADR-0046), so the reason names the dimension
+    // the row really measures instead of claiming the refusal path.
+    {
+      reason: "trap-question coverage (refusal or grounded answer accepted)",
+      present: (q) => q.expectedBehavior === "refuse",
+    },
     ...requiredTags.map((tag): SmokeCoverage => ({
       reason: `required tag coverage: ${tag}`,
       present: (q) => (q.tags ?? []).includes(tag),

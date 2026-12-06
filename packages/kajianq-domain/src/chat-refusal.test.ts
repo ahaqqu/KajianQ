@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { validateCitations } from "./chat-citation-validator";
 import {
   DEFAULT_REFUSALS,
+  DELIVERED_REFUSAL_TRIGGERS,
   isEarnedRefusal,
   isRefusalDraft,
   isRefusalOnly,
@@ -408,5 +409,24 @@ describe("the asserting refusal draft (#443)", () => {
     expect(refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS))?.delivery).toBe(
       "product_refusal",
     );
+  });
+});
+
+describe("the delivered-refusal trigger vocabulary", () => {
+  it("names every trigger whose delivery is a Refusal, and only those", () => {
+    // The exact list, not a length: a rename in the union reddens here, and a
+    // trigger added to the union fails the exhaustive record's typecheck until it
+    // is placed on one side of the line.
+    expect(DELIVERED_REFUSAL_TRIGGERS).toEqual([
+      "generator_refusal",
+      "ungrounded_citation",
+      "reviewer_fail",
+      "asserting_refusal_draft",
+    ]);
+    // The trap in reading the event kind instead of the value: the Content-free
+    // decline records the same `refusal` event kind and ships product copy, but
+    // the vocabulary says it is not a Refusal — it exercises no refusal path, so a
+    // gate that requires a delivered refusal must not accept it.
+    expect(DELIVERED_REFUSAL_TRIGGERS).not.toContain("content_free_decline");
   });
 });

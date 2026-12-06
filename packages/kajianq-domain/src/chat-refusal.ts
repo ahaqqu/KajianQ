@@ -201,6 +201,35 @@ export type RefusalTrigger =
   | "content_free_decline";
 
 /**
+ * Every trigger, and whether the delivery it records is a Refusal. The record is
+ * exhaustive over {@link RefusalTrigger} on purpose: a trigger added to the union
+ * fails the typecheck here until someone decides which side of the line it falls
+ * on, so the delivered-Refusal list below cannot silently fall behind the
+ * vocabulary. `content_free_decline` is the one that is not a Refusal — it
+ * records the Content-free decline, the product's canned copy for a route that
+ * carries no question, and it says nothing about the refusal path.
+ */
+const REFUSAL_DELIVERY: Record<RefusalTrigger, boolean> = {
+  generator_refusal: true,
+  ungrounded_citation: true,
+  reviewer_fail: true,
+  asserting_refusal_draft: true,
+  content_free_decline: false,
+};
+
+/**
+ * The triggers whose delivery is a Refusal — derived from the exhaustive record,
+ * never a second hand-written list. An eval gate that requires a refusal delivery
+ * reads this to tell a delivered Refusal from the decline that merely shares the
+ * event kind.
+ */
+export const DELIVERED_REFUSAL_TRIGGERS: readonly RefusalTrigger[] = Object.entries(
+  REFUSAL_DELIVERY,
+)
+  .filter(([, isRefusal]) => isRefusal)
+  .map(([trigger]) => trigger as RefusalTrigger);
+
+/**
  * What the refusal path DOES with a draft that reached it, and what its
  * `refusal` event says about it: the stage records `trigger`/`reason` verbatim
  * and delivers `delivery`, so the decision, its trace vocabulary and the

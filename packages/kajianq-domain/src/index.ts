@@ -245,6 +245,9 @@ export {
   // route's `traceRefused` and the eval harness.
   type RefusalTrigger,
 } from "./chat-reviewer";
+// The triggers whose delivery is a Refusal, for a gate that must tell a delivered
+// Refusal from the Content-free decline that shares the event kind.
+export { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal";
 export { CITATION_SUPPORT_PURPOSE } from "./chat-reviewer-pregate";
 // Eval quote fidelity: language-specific equivalences injected at the eval root.
 export { QUOTE_EQUIVALENCES } from "./chat-quote-equivalences";

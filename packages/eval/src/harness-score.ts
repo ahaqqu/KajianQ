@@ -11,6 +11,7 @@ import {
   detectRefusal,
   groundedAnswer,
   identitySatisfiedCitationAddressRecall,
+  recordedRefusalTrigger,
   sourceTypeRecall,
 } from "./scorers";
 
@@ -83,6 +84,7 @@ export function scoreQuestion(
     ...(alternatives.length > 0 ? { alternatives } : {}),
   });
   const refused = detectRefusal(events, answerText, deps.refusalMarkers ?? []);
+  const refusalTrigger = recordedRefusalTrigger(events);
   const grounded = groundedAnswer({ frame, events });
   const correct = behaviorAccepted(question.expectedBehavior, refused, grounded);
   const passed = verdict({
@@ -118,6 +120,7 @@ export function scoreQuestion(
     }),
     ...quoteFidelityOutcome(answerText, frame, deps.quoteEquivalences),
     refused,
+    ...(refusalTrigger !== undefined ? { refusalTrigger } : {}),
     ...(identitySatisfied !== undefined ? { identitySatisfied } : {}),
     ...expansionProvenance({
       expectedSourceTypes: question.expectedSourceTypes,

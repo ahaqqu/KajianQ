@@ -56,8 +56,20 @@ export type EvalResultOutcome = {
    * found in any cited chunk counts.
    */
   quoteFidelity?: number | undefined;
-  /** Whether the scorer saw a refusal (a trace `refusal` event or refusal text). */
+  /** Whether the scorer saw a refusal (a trace `refusal` event or refusal text).
+   * The text arm is a fallback, so this flag alone does not say the delivery is
+   * the product's own: `refusalTrigger` is the record that does. */
   refused: boolean;
+  /**
+   * The `trigger` the persisted `refusal` event recorded, when the trace carries
+   * one: the delivery's own account of what shipped instead of a model draft. It
+   * is the only field that separates a delivered Refusal from refusal-shaped text
+   * or from a decline that is not a Refusal at all, so a reader that needs the
+   * stronger fact reads this one. Absent when the trace records no refusal event,
+   * when that event carries no trigger, or on rows persisted before the field
+   * existed — a delivery that cannot be read as a Refusal, never assumed to be one.
+   */
+  refusalTrigger?: string | undefined;
   /**
    * True when the question never scored (transport/scoring failure) —
    * excluded from the report's scored means and never counted as a scored
@@ -141,6 +153,7 @@ const EvalResultOutcomeInputSchema = v.object({
     }),
   ),
   refused: v.boolean(),
+  refusalTrigger: v.optional(v.pipe(v.string(), v.minLength(1))),
   skipped: v.optional(v.boolean()),
   expansion: v.optional(
     v.object({
@@ -192,6 +205,7 @@ export const EvalResultOutcomeSchema = v.pipe(
         ? { identitySatisfied: input.identitySatisfied }
         : {}),
       refused: input.refused,
+      ...(input.refusalTrigger !== undefined ? { refusalTrigger: input.refusalTrigger } : {}),
       ...(input.skipped !== undefined ? { skipped: input.skipped } : {}),
       ...(expansion !== undefined
         ? {

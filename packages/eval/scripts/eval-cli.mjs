@@ -61,6 +61,13 @@ export { expansionLines, failureLines, printSummary, skipLines } from "./eval-su
  * remainder, so a half-measured release run would otherwise read green: an
  * unmeasured question is not a pass, whichever way it went unmeasured.
  *
+ * `missingCoverage` names the run-level dimensions the caller required and the
+ * sample did not carry — a dimension no per-question verdict can express, such as
+ * whether the run delivered a refusal at all. Each name reddens the run and is
+ * printed as `<name> missing`; absent or empty, the message is the per-question
+ * policy it has always been. The caller owns both the requirement and the name:
+ * the policy never decides a dimension is optional.
+ *
  * Its counts come from `result.results`, the rows behind the per-question
  * `failed:`/`skipped:` lines rather than the counter-derived `questions:` headline,
  * so it cannot contradict those lines; a negative shortfall still reddens and names
@@ -71,12 +78,12 @@ export { expansionLines, failureLines, printSummary, skipLines } from "./eval-su
  * the typechecked corpus, where a `.ts` test importing it fails TS7016). `runId`
  * appears only in the red line.
  */
-export function exitPolicy(prefix, { runId, questionCount, result }) {
+export function exitPolicy(prefix, { runId, questionCount, result, missingCoverage = [] }) {
   const scored = result.results.filter((x) => x.skipped !== true);
   const skipped = result.results.filter((x) => x.skipped === true).length;
   const failed = scored.filter((x) => x.passed !== true).length;
   const unmeasured = questionCount - result.results.length;
-  if (failed === 0 && skipped === 0 && unmeasured === 0) {
+  if (failed === 0 && skipped === 0 && unmeasured === 0 && missingCoverage.length === 0) {
     return { ok: true, message: `${prefix}: PASSED` };
   }
   const counts = [`${failed} failed`, `${skipped} skipped`];
@@ -89,6 +96,7 @@ export function exitPolicy(prefix, { runId, questionCount, result }) {
     // line names a reason.
     counts.push(`${-unmeasured} recorded beyond the set asked`);
   }
+  counts.push(...missingCoverage.map((name) => `${name} missing`));
   return {
     ok: false,
     message: `${prefix}: FAILED — ${counts.join(", ")}. See eval_results for run ${runId}.`,

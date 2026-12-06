@@ -61,11 +61,27 @@ describe("the staged smoke subset's default membership", () => {
     // class is sampled again now that its carrier is out of the hold-out list,
     // so the run's printed plan names the coverage it bought.
     expect(reasons.map((r) => r.reason)).toEqual([
-      "refusal coverage",
+      "trap-question coverage (refusal or grounded answer accepted)",
       ...SMOKE_COVERAGE_TAGS.map((tag) => `required tag coverage: ${tag}`),
       "English language coverage",
       "Indonesian answer coverage",
     ]);
+  });
+
+  it("never reports a trap question as refusal coverage", () => {
+    // The first two sampled cases are both `refuse` rows, and ADR-0046 accepts a
+    // refusal OR a grounded answer for each, so a grounded pass leaves them green
+    // with the refusal path unexercised. The plan must not claim otherwise: the
+    // refusal dimension is a run-level check on the persisted delivery record,
+    // carried by `refusalDeliveryCoverage`, not by a row's label.
+    const { reasons, set } = select();
+    expect(reasons[0]?.reason).not.toContain("refusal coverage");
+    for (const q of set.questions.filter((question) => question.expectedBehavior === "refuse")) {
+      expect(reasons.find((r) => r.id === q.id)?.reason).not.toContain("refusal coverage");
+    }
+    const plan = formatSmokePlan(select(), FIXTURE).join("\n");
+    expect(plan).toContain(`gs-v0-019: trap-question coverage`);
+    expect(plan).not.toContain(": refusal coverage");
   });
 
   it("samples the English case instead of reporting it unavailable", () => {

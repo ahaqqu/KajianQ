@@ -45,10 +45,19 @@ export {
   citationValidity,
   detectRefusal,
   groundedAnswer,
+  recordedRefusalTrigger,
   refusalCorrectness,
   retrievalEventsOf,
   sourceTypeRecall,
 } from "./scorers";
+export {
+  formatRefusalDelivery,
+  RefusalCoverageError,
+  refusalDeliveryCoverage,
+  type RefusalDelivery,
+  type RefusalDeliveryCoverage,
+  type RefusalDeliveryOutcome,
+} from "./refusal-coverage";
 export { Budget, BudgetExceededError, budgetCapFromEnv } from "./budget";
 export { answerCitationLabels, answerMetricsSummary, answerStats } from "./harness-outcomes";
 export { CitationAlternativesScopeError, requireAlternativesScope } from "./citation-alternatives";
