@@ -1,6 +1,17 @@
 import * as v from "valibot";
 
 /**
+ * The building blocks a trace event is built from: the field schemas (the cost
+ * record, the stage vocabulary, a retrieval chunk ref), the closed value
+ * vocabularies an event shares (a decision screen's escalation reasons), and the
+ * bounds its lists are held to. Split from `trace.ts` to stay under the
+ * agentic-limits line cap and so the event vocabulary can import them without a
+ * cycle (an event module that imported `trace.ts` back would be reading schemas
+ * before they are initialized). The public surface arrives through `trace.ts`
+ * and the package barrel.
+ */
+
+/**
  * The closed vocabulary of a **decision-model screen's** escalation reasons, one
  * per situation every adoption can reach: `below_threshold` (a scored item
  * missed the threshold), `no_items` (nothing to judge), `no_passage` (an item
@@ -18,14 +29,6 @@ export const DECISION_ESCALATION_REASONS = [
   "vendor_failure",
 ] as const;
 
-/**
- * The field schemas a trace event is built from — the cost record, the stage
- * vocabulary, and a retrieval chunk ref. Split from `trace.ts` to stay under
- * the agentic-limits line cap and so the event vocabulary can import them
- * without a cycle (an event module that imported `trace.ts` back would be
- * reading schemas before they are initialized). The public surface arrives
- * through `trace.ts` and the package barrel.
- */
 /**
  * Cost attribution for a single LLM/embedding call. Model identity arrives as
  * an opaque string resolved from `model_configs` at wiring time — contracts

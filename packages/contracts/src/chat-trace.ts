@@ -59,11 +59,14 @@ export type ChatTraceReviewerItem = v.InferOutput<typeof ChatTraceReviewerItemSc
  * `reason` carries the event's own value as an opaque string rather than a
  * picklist here: the vocabulary is the event's, and a value this frame has not
  * learned yet must not make an otherwise readable trace unparsable. The panel
- * labels the values it knows and shows any other verbatim.
+ * labels the values it knows and shows any other verbatim. `unattested` names
+ * the items no passage could be shown for, so a verdict that left every row
+ * unjudged still says which citations stopped the screen.
  */
 export const ChatTraceReviewerSchema = v.object({
   outcome: v.picklist(["skip", "escalate"]),
   reason: v.optional(v.string()),
+  unattested: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
   threshold: v.optional(v.number()),
   items: v.array(ChatTraceReviewerItemSchema),
 });

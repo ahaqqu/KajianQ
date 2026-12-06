@@ -259,6 +259,8 @@ export const TraceEventSchema = v.variant("kind", [
           score: v.optional(v.number()),
         }),
       ),
+      /** The labels of the items no passage could be shown for; absent when all had one. */
+      unattested: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
     }),
     cost: v.optional(CostRecordSchema),
     at: v.pipe(v.number(), v.integer()),

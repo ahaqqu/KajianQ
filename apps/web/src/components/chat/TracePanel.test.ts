@@ -129,6 +129,25 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     expect(texts("trace-reviewer-unscored")).toEqual(["tidak dinilai"]);
   });
 
+  it("marks the citation no passage could be shown for beside one left unjudged", () => {
+    renderTechnical(
+      withReviewer({
+        outcome: "escalate",
+        reason: "no_passage",
+        threshold: 0.5,
+        items: [
+          { index: 0, key: "QS. 2:255" },
+          { index: 1, key: "QS. 2:255-256" },
+        ],
+        unattested: ["QS. 2:255-256"],
+      }),
+    );
+
+    // No row was scored — the call never happened — but only the range had
+    // nothing to judge, and the frame's unattested list keeps them tellable apart.
+    expect(texts("trace-reviewer-unscored")).toEqual(["tidak dinilai", "tanpa cuplikan sumber"]);
+  });
+
   it("renders a citation the screen could not attest as its own reason", () => {
     renderTechnical(
       withReviewer({ outcome: "escalate", reason: "no_passage", threshold: 0.5, items: [] }),

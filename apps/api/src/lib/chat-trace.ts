@@ -255,6 +255,9 @@ export function deriveTraceFrame(input: {
               ...(reviewerEvent.detail.reason !== undefined
                 ? { reason: reviewerEvent.detail.reason }
                 : {}),
+              ...(reviewerEvent.detail.unattested !== undefined
+                ? { unattested: reviewerEvent.detail.unattested }
+                : {}),
               ...(reviewerEvent.detail.threshold !== undefined
                 ? { threshold: reviewerEvent.detail.threshold }
                 : {}),

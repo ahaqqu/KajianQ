@@ -39,6 +39,7 @@ export const traceMessages = {
     traceReviewerThresholdLabel: "Threshold",
     traceReviewerScoreLabel: "support score",
     traceReviewerUnscored: "not judged",
+    traceReviewerUnattested: "no passage",
   },
   id: {
     traceToggle: "Lihat bagaimana jawaban ini disusun",
@@ -74,5 +75,6 @@ export const traceMessages = {
     traceReviewerThresholdLabel: "Ambang",
     traceReviewerScoreLabel: "skor dukungan",
     traceReviewerUnscored: "tidak dinilai",
+    traceReviewerUnattested: "tanpa cuplikan sumber",
   },
 } as const;

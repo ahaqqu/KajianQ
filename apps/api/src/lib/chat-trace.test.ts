@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
-import { ChatTraceFrameSchema, type ChatTraceChunk, type Trace } from "@app/contracts";
+import {
+  ChatTraceFrameSchema,
+  DECISION_ESCALATION_REASONS,
+  type ChatTraceChunk,
+  type Trace,
+} from "@app/contracts";
 import type { DocChildById } from "@app/infra";
 import {
   chunkFetcher,
@@ -472,9 +477,10 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     detail: {
       purpose?: string;
       outcome: "skip" | "escalate";
-      reason?: "below_threshold" | "no_items" | "malformed_answer" | "vendor_failure";
+      reason?: (typeof DECISION_ESCALATION_REASONS)[number];
       threshold?: number;
       items: { index: number; key: string; score?: number }[];
+      unattested?: string[];
     },
     at = 7,
   ) =>
@@ -540,6 +546,43 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     });
     // "Not judged" is the absence of a score, never a zero.
     expect(frame.technical.reviewer?.items[0]?.score).toBeUndefined();
+    expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
+  });
+
+  it("projects the citations no passage could attest", () => {
+    // The no_passage event lists every item unscored (no call was made) and names
+    // the ones with nothing to judge: the frame keeps that distinction rather than
+    // flattening both rows into "not judged".
+    const frame = deriveTraceFrame({
+      trace: traceOf(
+        [{ id: "c1" }],
+        [
+          decisionEvent("reviewer", {
+            outcome: "escalate",
+            reason: "no_passage",
+            threshold: 0.5,
+            items: [
+              { index: 0, key: "QS. 2:255" },
+              { index: 1, key: "QS. 2:255-256" },
+            ],
+            unattested: ["QS. 2:255-256"],
+          }),
+        ],
+      ),
+      messageId: "m1",
+      chunksById: new Map<string, DocChildById>(),
+      citedSources: [],
+    });
+    expect(frame.technical.reviewer).toEqual({
+      outcome: "escalate",
+      reason: "no_passage",
+      threshold: 0.5,
+      items: [
+        { index: 0, key: "QS. 2:255" },
+        { index: 1, key: "QS. 2:255-256" },
+      ],
+      unattested: ["QS. 2:255-256"],
+    });
     expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
   });
 
