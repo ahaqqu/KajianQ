@@ -210,12 +210,13 @@ jobs:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
       # The deployed behavioural gate (SPECS §3.7, ticket #10): a deterministic
-      # stratified slice of the Golden Set — refusal, dhaif trap, English, and
-      # Indonesian cases — answered by the *deployed* API and scored from its
+      # stratified slice of the Golden Set — trap question, dhaif trap, English,
+      # and Indonesian cases — answered by the *deployed* API and scored from its
       # persisted answer traces through the same harness and ledger as eval:run.
       # It exits non-zero on any failure, skip, or unmeasured question — the
-      # shared policy `eval:run` applies too (#364) — so a staging deploy that
-      # breaks grounded answering or the refusal gate cannot go green. This is
+      # shared policy `eval:run` applies too (#364) — and on a sample that
+      # delivered no refusal, so a staging deploy that breaks grounded answering
+      # or the refusal-delivery dimension cannot go green. This is
       # also the post-cutover health signal against the VPS (issue #181: it was
       # red on the Cloudflare free-plan CPU wall before the move).
       #
