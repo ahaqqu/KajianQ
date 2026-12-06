@@ -342,9 +342,9 @@ jobs:
           # A scheduled run scores the live artifact and cannot establish which
           # commit that is: the checked-out ref is the default-branch head, not
           # necessarily the deployed build. So it labels the row by run, not by
-          # SHA; only a merge-time run, where deploy and checks share one commit
-          # by construction, names the commit. Binding a row to a shipped
-          # revision would need a deployed-version signal the checks can read.
+          # SHA; only a run that deployed in the same run — a merge-time push or
+          # a dispatch — names the commit. Binding a row to a shipped revision
+          # would need a deployed-version signal the checks can read.
           EVAL_RUN_LABEL: ${{ github.event_name == 'schedule' && format('staging-weekly-{0}', github.run_id) || format('staging-smoke-{0}', github.sha) }}
       # The image is prepared in its own step so a registry or image failure is
       # attributed BEFORE the scan: this step goes red by name and the
