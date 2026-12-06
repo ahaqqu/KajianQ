@@ -3,6 +3,7 @@ import { fetchAdminSession, logOut } from "../lib/admin-client";
 import { t, useLocale } from "../lib/i18n";
 import { useAdminTraceParam } from "../lib/admin-deep-link";
 import {
+  AdminFeedbackQueue,
   AdminLogin,
   AdminModelConfig,
   AdminTraceDetail,
@@ -43,7 +44,7 @@ export function AdminPage() {
   const locale = useLocale();
   const [session, setSession] = useState<AdminSessionState>({ kind: "probing" });
   const [traceId, selectTrace] = useAdminTraceParam();
-  const [tab, setTab] = useState<"traces" | "models">("traces");
+  const [tab, setTab] = useState<"traces" | "models" | "feedback">("traces");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,6 +86,15 @@ export function AdminPage() {
                   onClick={() => setTab("models")}
                 >
                   {t(locale, "adminTabModels")}
+                </button>
+                <button
+                  type="button"
+                  data-testid="admin-tab-feedback"
+                  aria-pressed={tab === "feedback"}
+                  className={`rounded-lg border px-3 py-1.5 ${tab === "feedback" ? "border-rule" : "border-transparent text-muted-foreground"}`}
+                  onClick={() => setTab("feedback")}
+                >
+                  {t(locale, "adminTabFeedback")}
                 </button>
               </nav>
             )}
@@ -156,6 +166,17 @@ export function AdminPage() {
 
         {session.kind === "signed-in" && tab === "models" && (
           <AdminModelConfig locale={locale} csrfToken={session.csrfToken} />
+        )}
+
+        {session.kind === "signed-in" && tab === "feedback" && (
+          <AdminFeedbackQueue
+            locale={locale}
+            csrfToken={session.csrfToken}
+            onOpenTrace={(id) => {
+              selectTrace(id);
+              setTab("traces");
+            }}
+          />
         )}
 
         {session.kind === "signed-in" && tab === "traces" && (

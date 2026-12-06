@@ -16,6 +16,13 @@ export function validateAdminSearch(search: Record<string, unknown>): AdminSearc
   return typeof search.trace === "string" && search.trace.length > 0 ? { trace: search.trace } : {};
 }
 
+/** The shareable link to one answer's trace: the route plus the search param the
+ * deep link owns. Built here so every surface that points at a trace — the trace
+ * browser and the feedback queue alike — writes the same URL. */
+export function adminTraceHref(traceId: string): string {
+  return `/admin?trace=${encodeURIComponent(traceId)}`;
+}
+
 /** The open trace's id, and the setter that puts it in the address bar. */
 export function useAdminTraceParam(): [string | undefined, (id: string | undefined) => void] {
   const search = useSearch({ strict: false }) as AdminSearch;

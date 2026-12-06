@@ -31,7 +31,11 @@ export type AdminAccessRoute =
   | "traces.raw"
   | "model_config.read"
   | "model_config.write"
-  | "model_config.test";
+  | "model_config.test"
+  | "feedback.list"
+  | "feedback.detail"
+  | "feedback.review"
+  | "feedback.export";
 
 /**
  * How long an access record is kept. The value is the published retention window
@@ -82,6 +86,18 @@ export type AdminAccessSummary = {
   testedRole?: string;
   testedProvider?: string;
   testedModel?: string;
+  /** True when a queue read filtered by the review state. The state is a closed
+   * vocabulary, so the flag is presence: the record says a filter ran, not which
+   * report an operator was chasing. */
+  statusFiltered?: boolean;
+  /** True when the queue read filtered by a flag's reason class. */
+  categoryFiltered?: boolean;
+  /** True when the queue read filtered by the rating. */
+  ratingFiltered?: boolean;
+  /** The report a detail read or a review named — an opaque row id, never content. */
+  feedbackId?: string;
+  /** How many reports an export carried: a count, never a report. */
+  feedbackExported?: number;
 };
 
 export type AdminAccessEntry = {

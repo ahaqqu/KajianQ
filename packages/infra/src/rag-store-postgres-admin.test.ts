@@ -533,4 +533,56 @@ run("RagStore admin contract (real Postgres)", () => {
     );
     expect(page.rows.map((row) => row.messageId)).toContain(seeded.messageId);
   });
+
+  /**
+   * The feedback queue's real-Postgres contract: the read joins the report to the answer
+   * it names (the transcript's question and answer), and a decision is written in place.
+   * A report whose trace is gone still lists, with empty content — the queue is an audit
+   * surface, so a row it cannot decorate must not vanish from it.
+   */
+  describe("feedback review queue", () => {
+    it("lists a report with the answer it names and records a decision", async () => {
+      if (!URL || !DISPOSABLE) return;
+      const seeded = await seedAnswer({
+        question: "Apa arti istilah ini?",
+        answer: "Istilah ini dijelaskan pada bagian pertama.",
+        trace: twoCallTrace(),
+      });
+      const session = await Effect.runPromise(store.createSession());
+      const id = await Effect.runPromise(
+        store.insertFeedback({
+          messageId: seeded.messageId,
+          userId: session.userId,
+          rating: -1,
+          anchorType: "citation",
+          anchorId: "vol. 2, p. 14",
+          category: "wrong_citation",
+          freeText: "the note flags the wrong passage",
+        }),
+      );
+
+      const page = await Effect.runPromise(
+        store.listAdminFeedback({ status: "pending" }, { limit: 50, offset: 0 }),
+      );
+      const row = page.rows.find((candidate) => candidate.id === id);
+      expect(row?.question).toBe("Apa arti istilah ini?");
+      expect(row?.answer).toContain("dijelaskan pada bagian pertama");
+      expect(row?.anchorId).toBe("vol. 2, p. 14");
+      expect(row?.status).toBe("pending");
+
+      const rejected = await Effect.runPromise(
+        store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
+      );
+      expect(rejected?.status).toBe("rejected");
+      expect(rejected?.reviewReason).toBe("the user misread the citation");
+      expect(rejected?.reviewedAt).toBeGreaterThan(0);
+
+      // Re-deciding is allowed and the newest decision wins.
+      const accepted = await Effect.runPromise(
+        store.reviewFeedback({ id, status: "accepted", reason: null }),
+      );
+      expect(accepted?.status).toBe("accepted");
+      expect(accepted?.reviewReason).toBeNull();
+    });
+  });
 });

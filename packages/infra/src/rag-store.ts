@@ -280,4 +280,11 @@ export interface RagStore
 }
 export type { RagStoreAdmin } from "./rag-store-admin-seam";
 export type { RagStoreEvalLedger, RagStoreEvalRunWrite } from "./rag-store-eval-seam";
-export type { AnswerFeedbackTarget, FeedbackInsert } from "./rag-store-feedback-seam";
+export type {
+  AdminFeedbackFilter,
+  AdminFeedbackPage,
+  AdminFeedbackRow,
+  AnswerFeedbackTarget,
+  FeedbackInsert,
+  FeedbackReviewInput,
+} from "./rag-store-feedback-seam";

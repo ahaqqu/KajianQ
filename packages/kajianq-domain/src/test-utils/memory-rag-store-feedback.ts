@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { FEEDBACK_INITIAL_STATUS } from "@app/contracts";
 import {
   canonicalMessageId,
+  type AdminFeedbackRow,
   type AnswerFeedbackTarget,
   type FeedbackInsert,
   type RagStore,
@@ -24,13 +25,28 @@ export type MemoryFeedbackState = {
   traceRowOwners: Map<string, string | null>;
   /** Trace row id → the canonical message id it was inserted under. */
   traceRowMessageIds: Map<string, string>;
-  feedback: Map<string, FeedbackInsert & { id: string }>;
+  feedback: Map<
+    string,
+    FeedbackInsert & {
+      id: string;
+      createdAt?: number;
+      reviewedAt?: number | null;
+      reviewReason?: string | null;
+    }
+  >;
   nextId: () => number;
 };
 
 export function memoryFeedbackMethods(
   state: MemoryFeedbackState,
-): Pick<RagStore, "insertFeedback" | "getAnswerFeedbackTarget"> {
+): Pick<
+  RagStore,
+  | "insertFeedback"
+  | "getAnswerFeedbackTarget"
+  | "listAdminFeedback"
+  | "getAdminFeedback"
+  | "reviewFeedback"
+> {
   return {
     insertFeedback(input: FeedbackInsert) {
       return Effect.sync(() => {
@@ -50,8 +66,17 @@ export function memoryFeedbackMethods(
             return id;
           }
         }
-        const id = `fb${state.nextId()}`;
-        state.feedback.set(id, { ...input, status: input.status ?? FEEDBACK_INITIAL_STATUS, id });
+        // The production column is a uuid and the admin routes validate the shape
+        // before the adapter sees it, so the double mints one too.
+        const id = crypto.randomUUID();
+        state.feedback.set(id, {
+          ...input,
+          status: input.status ?? FEEDBACK_INITIAL_STATUS,
+          createdAt: Date.now(),
+          reviewedAt: null,
+          reviewReason: null,
+          id,
+        });
         return id;
       });
     },
@@ -91,5 +116,89 @@ export function memoryFeedbackMethods(
         return target;
       });
     },
+
+    listAdminFeedback(filter, page) {
+      return Effect.sync(() => {
+        const rows = [...state.feedback.values()]
+          .filter(
+            (row) =>
+              (filter.status === undefined || row.status === filter.status) &&
+              (filter.category === undefined || row.category === filter.category) &&
+              (filter.rating === undefined || row.rating === filter.rating),
+          )
+          .map(queueRowOf)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        return {
+          rows: rows.slice(page.offset, page.offset + page.limit),
+          total: rows.length,
+        };
+      });
+    },
+
+    getAdminFeedback(id) {
+      return Effect.sync(() => {
+        const row = state.feedback.get(id);
+        return row === undefined ? null : queueRowOf(row);
+      });
+    },
+
+    reviewFeedback(input) {
+      return Effect.sync(() => {
+        const row = state.feedback.get(input.id);
+        if (row === undefined) return null;
+        const next = {
+          ...row,
+          status: input.status,
+          reviewReason: input.reason,
+          reviewedAt: Date.now(),
+        };
+        state.feedback.set(input.id, next);
+        return queueRowOf(next);
+      });
+    },
   };
+
+  /** The queue's projection of one stored report: the answer it names, the
+   * question that produced it, and the trace row behind it. */
+  function queueRowOf(
+    row: FeedbackInsert & {
+      id: string;
+      createdAt?: number;
+      reviewedAt?: number | null;
+      reviewReason?: string | null;
+    },
+  ): AdminFeedbackRow {
+    const messageId = canonicalMessageId(row.messageId);
+    const traceRowId =
+      [...state.traceRowMessageIds.entries()].find(([, mid]) => mid === messageId)?.[0] ??
+      messageId;
+    const answer =
+      state.chatMessages.get(canonicalUuid(messageId)) ??
+      [...state.chatMessages.values()].find((m) => m.answerTraceId === traceRowId);
+    let question = "";
+    if (answer !== undefined) {
+      for (const message of state.chatMessages.values()) {
+        if (message === answer) break;
+        if (message.sessionId === answer.sessionId && message.role === "user") {
+          question = message.content;
+        }
+      }
+    }
+    return {
+      id: row.id,
+      createdAt: row.createdAt ?? 0,
+      status: row.status ?? FEEDBACK_INITIAL_STATUS,
+      rating: row.rating,
+      category: row.category,
+      anchorType: row.anchorType,
+      anchorId: row.anchorId,
+      freeText: row.freeText,
+      reviewedAt: row.reviewedAt ?? null,
+      reviewReason: row.reviewReason ?? null,
+      messageId,
+      traceId: traceRowId,
+      question,
+      answer: answer?.content ?? "",
+    };
+  }
 }
