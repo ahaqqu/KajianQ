@@ -501,6 +501,26 @@ function stepBlock(name) {
   return next ? workflow.slice(start, start + 1 + next.index) : workflow.slice(start);
 }
 
+/** One job's text: a two-space key opens the next job, and every nested key is
+ * indented deeper, so the boundary is unambiguous. */
+function jobBlock(name) {
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  expect(start, `staging.yml must carry a job named "${name}"`).toBeGreaterThan(-1);
+  const rest = workflow.slice(start + 1);
+  const next = /\n {2}[a-z][a-z0-9-]*:\n/.exec(rest);
+  return next ? workflow.slice(start, start + 1 + next.index) : workflow.slice(start);
+}
+
+/** The top-level `on:` trigger block, to the next column-zero key. */
+function onBlock() {
+  const start = workflow.indexOf("\non:\n");
+  expect(start, "staging.yml must carry a top-level on: trigger block").toBeGreaterThan(-1);
+  const rest = workflow.slice(start + 1);
+  const body = rest.indexOf("\n") + 1;
+  const next = /\n[a-z][a-z0-9-]*:\n/.exec(rest.slice(body));
+  return next ? rest.slice(0, body + next.index + 1) : rest;
+}
+
 describe("staging.yml: every input to the ZAP step is pinned (#382)", () => {
   it("pins the ZAP container image by digest, in exactly one place", () => {
     const pins = workflow.match(/ghcr\.io\/zaproxy\/zaproxy@sha256:[0-9a-f]{64}/g) ?? [];
@@ -564,18 +584,20 @@ describe("staging.yml: the attribution must not weaken the gate", () => {
   });
 
   it("keeps the opt-in smoke blocking when enabled, and does not let a red smoke skip the DAST steps (A2)", () => {
-    // The smoke is opt-in by exactly one explicit variable (it spends provider
-    // tokens on every run); once enabled it is blocking and fails the job — no
-    // second condition may silently skip it.
+    // The smoke spends provider tokens on every run, so exactly two triggers
+    // turn it on: the explicit repository variable, and the weekly schedule
+    // that keeps the deployed artifact scored between releases. Nothing else
+    // may enable it, and no second condition may silently skip it once enabled
+    // — which is why the whole `if:` is pinned rather than one clause of it.
+    const smokeGate =
+      /^\s*if: vars\.RUN_GOLDEN_SET_SMOKE == 'true' \|\| github\.event_name == 'schedule'$/m;
     const smoke = stepBlock("Golden Set smoke");
-    expect(smoke).toMatch(/^\s*if: vars\.RUN_GOLDEN_SET_SMOKE == 'true'$/m);
+    expect(smoke).toMatch(smokeGate);
     expect(smoke).not.toMatch(/continue-on-error/);
     // The session mint and the DB tunnel exist only for the smoke, so they
     // carry the same gate and cannot spend on a run the smoke skips.
     for (const name of ["Mint anonymous eval session", "Open ssh tunnel to the VPS database"]) {
-      expect(stepBlock(name), `${name} must carry the smoke's gate`).toMatch(
-        /^\s*if: vars\.RUN_GOLDEN_SET_SMOKE == 'true'$/m,
-      );
+      expect(stepBlock(name), `${name} must carry the smoke's gate`).toMatch(smokeGate);
     }
     // DAST is its own gate: the post-deploy checks after the smoke run even
     // when it is red, and the job still ends red on the smoke's failure.
@@ -584,6 +606,32 @@ describe("staging.yml: the attribution must not weaken the gate", () => {
         /^\s*if: \$\{\{ !cancelled\(\) \}\}$/m,
       );
     }
+  });
+
+  it("carries the weekly schedule this change exists for", () => {
+    // The cadence is what the change adds: deleting the schedule or moving it
+    // off weekly silently undoes it while every other gate stays green. The
+    // exact text is the assertion — a deliberate cadence change updates this
+    // line rather than reading as a flake. The trigger key set stays free.
+    const schedule = /^  schedule:\n((?:    .+\n)+)/m.exec(onBlock())?.[1] ?? "";
+    expect(schedule, "on.schedule must carry the weekly cron").toMatch(
+      /^    - cron: "0 3 \* \* 1"$/m,
+    );
+    expect(schedule.match(/- cron:/g) ?? [], "on.schedule must carry one cadence").toHaveLength(1);
+  });
+
+  it("runs the scheduled smoke without shipping, and never past a failed deploy", () => {
+    // The weekly run verifies what is already deployed, so the deploy job skips
+    // it. Dropping that would redeploy the box on a schedule nobody asked for.
+    // The exact text is the assertion: an equivalent rewrite of these
+    // conditions updates the pin deliberately, never reads as a flake.
+    expect(jobBlock("deploy")).toMatch(/^\s*if: github\.event_name != 'schedule'$/m);
+    // Its dependency is skipped on that run, so the checks job must opt back in
+    // with `always()` — without it the scheduled run would silently do nothing
+    // — while still refusing to score an environment whose deploy failed.
+    expect(jobBlock("post-deploy-checks")).toMatch(
+      /^\s*if: \$\{\{ always\(\) && \(github\.event_name == 'schedule' \|\| needs\.deploy\.result == 'success'\) \}\}$/m,
+    );
   });
 
   it("swallows nothing anywhere in the workflow", () => {
