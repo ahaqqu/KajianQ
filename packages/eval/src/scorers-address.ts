@@ -37,10 +37,11 @@ export function citationAddressRecall(
   citationOf: (chunkId: string) => string | undefined,
   options: { grammar?: CitationGrammar; alternatives?: readonly string[] } = {},
 ): number {
-  const { grammar, alternatives = [] } = options;
+  const { grammar: injected, alternatives = [] } = options;
   // Guarded before the empty-required return, so a miswired grammar or a set on a
-  // multi-requirement row fails typed.
-  if (grammar !== undefined) requireCitationGrammar(grammar);
+  // multi-requirement row fails typed. The guarded grammar carries the shape check
+  // on the naming declaration, so it is the one the comparison must use.
+  const grammar = injected === undefined ? undefined : requireCitationGrammar(injected);
   requireAlternativesScope(requiredCitations, alternatives);
   if (requiredCitations.length === 0) return 1;
   const retrievedAddresses = retrievedAddressSet(retrieved, citationOf, grammar);
@@ -74,11 +75,18 @@ export function identitySatisfiedCitationAddressRecall(input: {
   grammar?: CitationGrammar;
   alternatives?: readonly string[];
 }): number {
-  const { requiredCitations, retrieved, citationOf, identity, grammar, alternatives = [] } = input;
+  const {
+    requiredCitations,
+    retrieved,
+    citationOf,
+    identity,
+    grammar: injected,
+    alternatives = [],
+  } = input;
   // Every guard runs before the empty-required return: a malformed resolver or a
   // set the row cannot bound is a loud failure even on a question whose citations
   // are trivially satisfied.
-  if (grammar !== undefined) requireCitationGrammar(grammar);
+  const grammar = injected === undefined ? undefined : requireCitationGrammar(injected);
   requireCitationIdentity(identity);
   requireAlternativesScope(requiredCitations, alternatives);
   if (requiredCitations.length === 0) return 1;

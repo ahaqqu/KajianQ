@@ -204,6 +204,47 @@ describe("citationAddressRecall", () => {
     // Guarded before the empty-required short-circuit, so no question escapes it.
     expect(() => call([])).toThrow(CitationGrammarError);
   });
+
+  it("refuses a declaration that returns undefined, as a typed error", () => {
+    // A `.mjs` injector whose arrow lost its `return` passes a presence check and
+    // then crashes the comparison with a bare TypeError; the guard must name the
+    // shape it was handed instead.
+    const missingReturn = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: () => undefined as unknown as readonly string[],
+    };
+    const call = () =>
+      citationAddressRecall(["SRC. Alpha no. 1"], [{ id: "c1" }], () => "SRC. Alpha no. 1", {
+        grammar: missingReturn,
+      });
+    expect(call).toThrow(CitationGrammarError);
+    expect(call).toThrow(/addressesNamedBy/);
+    expect(call).toThrow(/undefined/);
+  });
+
+  it("refuses a declaration that returns a bare string, as a typed error", () => {
+    // The other JS slip: returning the label itself instead of the addresses it
+    // names. A string is not a list, so it must not reach the comparison.
+    const bareString = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: (label: string) => label as unknown as readonly string[],
+    };
+    const call = () =>
+      citationAddressRecall(["SRC. Alpha no. 1"], [{ id: "c1" }], () => "SRC. Alpha no. 1", {
+        grammar: bareString,
+      });
+    try {
+      call();
+      expect.unreachable("the engine scored with a malformed declaration");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_naming");
+      expect((error as Error).message).toContain("a bare string");
+      expect((error as Error).message).toContain("SRC. Alpha no. 1");
+    }
+  });
 });
 
 describe("citationValidity", () => {
@@ -442,6 +483,23 @@ describe("citationValidity", () => {
         expect((error as CitationGrammarError).kind).toBe("citation_grammar_missing_naming");
         expect((error as Error).message).toContain("addressesNamedBy");
         expect((error as Error).name).toBe("CitationGrammarError");
+      }
+    });
+
+    it("throws a typed error when the declaration returns the wrong shape, on every evidence path", () => {
+      // The member is present, so a presence-only guard lets this through and the
+      // comparison raises a bare TypeError instead.
+      const malformedDeclaration = (): CitationGrammar => ({
+        ...rangeGrammar,
+        addressesNamedBy: () => undefined as unknown as readonly string[],
+      });
+      for (const evidence of [{ frame: rangeFrame }, { events }, {}]) {
+        expect(() =>
+          citationValidity(["QS. 2:255"], answer, {
+            ...evidence,
+            grammar: malformedDeclaration(),
+          }),
+        ).toThrow(CitationGrammarError);
       }
     });
 
