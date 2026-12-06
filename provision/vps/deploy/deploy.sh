@@ -245,9 +245,15 @@ run bun --version >/dev/null
 # documented `bun run` option, and a deploy step must not lean on undocumented
 # flag forwarding to work on the box.
 run sh -c "cd '$REPO_DIR' && bun run build:web"
+# `@standard-community/standard-json` dynamically imports optional zod adapters we
+# never select (the API validates with valibot). Keeping them external stops Bun
+# from requiring a package the lockfile does not install; the import stays in the
+# bundle but no path reaches it.
 run bun build "${REPO_DIR}/apps/api/src/boot.ts" --target=bun \
+    --external zod --external zod-to-json-schema \
     --outfile "${STAGE}/api/index.js"
 run bun build "${REPO_DIR}/apps/api/src/cleanup.ts" --target=bun \
+    --external zod --external zod-to-json-schema \
     --outfile "${STAGE}/api/cleanup.js"
 # `lib.mjs` is inlined by the bundler, so the deployed artifact is
 # self-contained and location-independent (it does not need the checkout).
