@@ -5,11 +5,7 @@ import {
   citationSpansIn,
   normalizeCitationLabel,
 } from "./chat-citation-normalize";
-import {
-  canonicalizeCitationSpelling,
-  foldAddressDigits,
-  stripInvisibleFormatting,
-} from "./chat-citation-spelling";
+import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 
 // Re-exported so the gate's public surface (the domain barrel, the reviewer
 // pre-gate's claim spans, the eval scorer's injected grammar) is unchanged by
@@ -66,26 +62,12 @@ export function citationLabelsOf(chunk: Chunk): string[] {
 }
 
 /**
- * The comparison form of a text for grounded-label matching — the same
- * normalisation order {@link validateCitations} applies to a chunk's label.
- * Exported so a consumer that must find a grounded citation inside the draft
- * (the reviewer pre-gate's claim spans) compares the same way the gate that
- * declared it grounded did — a second implementation here would let the two
- * disagree about what "the passage states" means.
- */
-export function citationMatchText(text: string): string {
-  return canonicalizeCitationSpelling(
-    foldAddressDigits(stripInvisibleFormatting(text)).replace(/\s+/g, " "),
-  );
-}
-
-/**
  * **Which retrieved labels ground one citation-shaped span** — the single
  * implementation of the gate's rule, returned rather than decided so every
  * consumer of "grounded" reads the same answer.
  *
- * The gate's ungrounded direction and the user-visible citations frame
- * (`deriveCitationsFrame`) both call this. A third consumer cannot be written by
+ * The gate's two directions and the user-visible citations frame
+ * (`deriveCitationsFrame`) all call this. A third consumer cannot be written by
  * accident: the rule has one owner, and its result is the accepted label(s)
  * rather than a boolean — the frame needs the label to find the display row, and
  * the eval's frame path matches on exactly those labels.
@@ -132,8 +114,8 @@ export function citationMatchText(text: string): string {
  * weaker than its glued twin at exactly the address ADR-0049 names as the
  * refusal case.
  *
- * No rule here can ground a citation a whole-label rule refused. `null` means
- * nothing retrieved grounds the span; every returned label is in `known` by
+ * No rule here can ground a citation the gate refused. `null` means nothing
+ * retrieved grounds the span; every returned label is in `known` by
  * construction, so a caller can look each one up directly.
  */
 export function groundingLabelsFor(
@@ -161,54 +143,33 @@ export function groundingLabelsFor(
   }
   // The extension rule can match more than one known label (a shortened label
   // and the same label carrying the grade), so all matches come back: this
-  // function's set is then equal to the gate's `grounded` list, which adds
-  // every label the answer text contains.
+  // function's result is then exactly the labels the gate records as grounded
+  // for that span.
   const extended = [...known].filter((label) => candidate.startsWith(`${label} `));
   if (extended.length > 0) return extended;
   return null;
 }
 
 /**
- * The characters that **continue an address word**: a letter or a decimal digit
- * glued straight onto an address is part of it, so `… no. 5010a` and
- * `… no. 50102` are different addresses from `… no. 5010` — the boundary the
- * grammars' address word declares (`chat-citation-grammar`'s `hadithAddressOf`).
- */
-const ADDRESS_WORD_CONTINUATION = /[\p{L}\p{Nd}]/u;
-
-/**
- * Whether `label` occurs in `answer` as a **whole address** — an occurrence the
- * character after which does not continue the address word.
+ * Check the draft's answer: which retrieved labels its citation spans ground
+ * (`grounded`), and which citation-shaped spans in the text exist in no
+ * retrieved chunk (`ungrounded`).
  *
- * The grounded direction is a containment read rather than a scan (a label that
- * does not begin with a grammar, a Kitab work-and-volume label, is still an
- * address an answer cites), so it has to carry the boundary the grammar's
- * address word carries. Without it `HR. Bukhari no. 5010` grounds inside
- * `… no. 50102`, and the gate reports an address the answer never wrote as
- * grounded — a false provenance claim the `grounded` list's readers then act on:
- * the trace records the list, and the weak-grade trigger selects its evidence
- * from it. The citations frame is not one of those readers: it derives each chip
- * from a written span through {@link groundingLabelsFor}, so it shares the
- * gate's grounding rule rather than this computed set — and its spans are
- * grammar addresses, so it was already whole-address-correct.
- */
-function containsWholeAddress(answer: string, label: string): boolean {
-  for (let at = answer.indexOf(label); at !== -1; at = answer.indexOf(label, at + 1)) {
-    const next = answer[at + label.length];
-    if (next === undefined || !ADDRESS_WORD_CONTINUATION.test(next)) return true;
-  }
-  return false;
-}
-
-/**
- * Check the draft's answer: which of the retrieved chunks' citation labels
- * appear in the text (`grounded`), and which citation-shaped spans in the
- * text exist in no retrieved chunk (`ungrounded`).
+ * **One scan, one rule, both directions.** The scan produces the normalized
+ * candidate spans and {@link groundingLabelsFor} decides each one; `grounded` is
+ * exactly the union of those decisions, so the two directions cannot disagree
+ * about what the answer cited, and no retrieved label is recorded as grounded
+ * on an occurrence the scan did not read as a citation. A label whose characters
+ * sit inside a longer address word (`… no. 50102`), behind a marker glued to a
+ * preceding word character (`XHR.`, `1HR.`), or inside a span the scan merged
+ * with a bare marker is therefore not grounded — the scan judges the citation
+ * attempts it can read, and the boundaries it cannot read are the accepted
+ * residuals recorded on `chat-citation-normalize`.
  *
  * Matching is on the normalized form, so a model that reflows whitespace or
  * appends a grade parenthetical is not falsely accused; and a retrieved label
  * whose text the answer extends (the model added `(Sahih)` to an ungraded
- * chunk) still counts as grounded.
+ * chunk) still counts as grounded through the same rule's extension branch.
  *
  * **A citation that names a LIST of addresses is checked address by address
  * (ADR-0049), by {@link groundingLabelsFor}.** The Quran range is such a form:
@@ -234,19 +195,7 @@ export function validateCitations(
       if (normalized !== "") known.add(normalized);
     }
   }
-  // The answer is canonicalized the same way as the labels, so a grounded
-  // address written with the dotted marker (`Q.S. 2:255`) or the dot-less
-  // spelling (`QS 2:255`) for a `QS. 2:255` chunk still counts as grounded
-  // provenance rather than vanishing from the review trace's `grounded` list.
-  const normalizedAnswer = citationMatchText(answer);
   const grounded = new Set<string>();
-  for (const label of known) {
-    // A whole address, not any occurrence: `… no. 287` is not written by a draft
-    // that only ever says `… no. 2878`, and recording it as grounded would let
-    // every reader of this set act on a citation the answer never made
-    // ({@link containsWholeAddress}).
-    if (containsWholeAddress(normalizedAnswer, label)) grounded.add(label);
-  }
   const ungrounded: string[] = [];
   for (const candidate of citationCandidatesIn(answer)) {
     const accepted = groundingLabelsFor(candidate, known);
@@ -255,13 +204,12 @@ export function validateCitations(
       continue;
     }
     // A citation that names a list of addresses cites every one of them, so
-    // the provenance list names them all — not only the ones the substring
-    // pass found literally in the text. `QS. 3:1-2` written over retrieved
-    // `QS. 3:1` and `QS. 3:2` says `grounded: ["QS. 3:1", "QS. 3:2"]`, which
-    // is what makes the trace's evidence agree with the frame and with the
-    // scorer on a range: the tail address is never a literal substring of
-    // `QS. 3:1-2`, so a substring-only pass would score a required tail verse 0
-    // while the frame path scores it 1.
+    // the provenance list names them all — never only the ones a literal read
+    // of the text would find. `QS. 3:1-2` written over retrieved `QS. 3:1` and
+    // `QS. 3:2` says `grounded: ["QS. 3:1", "QS. 3:2"]`, which is what makes the
+    // trace's evidence agree with the frame and with the scorer on a range: the
+    // tail address is never a literal substring of `QS. 3:1-2`, so a literal
+    // read would score a required tail verse 0 while the frame path scores it 1.
     for (const label of accepted) grounded.add(label);
   }
   return { grounded: [...grounded], ungrounded };
