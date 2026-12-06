@@ -24,9 +24,12 @@ name: Staging
 # ingest skipped the smoke entirely, spending money and producing no evidence
 # for it.
 #
-# A red Golden Set smoke fails `post deploy checks` but does not skip the DAST
-# steps: `ZAP baseline` and `Schemathesis fuzz` run regardless — independent
-# gates — and the job still ends red on the smoke.
+# The Golden Set smoke is opt-in through the RUN_GOLDEN_SET_SMOKE repository
+# variable: it answers real questions through the deployed API and therefore
+# spends provider tokens on every run. When it is enabled, a red smoke fails
+# `post deploy checks` but does not skip the DAST steps: `ZAP baseline` and
+# `Schemathesis fuzz` run regardless — independent gates — and the job still
+# ends red on the smoke.
 on:
   push:
     branches: [main]
@@ -96,7 +99,8 @@ on:
     inputs:
       # Operator knobs for the Golden Set smoke (SPECS §3.7). On a push these
       # are empty, so the env fallbacks on the smoke step apply the spec
-      # defaults (5 questions, $1 cap).
+      # defaults (5 questions, $1 cap). The smoke itself only runs when the
+      # RUN_GOLDEN_SET_SMOKE repository variable is "true".
       eval_smoke_size:
         description: "Golden Set smoke subset size (questions; spec default 5)"
         required: false
@@ -202,8 +206,13 @@ jobs:
       # public route the PWA uses, so the token is minted here rather than
       # carried as a secret. The retry tolerates a slow restart after the
       # deploy; the token is masked so it never lands in the log.
+      # Opt-in: these three steps answer real questions through the deployed
+      # API and spend provider tokens. With RUN_GOLDEN_SET_SMOKE unset the
+      # deploy's own smoke (health, anonymous mint, SPA) and the DAST gates
+      # still run, and neither spends tokens.
       - name: Mint anonymous eval session
         id: eval-token
+        if: vars.RUN_GOLDEN_SET_SMOKE == 'true'
         run: |
           set -uo pipefail
           attempt=1
@@ -238,6 +247,7 @@ jobs:
       # resolve at that scope; which scope owns each value is
       # docs/VPS-OPERATIONS.md §1.4.
       - name: Open ssh tunnel to the VPS database
+        if: vars.RUN_GOLDEN_SET_SMOKE == 'true'
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           install -m 600 /dev/stdin ~/.ssh/id_ed25519 <<< "$SSH_KEY"
@@ -248,6 +258,7 @@ jobs:
           KAJIANQ_DEPLOY_USER: ${{ vars.VPS_USER }}
           KAJIANQ_DEPLOY_HOST: ${{ vars.VPS_HOST }}
       - name: Golden Set smoke
+        if: vars.RUN_GOLDEN_SET_SMOKE == 'true'
         # The summary is written to the job page even when the smoke fails —
         # that is the evidence a reviewer reads, so it must not be skipped by
         # the failing exit code. The log is kept locally and teed to the job.
