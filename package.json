@@ -59,17 +59,17 @@
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@fast-check/vitest": "0.5.0",
+    "@axe-core/playwright": "4.14.1",
+    "@fast-check/vitest": "0.6.0",
     "@playwright/test": "1.65.1",
     "@size-limit/file": "14.3.0",
-    "@types/node": "26.6.6",
-    "@vitest/coverage-v8": "5.1.0",
-    "fast-check": "4.10.2",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
     "playwright-bdd": "9.2.1",
     "size-limit": "14.3.0",
     "typescript": "7.0.2",
-    "vite-plus": "1.6.0"
+    "vite-plus": "1.8.0"
   },
   "overrides": {
     "effect": "4.0.2",
