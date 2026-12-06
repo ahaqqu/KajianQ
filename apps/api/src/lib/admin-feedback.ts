@@ -1,10 +1,12 @@
 import {
   AdminFeedbackExportSchema,
+  AdminFeedbackItemSchema,
   AdminFeedbackListSchema,
   AdminFeedbackSummarySchema,
   AdminFeedbackQuerySchema,
   AdminFeedbackReviewSchema,
   type AdminFeedbackExport,
+  type AdminFeedbackExportFilter,
   type AdminFeedbackExportItem,
   type AdminFeedbackItem,
   type AdminFeedbackList,
@@ -37,6 +39,10 @@ import type { AdminReadPlan } from "./admin-route";
  * product's vocabulary, and passed to the store so the engine carries none of it. */
 export const QUEUE_PENDING_STATUS = "pending";
 
+/** How far back the header's arrival count looks: the product's reporting window,
+ * passed to the store with the state it counts. */
+export const ADMIN_FEEDBACK_WINDOW_DAYS = 30;
+
 export const ADMIN_FEEDBACK_EXPORT_DEFAULT = 50;
 export const ADMIN_FEEDBACK_EXPORT_MAX = 100;
 
@@ -68,23 +74,41 @@ function parseQuery(params: URLSearchParams): AdminFeedbackQuery | null {
   return parsed.success ? parsed.output : null;
 }
 
-function summaryOf(query: AdminFeedbackQuery): AdminAccessSummary {
+/** The filter dimensions a read applied, as presence flags — the access log's only
+ * form for a closed vocabulary, so it never records which report was chased. */
+function filterFlagsOf(
+  query: AdminFeedbackQuery,
+): Pick<AdminAccessSummary, "statusFiltered" | "categoryFiltered" | "ratingFiltered"> {
   return {
-    // The queue has no free-text dimension; the field is required by the log's shape.
-    textSearch: false,
     ...(query.status === undefined ? {} : { statusFiltered: true }),
     ...(query.category === undefined ? {} : { categoryFiltered: true }),
     ...(query.rating === undefined ? {} : { ratingFiltered: true }),
+  };
+}
+
+/** The list's record: the filter dimensions and the page it read. The queue has no
+ * free-text dimension; `textSearch` is required by the log's shape. */
+function listSummaryOf(query: AdminFeedbackQuery): AdminAccessSummary {
+  return {
+    textSearch: false,
+    ...filterFlagsOf(query),
     page: query.page,
     pageSize: query.pageSize,
   };
+}
+
+/** The export's record: the same dimensions and the row cap it read under. No page —
+ * the export always reads from the first row, so a page in its record would describe
+ * a read that did not happen. */
+function exportSummaryOf(query: AdminFeedbackQuery, limit: number): AdminAccessSummary {
+  return { textSearch: false, ...filterFlagsOf(query), feedbackLimit: limit };
 }
 
 /** The list: parse the query, name its filter dimensions in the log, page it. */
 export function feedbackListPlan(params: URLSearchParams): AdminReadPlan<AdminFeedbackQuery> {
   const query = parseQuery(params);
   if (query === null) return { refuse: { status: 400, error: "invalid_request" } };
-  return { summary: summaryOf(query), read: query };
+  return { summary: listSummaryOf(query), read: query };
 }
 
 /** One report by its row id. A value the `feedback.id` uuid column cannot hold is
@@ -113,12 +137,13 @@ export function feedbackExportPlan(
   const query = parseQuery(params);
   if (query === null) return { refuse: { status: 400, error: "invalid_request" } };
   const raw = params.get("limit");
-  if (raw === null) {
-    return { summary: summaryOf(query), read: { query, limit: ADMIN_FEEDBACK_EXPORT_DEFAULT } };
-  }
-  const parsed = v.safeParse(EXPORT_LIMIT_SCHEMA, Number(raw));
+  const requested = raw === null ? ADMIN_FEEDBACK_EXPORT_DEFAULT : Number(raw);
+  const parsed = v.safeParse(EXPORT_LIMIT_SCHEMA, requested);
   if (!parsed.success) return { refuse: { status: 400, error: "invalid_request" } };
-  return { summary: summaryOf(query), read: { query, limit: parsed.output } };
+  return {
+    summary: exportSummaryOf(query, parsed.output),
+    read: { query, limit: parsed.output },
+  };
 }
 
 /** The decision's body plus the row it names. The row id is validated here so the
@@ -139,17 +164,18 @@ export type FeedbackReviewWritePlan =
     }
   | { refuse: { status: 400 | 413 | 415; error: string } };
 
-/** One report as the queue lists it: the store row onto the wire item. A stored
+/** One report as the queue lists it: the store row onto the wire item, parsed here so
+ * the list, the detail and the review answer with one validated shape. A stored
  * smallint rating is the thumb's name, and the review fields stay null until a
  * decision exists. */
 export function adminFeedbackItemOf(row: AdminFeedbackRow): AdminFeedbackItem {
-  return {
+  return v.parse(AdminFeedbackItemSchema, {
     id: row.id,
     createdAt: row.createdAt,
-    status: row.status as AdminFeedbackItem["status"],
+    status: row.status,
     rating: row.rating === 1 ? "up" : "down",
-    category: row.category as AdminFeedbackItem["category"],
-    anchorType: row.anchorType as AdminFeedbackItem["anchorType"],
+    category: row.category,
+    anchorType: row.anchorType,
     anchorId: row.anchorId,
     freeText: row.freeText,
     reviewedAt: row.reviewedAt,
@@ -158,7 +184,7 @@ export function adminFeedbackItemOf(row: AdminFeedbackRow): AdminFeedbackItem {
     traceId: row.traceId,
     question: row.question,
     answer: row.answer,
-  };
+  });
 }
 
 /** The list payload: one page of items, its window, the store's total. Parsed
@@ -176,14 +202,31 @@ export function adminFeedbackListOf(input: {
   });
 }
 
-/** The export document, parsed against its contract before it ships. */
+/** The filter values the export document names. The document is the deliverable, so
+ * it may state the filter that produced it; the access log records presence only. */
+export function feedbackFilterOf(query: AdminFeedbackQuery): AdminFeedbackExportFilter {
+  return {
+    ...(query.status === undefined ? {} : { status: query.status }),
+    ...(query.category === undefined ? {} : { category: query.category }),
+    ...(query.rating === undefined ? {} : { rating: query.rating }),
+  };
+}
+
+/** The export document, parsed against its contract before it ships: the reports it
+ * carries, the filtered total they were drawn from, and the filter that produced it,
+ * so a file shorter than its set says so. */
 export function adminFeedbackExportOf(input: {
   generatedAt: number;
   items: readonly AdminFeedbackExportItem[];
+  total: number;
+  filters: AdminFeedbackExportFilter;
 }): AdminFeedbackExport {
   return v.parse(AdminFeedbackExportSchema, {
     generatedAt: input.generatedAt,
     count: input.items.length,
+    total: input.total,
+    truncated: input.total > input.items.length,
+    filters: input.filters,
     items: [...input.items],
   });
 }
@@ -206,7 +249,7 @@ export function adminFeedbackSummaryOf(row: AdminFeedbackSummaryRow): AdminFeedb
       rejected: row.byStatus.rejected ?? 0,
     },
     pendingByCategory: row.byCategory,
-    oldestPendingAt: row.oldestPendingAt,
-    reportedLast30Days: row.reportedLast30Days,
+    oldestAt: row.oldestAt,
+    reportedInWindow: row.reportedInWindow,
   });
 }

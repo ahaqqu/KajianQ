@@ -572,12 +572,14 @@ run("RagStore admin contract (real Postgres)", () => {
 
       // The header is the whole queue: this report is pending, its reason is counted,
       // and the oldest pending timestamp is a real instant rather than null.
-      const before = await Effect.runPromise(store.adminFeedbackSummary("pending"));
+      const before = await Effect.runPromise(
+        store.adminFeedbackSummary({ status: "pending", windowDays: 30 }),
+      );
       expect(before.total).toBeGreaterThanOrEqual(1);
       expect(before.byStatus.pending).toBeGreaterThanOrEqual(1);
       expect(before.byCategory.wrong_citation).toBeGreaterThanOrEqual(1);
-      expect(before.oldestPendingAt).not.toBeNull();
-      expect(before.reportedLast30Days).toBeGreaterThanOrEqual(1);
+      expect(before.oldestAt).not.toBeNull();
+      expect(before.reportedInWindow).toBeGreaterThanOrEqual(1);
 
       const rejected = await Effect.runPromise(
         store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
@@ -595,7 +597,9 @@ run("RagStore admin contract (real Postgres)", () => {
 
       // Accepting moves exactly this report: pending loses one, accepted gains one,
       // and the reason breakdown stops counting it.
-      const after = await Effect.runPromise(store.adminFeedbackSummary("pending"));
+      const after = await Effect.runPromise(
+        store.adminFeedbackSummary({ status: "pending", windowDays: 30 }),
+      );
       // The record is sparse: a state no report is in has no key at all, so the
       // absent states read as zero here exactly as the API projects them.
       expect(after.byStatus.pending ?? 0).toBe((before.byStatus.pending ?? 0) - 1);
@@ -603,6 +607,37 @@ run("RagStore admin contract (real Postgres)", () => {
       expect(after.byCategory.wrong_citation ?? 0).toBe(
         (before.byCategory.wrong_citation ?? 0) - 1,
       );
+    });
+
+    it("reopens a decided report on a repeat submission and clears the decision", async () => {
+      if (!URL || !DISPOSABLE) return;
+      const seeded = await seedAnswer({
+        question: "Apa arti istilah ini?",
+        answer: "Istilah ini dijelaskan pada bagian pertama.",
+        trace: twoCallTrace(),
+      });
+      const session = await Effect.runPromise(store.createSession());
+      const feedback = {
+        messageId: seeded.messageId,
+        userId: session.userId,
+        rating: -1,
+        anchorType: "citation",
+        anchorId: "vol. 2, p. 14",
+        category: "wrong_citation",
+        freeText: "the note flags the wrong passage",
+      } as const;
+      const id = await Effect.runPromise(store.insertFeedback(feedback));
+      await Effect.runPromise(
+        store.reviewFeedback({ id, status: "rejected", reason: "the user misread the citation" }),
+      );
+
+      // The reader reports the same element again: the report resurfaces for the next
+      // sweep, and the decided row's verdict must not survive the reopen.
+      expect(await Effect.runPromise(store.insertFeedback(feedback))).toBe(id);
+      const reopened = await Effect.runPromise(store.getAdminFeedback(id));
+      expect(reopened?.status).toBe("pending");
+      expect(reopened?.reviewedAt).toBeNull();
+      expect(reopened?.reviewReason).toBeNull();
     });
   });
 });

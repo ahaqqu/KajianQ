@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { AdminTraceDetailSchema } from "./admin";
-import { FeedbackCategorySchema } from "./feedback";
+import { FeedbackAnchorTypeSchema, FeedbackCategorySchema, FeedbackRatingSchema } from "./feedback";
 
 /**
  * The admin feedback review queue's wire shapes.
@@ -21,16 +21,14 @@ export const AdminFeedbackStatusSchema = v.picklist(["pending", "accepted", "rej
 export type AdminFeedbackStatus = v.InferOutput<typeof AdminFeedbackStatusSchema>;
 
 /**
- * The element class a report names: the flag vocabulary plus `answer`, which a
- * thumb carries because it blames the answer as a whole (a thumb has no anchor id).
+ * The element class a report names: the write contract's flag vocabulary derived,
+ * plus `answer`, the only admin-local arm — a thumb carries it because it blames the
+ * answer as a whole (a thumb has no anchor id). Deriving keeps an anchor class added
+ * to the write contract visible here without a second edit.
  */
-export const AdminFeedbackAnchorTypeSchema = v.picklist([
-  "answer",
-  "chunk",
-  "citation",
-  "translation",
-  "grade",
-  "chain",
+export const AdminFeedbackAnchorTypeSchema = v.union([
+  v.literal("answer"),
+  FeedbackAnchorTypeSchema,
 ]);
 
 export type AdminFeedbackAnchorType = v.InferOutput<typeof AdminFeedbackAnchorTypeSchema>;
@@ -44,7 +42,7 @@ export const AdminFeedbackItemSchema = v.object({
   /** When the user submitted the report — the queue's own clock and sort key. */
   createdAt: v.number(),
   status: AdminFeedbackStatusSchema,
-  rating: v.picklist(["up", "down"]),
+  rating: FeedbackRatingSchema,
   /** The flag's reason; null for a thumb. */
   category: v.nullable(FeedbackCategorySchema),
   anchorType: AdminFeedbackAnchorTypeSchema,
@@ -77,7 +75,7 @@ export type AdminFeedbackList = v.InferOutput<typeof AdminFeedbackListSchema>;
 export const AdminFeedbackQuerySchema = v.object({
   status: v.optional(AdminFeedbackStatusSchema),
   category: v.optional(FeedbackCategorySchema),
-  rating: v.optional(v.picklist(["up", "down"])),
+  rating: v.optional(FeedbackRatingSchema),
   page: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)), 1),
   pageSize: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)), 25),
 });
@@ -107,6 +105,20 @@ export const AdminFeedbackReviewSchema = v.variant("status", [
 export type AdminFeedbackReview = v.InferOutput<typeof AdminFeedbackReviewSchema>;
 
 /**
+ * One cited source's passage, as the export carries it: the original text the answer
+ * cited and, when the chunk has one, its translation layer. A reviewer judging a
+ * "wrong citation" report reads the passage here, not only the label the answer wrote.
+ */
+export const AdminFeedbackPassageSchema = v.object({
+  /** The chunk's canonical evidence text — the passage the citation names. */
+  arabic: v.pipe(v.string(), v.minLength(1)),
+  /** The chunk's translation layer, when it carries one. */
+  translation: v.optional(v.string()),
+});
+
+export type AdminFeedbackPassage = v.InferOutput<typeof AdminFeedbackPassageSchema>;
+
+/**
  * The export a monthly review reads: every matching report with the same evidence
  * the admin detail view renders — the answer's trace frame, its calls and totals,
  * and the sources it cited with their passages. One document, so a reviewer can
@@ -118,15 +130,36 @@ export const AdminFeedbackExportItemSchema = v.object({
    * the report is still exported, with the reason in `traceError`, so a reviewer
    * sees the gap instead of a silently shorter document. */
   trace: v.nullable(AdminTraceDetailSchema),
+  /** The cited sources' passages, keyed by the source id `trace.frame.sources` names.
+   * Empty when the trace could not be read: a source list without text is not a
+   * judgement a reviewer can make. */
+  passages: v.record(v.string(), AdminFeedbackPassageSchema),
   traceError: v.nullable(v.picklist(["missing", "unparseable", "unreadable"])),
 });
 
 export type AdminFeedbackExportItem = v.InferOutput<typeof AdminFeedbackExportItemSchema>;
 
+/** The filter dimensions the export was produced with; an absent field is an
+ * unfiltered dimension. The document names them so a file is never ambiguous about
+ * the set it holds. */
+export const AdminFeedbackExportFilterSchema = v.object({
+  status: v.optional(AdminFeedbackStatusSchema),
+  category: v.optional(FeedbackCategorySchema),
+  rating: v.optional(FeedbackRatingSchema),
+});
+
+export type AdminFeedbackExportFilter = v.InferOutput<typeof AdminFeedbackExportFilterSchema>;
+
 export const AdminFeedbackExportSchema = v.object({
   generatedAt: v.number(),
-  /** The reports included; the route refuses a set larger than its cap. */
+  /** The reports this document carries. */
   count: v.number(),
+  /** Every report matching `filters`, not only the ones this document carries. */
+  total: v.number(),
+  /** True when `total` exceeds `count`: the file is a partial view of the filtered
+   * set, and `filters` says which set that is. */
+  truncated: v.boolean(),
+  filters: AdminFeedbackExportFilterSchema,
   items: v.array(AdminFeedbackExportItemSchema),
 });
 
@@ -135,7 +168,7 @@ export type AdminFeedbackExport = v.InferOutput<typeof AdminFeedbackExportSchema
 /**
  * What is waiting, for the queue's header: the state counts, where the pending
  * reports cluster by reason class, how old the oldest one is, and how many arrived
- * in the last 30 days.
+ * in the API's reporting window.
  *
  * It is an **aggregate over the whole queue**, not over the page on screen — the
  * list is filtered and paged, so a total computed from it would change as the
@@ -152,10 +185,11 @@ export const AdminFeedbackSummarySchema = v.object({
     rejected: v.pipe(v.number(), v.integer(), v.minValue(0)),
   }),
   pendingByCategory: v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(0))),
-  /** Epoch ms of the oldest pending report, or null when the inbox is empty. */
-  oldestPendingAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
-  /** Reports created in the last 30 days, whatever their state. */
-  reportedLast30Days: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  /** Epoch ms of the oldest report in the queue's inbox state (`pending`), or null
+   * when the inbox is empty. */
+  oldestAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  /** Reports created in the recent window the API supplies, whatever their state. */
+  reportedInWindow: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 
 export type AdminFeedbackSummary = v.InferOutput<typeof AdminFeedbackSummarySchema>;

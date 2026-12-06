@@ -52,8 +52,10 @@ export function memoryFeedbackMethods(
     insertFeedback(input: FeedbackInsert) {
       return Effect.sync(() => {
         // Upsert mirroring the Postgres adapter's ON CONFLICT: one verdict per
-        // (user, answer, element); a repeat updates rating/free text/queue state
-        // in place and keeps the original row id.
+        // (user, answer, element); a repeat updates rating/free text in place and
+        // keeps the original row id, and it reopens the report — the queue state
+        // resets with the decision that belonged to it, so a pending row never
+        // carries a reviewed_at or a review_reason.
         const key = (row: FeedbackInsert) =>
           `${row.userId}|${row.messageId}|${row.anchorType}|${row.anchorId ?? ""}|${row.category ?? ""}`;
         for (const [id, row] of state.feedback) {
@@ -63,6 +65,8 @@ export function memoryFeedbackMethods(
               rating: input.rating,
               freeText: input.freeText,
               status: input.status ?? FEEDBACK_INITIAL_STATUS,
+              reviewedAt: null,
+              reviewReason: null,
             });
             return id;
           }
@@ -143,20 +147,20 @@ export function memoryFeedbackMethods(
       });
     },
 
-    adminFeedbackSummary(pendingStatus) {
+    adminFeedbackSummary({ status: inbox, windowDays }) {
       return Effect.sync(() => {
         const rows = [...state.feedback.values()];
         const byStatus: Record<string, number> = {};
         const byCategory: Record<string, number> = {};
-        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const cutoff = Date.now() - windowDays * 24 * 60 * 60 * 1000;
         let oldest: number | null = null;
-        let last30 = 0;
+        let inWindow = 0;
         for (const row of rows) {
           const status = row.status ?? FEEDBACK_INITIAL_STATUS;
           const createdAt = row.createdAt ?? 0;
           byStatus[status] = (byStatus[status] ?? 0) + 1;
-          if (createdAt >= cutoff) last30 += 1;
-          if (status !== pendingStatus) continue;
+          if (createdAt >= cutoff) inWindow += 1;
+          if (status !== inbox) continue;
           const category = row.category ?? "none";
           byCategory[category] = (byCategory[category] ?? 0) + 1;
           if (oldest === null || createdAt < oldest) oldest = createdAt;
@@ -165,8 +169,8 @@ export function memoryFeedbackMethods(
           total: rows.length,
           byStatus,
           byCategory,
-          oldestPendingAt: oldest,
-          reportedLast30Days: last30,
+          oldestAt: oldest,
+          reportedInWindow: inWindow,
         };
       });
     },

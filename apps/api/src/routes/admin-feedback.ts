@@ -7,6 +7,7 @@ import {
   feedbackReviewPlan,
   feedbackStoreFilter,
   feedbackSummaryPlan,
+  ADMIN_FEEDBACK_WINDOW_DAYS,
   QUEUE_PENDING_STATUS,
 } from "../lib/admin-feedback";
 import { serveFeedbackExport } from "../lib/admin-feedback-export";
@@ -51,7 +52,10 @@ export const adminFeedbackRoutes = newRouter()
     if (context instanceof Response) return context;
 
     const summary = await context.store.runStore(
-      context.store.fullStore.adminFeedbackSummary(QUEUE_PENDING_STATUS),
+      context.store.fullStore.adminFeedbackSummary({
+        status: QUEUE_PENDING_STATUS,
+        windowDays: ADMIN_FEEDBACK_WINDOW_DAYS,
+      }),
     );
     c.header("Cache-Control", "no-store");
     return c.json(adminFeedbackSummaryOf(summary));

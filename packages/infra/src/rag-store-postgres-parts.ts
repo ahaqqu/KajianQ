@@ -4,8 +4,15 @@ import { postgresFeedbackReviewMethods } from "./rag-store-postgres-feedback-rev
 import { postgresSessionMethods } from "./rag-store-postgres-session";
 import { postgresTraceMethods } from "./rag-store-postgres-trace";
 
-/** The driver type every method module takes, derived from the first one so the
- * barrel carries no import of its own for it. */
+/**
+ * The driver type every method module takes. It is derived from the first composed
+ * module's parameter instead of importing the named `SqlRunner`: this barrel already
+ * imports the five method modules, and `bun run agentic-limits`
+ * (`scripts/check-agentic-limits.mjs`, `MAX_DEPS = 5`) refuses a sixth import, so the
+ * named type cannot live here without splitting the composition. The derivation is
+ * the cap's price: a change to the corpus module's parameter is a change to this
+ * barrel's.
+ */
 type SqlRunner = Parameters<typeof postgresCorpusMethods>[0];
 
 /**

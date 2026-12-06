@@ -4,6 +4,7 @@ import {
   adminFeedbackExportOf,
   adminFeedbackItemOf,
   feedbackExportPlan,
+  feedbackFilterOf,
   feedbackStoreFilter,
 } from "./admin-feedback";
 import { readMirrorForTrace } from "./admin-model-config";
@@ -59,8 +60,13 @@ export async function serveFeedbackExport(c: AdminContext): Promise<Response> {
     });
     items.push(
       lookup.kind === "found"
-        ? { report: adminFeedbackItemOf(row), trace: lookup.detail, traceError: null }
-        : { report: adminFeedbackItemOf(row), trace: null, traceError: lookup.kind },
+        ? {
+            report: adminFeedbackItemOf(row),
+            trace: lookup.detail,
+            passages: lookup.passages,
+            traceError: null,
+          }
+        : { report: adminFeedbackItemOf(row), trace: null, passages: {}, traceError: lookup.kind },
     );
   }
 
@@ -75,5 +81,12 @@ export async function serveFeedbackExport(c: AdminContext): Promise<Response> {
     "Content-Disposition",
     `attachment; filename="kajianq-feedback-${new Date().toISOString().slice(0, 10)}.json"`,
   );
-  return c.json(adminFeedbackExportOf({ generatedAt: Date.now(), items }));
+  return c.json(
+    adminFeedbackExportOf({
+      generatedAt: Date.now(),
+      items,
+      total: page.total,
+      filters: feedbackFilterOf(query),
+    }),
+  );
 }

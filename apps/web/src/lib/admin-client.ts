@@ -271,7 +271,8 @@ export function exportFilenameOf(header: string | null): string {
 
 /**
  * The export as the file the browser saves: the response's bytes, named by its
- * `Content-Disposition`, plus the number of reports it carries.
+ * `Content-Disposition`, plus the counts the document itself carries — the reports it
+ * holds and whether it is a partial view of the filtered set.
  *
  * The bytes are parsed against the shared contract before they become a file: a
  * malformed export is an error the operator sees, never a document a reviewer
@@ -281,13 +282,15 @@ export function exportFilenameOf(header: string | null): string {
 export async function fetchAdminFeedbackExport(
   query: AdminFeedbackQuery,
   signal?: AbortSignal,
-): Promise<{ filename: string; count: number; json: string }> {
+): Promise<{ filename: string; count: number; total: number; truncated: boolean; json: string }> {
   const response = await adminRequest(`/feedback/export${querySuffix(query)}`, { signal });
   const json = await response.text();
   const parsed = v.parse(AdminFeedbackExportSchema, JSON.parse(json));
   return {
     filename: exportFilenameOf(response.headers.get("Content-Disposition")),
     count: parsed.count,
+    total: parsed.total,
+    truncated: parsed.truncated,
     json,
   };
 }

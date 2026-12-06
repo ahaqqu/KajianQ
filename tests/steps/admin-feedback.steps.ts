@@ -77,7 +77,10 @@ async function stubFeedbackQueue(page: Page): Promise<void> {
         json: {
           generatedAt: 1_700_000_000_000,
           count: 1,
-          items: [{ report: current, trace: null, traceError: "missing" }],
+          total: 1,
+          truncated: false,
+          filters: {},
+          items: [{ report: current, trace: null, passages: {}, traceError: "missing" }],
         },
       });
       return;
@@ -94,8 +97,8 @@ async function stubFeedbackQueue(page: Page): Promise<void> {
             rejected: 0,
           },
           pendingByCategory: pending === 1 ? { wrong_citation: 1 } : {},
-          oldestPendingAt: pending === 1 ? current.createdAt : null,
-          reportedLast30Days: 1,
+          oldestAt: pending === 1 ? current.createdAt : null,
+          reportedInWindow: 1,
         },
       });
       return;

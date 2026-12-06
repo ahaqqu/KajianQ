@@ -139,8 +139,8 @@ function fakeStore() {
         total: 0,
         byStatus: {},
         byCategory: {},
-        oldestPendingAt: null,
-        reportedLast30Days: 0,
+        oldestAt: null,
+        reportedInWindow: 0,
       });
     },
     reviewFeedback() {

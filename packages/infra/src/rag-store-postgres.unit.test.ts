@@ -384,6 +384,12 @@ describe("rag-store-postgres adapter (fake runner)", () => {
     expect(insertSql).toContain("ON CONFLICT");
     expect(insertSql).toContain("RETURNING id");
     expect(insertSql).not.toMatch(/INSERT INTO feedback \(\s*id\b/);
+    // A repeat submission reopens the report: the queue state resets and the
+    // operator's decision is cleared in the same statement, so the row can never
+    // read pending while carrying a verdict.
+    expect(insertSql).toMatch(
+      /status = EXCLUDED\.status,\s*reviewed_at = NULL,\s*review_reason = NULL/,
+    );
     // Conflict path: the update reports the row it updated, not a fresh id.
     sql._setTag([{ id: "existing-row" }]);
     expect(await runOk(store.insertFeedback({ ...input, rating: -1 }))).toBe("existing-row");

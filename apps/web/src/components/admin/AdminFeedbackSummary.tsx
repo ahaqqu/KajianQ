@@ -34,14 +34,12 @@ export function AdminFeedbackSummary({ locale }: { locale: Locale }) {
   }
   if (query.data === undefined) return null;
 
-  const { byStatus, pendingByCategory, oldestPendingAt, reportedLast30Days } = query.data;
+  const { byStatus, pendingByCategory, oldestAt, reportedInWindow } = query.data;
   const reasons = Object.entries(pendingByCategory)
     .filter(([, count]) => count > 0)
     .sort((left, right) => right[1] - left[1]);
   const oldestDays =
-    oldestPendingAt === null
-      ? null
-      : Math.max(1, Math.ceil((Date.now() - oldestPendingAt) / 86_400_000));
+    oldestAt === null ? null : Math.max(1, Math.ceil((Date.now() - oldestAt) / 86_400_000));
 
   return (
     <section data-testid="admin-feedback-summary" className="space-y-2">
@@ -73,7 +71,7 @@ export function AdminFeedbackSummary({ locale }: { locale: Locale }) {
           ? t(locale, "adminFeedbackSummaryEmpty")
           : formatMessage(locale, "adminFeedbackSummaryOldest", { days: oldestDays })}
         {" · "}
-        {formatMessage(locale, "adminFeedbackSummaryLast30", { count: reportedLast30Days })}
+        {formatMessage(locale, "adminFeedbackSummaryLast30", { count: reportedInWindow })}
       </p>
       {reasons.length > 0 && (
         <p data-testid="admin-feedback-summary-breakdown" className="text-xs text-muted-foreground">

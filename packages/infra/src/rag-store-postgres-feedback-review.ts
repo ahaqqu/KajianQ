@@ -71,26 +71,6 @@ type Row = {
   answer: string | null;
 };
 
-/** The fields this module projects; the real-Postgres suite pins the SQL to it. */
-const ROW_FIELDS: readonly (keyof Row)[] = [
-  "feedback_id",
-  "created_at_ms",
-  "status",
-  "rating",
-  "category",
-  "anchor_type",
-  "anchor_id",
-  "free_text",
-  "reviewed_at_ms",
-  "review_reason",
-  "trace_id",
-  "message_id",
-  "question",
-  "answer",
-];
-
-export const FEEDBACK_ROW_FIELDS = ROW_FIELDS;
-
 function toRow(row: Row): AdminFeedbackRow {
   return {
     id: row.feedback_id,
@@ -128,7 +108,7 @@ function whereOf(filter: AdminFeedbackFilter): { text: string; params: unknown[]
     clauses.push(`f.rating = $${params.length}`);
   }
   // The leading space is part of the fragment: every caller appends it straight to
-  // `ROW_FROM`, and a fragment without it produced `ON trueWHERE ...` once already.
+  // `ROW_FROM`, so the separator has to be in the text this returns.
   return { text: clauses.length > 0 ? ` WHERE ${clauses.join(" AND ")}` : "", params };
 }
 
@@ -196,10 +176,11 @@ export function postgresFeedbackReviewMethods(
       return getById(id);
     },
 
-    adminFeedbackSummary(pendingStatus) {
+    adminFeedbackSummary({ status, windowDays }) {
       // Three small aggregates, not one clever statement: each is a straight scan of
       // a table the queue keeps small, and the reason breakdown is scoped to the
-      // state the caller named, so the engine never spells a state name.
+      // state the caller named, so the engine never spells a state name. The window
+      // is the caller's too: `make_interval` takes it as a bound parameter.
       const statuses = sqlEffect(
         sql,
         () =>
@@ -214,7 +195,7 @@ export function postgresFeedbackReviewMethods(
           sql.query(
             `SELECT COALESCE(category, 'none') AS category, COUNT(*)::double precision AS count
                FROM feedback WHERE status = $1 GROUP BY 1`,
-            [pendingStatus],
+            [status],
           ) as Promise<{ category: string; count: number | string }[]>,
       );
       const totals = sqlEffect(
@@ -224,12 +205,16 @@ export function postgresFeedbackReviewMethods(
             `SELECT COUNT(*)::double precision AS total,
                     (extract(epoch FROM MIN(created_at) FILTER (WHERE status = $1)) * 1000)
                       AS oldest_ms,
-                    (COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days'))
-                      ::double precision AS last30
+                    (COUNT(*) FILTER (WHERE created_at >= now() - make_interval(days => $2::int)))
+                      ::double precision AS in_window
                FROM feedback`,
-            [pendingStatus],
+            [status, windowDays],
           ) as Promise<
-            { total: number | string; oldest_ms: number | string | null; last30: number | string }[]
+            {
+              total: number | string;
+              oldest_ms: number | string | null;
+              in_window: number | string;
+            }[]
           >,
       );
       return Effect.map(
@@ -244,11 +229,11 @@ export function postgresFeedbackReviewMethods(
             byCategory: Object.fromEntries(
               categoryRows.map((row) => [row.category, Math.round(num(row.count))]),
             ),
-            oldestPendingAt:
+            oldestAt:
               total?.oldest_ms === null || total?.oldest_ms === undefined
                 ? null
                 : Math.round(num(total.oldest_ms)),
-            reportedLast30Days: Math.round(num(total?.last30 ?? 0)),
+            reportedInWindow: Math.round(num(total?.in_window ?? 0)),
           };
           return summary;
         },

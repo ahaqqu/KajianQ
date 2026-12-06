@@ -44,6 +44,8 @@ type StubOptions = {
   reports?: readonly Report[];
   /** The review write is refused, as the route refuses a reasonless rejection. */
   failReview?: boolean;
+  /** The filtered total the export document reports, when it is larger than the file. */
+  exportTotal?: number;
 };
 
 function listOf(reports: readonly Report[]) {
@@ -57,6 +59,7 @@ function stubFeedbackApi({
   authenticated = true,
   reports = [pendingReport],
   failReview = false,
+  exportTotal = 1,
 }: StubOptions = {}) {
   let list = listOf(reports);
   const fetchFn = vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -72,7 +75,10 @@ function stubFeedbackApi({
         JSON.stringify({
           generatedAt: 1_700_000_200_000,
           count: 1,
-          items: [{ report: list.items[0], trace: null, traceError: "missing" }],
+          total: exportTotal,
+          truncated: exportTotal > 1,
+          filters: { status: "pending" },
+          items: [{ report: list.items[0], trace: null, passages: {}, traceError: "missing" }],
         }),
         {
           status: 200,
@@ -97,8 +103,8 @@ function stubFeedbackApi({
           rejected: count("rejected"),
         },
         pendingByCategory: pending === 0 ? {} : { wrong_citation: pending },
-        oldestPendingAt: pending === 0 ? null : 1_700_000_000_000,
-        reportedLast30Days: list.items.length,
+        oldestAt: pending === 0 ? null : 1_700_000_000_000,
+        reportedInWindow: list.items.length,
       });
     }
     if (method === "POST" && /\/v1\/admin\/feedback\/[^/]+\/review$/.test(href)) {
@@ -324,6 +330,20 @@ describe("admin feedback queue", () => {
     expect((await screen.findByTestId("admin-feedback-export-done")).textContent).toContain(
       "1 laporan",
     );
+  });
+
+  it("warns from the file's own truncated flag, not the list's total", async () => {
+    stubFeedbackApi({ exportTotal: 3 });
+    await openQueue();
+    await screen.findByTestId("admin-feedback-list");
+
+    fireEvent.click(screen.getByTestId("admin-feedback-export"));
+
+    const partial = await screen.findByTestId("admin-feedback-export-partial");
+    // The document says it holds one of three; the warning comes from the file, so a
+    // saved copy read offline says the same thing.
+    expect(partial.textContent).toContain("1");
+    expect(partial.textContent).toContain("3");
   });
 
   it("names the export from the header, or falls back to the queue's own name", () => {

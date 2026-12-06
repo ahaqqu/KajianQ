@@ -8,19 +8,16 @@ import { formatMessage, t, type Locale } from "../../lib/i18n";
  * The download is the monthly review's deliverable — the report set plus the evidence
  * behind each answer — so it is the page's primary action, not a row's.
  *
- * The count the server put in the file is shown after the download, and a file
- * shorter than the filtered total says so: a reviewer given 50 of 200 reports must
- * know that before reading, not after.
+ * The counts shown after the download are the document's own (`count`, `truncated`),
+ * not the list's: a file that says it is partial says so wherever it is read, so the
+ * reviewer does not have to infer it from another surface.
  */
 export function AdminFeedbackExport({
   locale,
   query,
-  total,
 }: {
   locale: Locale;
   query: AdminFeedbackQuery;
-  /** Every report matching the filters, when the list has answered. */
-  total: number | undefined;
 }) {
   const download = useMutation({
     mutationFn: () => fetchAdminFeedbackExport(query),
@@ -55,14 +52,14 @@ export function AdminFeedbackExport({
           <p data-testid="admin-feedback-export-done" className="text-xs text-muted-foreground">
             {formatMessage(locale, "adminFeedbackExportDone", { count: download.data.count })}
           </p>
-          {total !== undefined && download.data.count < total && (
+          {download.data.truncated && (
             <p
               data-testid="admin-feedback-export-partial"
               className="text-xs text-muted-foreground"
             >
               {formatMessage(locale, "adminFeedbackExportPartial", {
                 count: download.data.count,
-                total,
+                total: download.data.total,
               })}
             </p>
           )}

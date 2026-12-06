@@ -130,6 +130,68 @@ async function seedReport(
   );
 }
 
+/**
+ * One answer whose trace retrieves a citable chunk: the transcript rows the queue's
+ * report joins, and the retrieval ref the export's cited-sources derivation reads.
+ * The chunk carries both text layers, so the passage the export ships can be checked
+ * against the exact text the answer cited.
+ */
+async function seedCitedAnswer(
+  store: ReturnType<typeof createMemoryRagStore>,
+): Promise<{ messageId: string; chunkId: string; arabic: string; translation: string }> {
+  const sessionId = crypto.randomUUID();
+  const parentId = await runStoreEffect(
+    store.insertDocParent({ sourceKey: "quran-2-255", title: "QS. Al-Baqarah", metadata: {} }),
+  );
+  const arabic = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ";
+  const translation = "Allah, tidak ada tuhan selain Dia, Yang Mahahidup.";
+  const chunkId = await runStoreEffect(
+    store.insertDocChild({
+      parentId,
+      textRaw: arabic,
+      textAr: arabic,
+      textId: translation,
+      embeddingPrimary: null,
+      embeddingFallback: null,
+      ordinal: 0,
+      metadata: { citation: "QS. 2:255" },
+    }),
+  );
+  await runStoreEffect(
+    store.insertChatMessage({ sessionId, role: "user", content: "Apa arti ayat kursi?" }),
+  );
+  const messageId = crypto.randomUUID();
+  const traceRowId = crypto.randomUUID();
+  await runStoreEffect(
+    store.insertAnswerTrace({
+      messageId,
+      userId: crypto.randomUUID(),
+      trace: {
+        id: traceRowId,
+        createdAt: 1_700_000_000_000,
+        events: [
+          {
+            stage: "retriever",
+            kind: "retrieval",
+            detail: { chunks: [{ id: chunkId, score: 0.9 }] },
+            at: 1,
+          },
+        ],
+      } as never,
+    }),
+  );
+  await runStoreEffect(
+    store.insertChatMessage({
+      id: messageId,
+      sessionId,
+      role: "assistant",
+      content: `Ayat kursi menyebut Allah Yang Mahahidup [QS. 2:255].`,
+      answerTraceId: traceRowId,
+    }),
+  );
+  return { messageId, chunkId, arabic, translation };
+}
+
 function adminHeaders(session: Session): Record<string, string> {
   return {
     cookie: `${session.cookie}; kajianq_admin_csrf=${session.csrfToken}`,
@@ -274,14 +336,14 @@ describe("the queue's header", () => {
       total: number;
       byStatus: { pending: number; accepted: number; rejected: number };
       pendingByCategory: Record<string, number>;
-      oldestPendingAt: number | null;
-      reportedLast30Days: number;
+      oldestAt: number | null;
+      reportedInWindow: number;
     };
     expect(body.total).toBe(2);
     expect(body.byStatus).toEqual({ pending: 1, accepted: 1, rejected: 0 });
     expect(body.pendingByCategory).toEqual({ wrong_citation: 1 });
-    expect(body.oldestPendingAt).toBeGreaterThan(0);
-    expect(body.reportedLast30Days).toBe(2);
+    expect(body.oldestAt).toBeGreaterThan(0);
+    expect(body.reportedInWindow).toBe(2);
   });
 
   it("answers an empty inbox with no oldest report", async () => {
@@ -299,11 +361,11 @@ describe("the queue's header", () => {
     const body = (await response.json()) as {
       total: number;
       byStatus: { pending: number };
-      oldestPendingAt: number | null;
+      oldestAt: number | null;
     };
     expect(body.total).toBe(0);
     expect(body.byStatus.pending).toBe(0);
-    expect(body.oldestPendingAt).toBeNull();
+    expect(body.oldestAt).toBeNull();
   });
 });
 
@@ -403,12 +465,121 @@ describe("the export", () => {
     expect(response.headers.get("content-disposition")).toContain("attachment");
     const body = (await response.json()) as {
       count: number;
-      items: { report: { id: string }; trace: unknown; traceError: string | null }[];
+      total: number;
+      truncated: boolean;
+      filters: Record<string, string>;
+      items: {
+        report: { id: string };
+        trace: unknown;
+        passages: Record<string, unknown>;
+        traceError: string | null;
+      }[];
     };
     expect(body.count).toBe(1);
-    // The seeded report names no trace, so the evidence is absent and SAID to be.
+    expect(body.total).toBe(1);
+    expect(body.truncated).toBe(false);
+    // The document names the filter that produced it: no field means no filter.
+    expect(body.filters).toEqual({});
+    // The seeded report names no trace, so the evidence is absent and SAID to be —
+    // and with it the passages, rather than a source list with no text.
     expect(body.items[0]?.trace).toBeNull();
     expect(body.items[0]?.traceError).toBe("missing");
+    expect(body.items[0]?.passages).toEqual({});
+  });
+
+  it("ships each cited source's passage, keyed by the source id the frame names", async () => {
+    const store = await storeWithMirror();
+    currentStore = store;
+    const cited = await seedCitedAnswer(store);
+    await seedReport(store, { messageId: cited.messageId });
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback/export`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      items: {
+        trace: { frame: { sources: { id: string; label?: string }[] } } | null;
+        passages: Record<string, { arabic: string; translation?: string }>;
+        traceError: string | null;
+      }[];
+    };
+    const item = body.items[0];
+    expect(item?.traceError).toBeNull();
+    // The source the answer cited is the source the passage map keys: a reviewer
+    // offline has the label AND the text the label claims to name.
+    expect(item?.trace?.frame.sources.map((source) => source.id)).toEqual([cited.chunkId]);
+    expect(item?.passages[cited.chunkId]).toEqual({
+      arabic: cited.arabic,
+      translation: cited.translation,
+    });
+  });
+
+  it("says the document is partial, and which filter produced it", async () => {
+    const store = await storeWithMirror();
+    currentStore = store;
+    await seedReport(store);
+    await seedReport(store);
+    const acceptedId = await seedReport(store);
+    await runStoreEffect(
+      store.reviewFeedback({ id: acceptedId, status: "accepted", reason: null }),
+    );
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback/export?status=pending&limit=1`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      count: number;
+      total: number;
+      truncated: boolean;
+      filters: Record<string, string>;
+    };
+    // One report fits the cap, two match the filter: the file says so, and names the
+    // filter, instead of reading as the whole filtered set.
+    expect(body.count).toBe(1);
+    expect(body.total).toBe(2);
+    expect(body.truncated).toBe(true);
+    expect(body.filters).toEqual({ status: "pending" });
+  });
+
+  it("records the read that happened: the filter and the cap, never a page", async () => {
+    const store = await storeWithMirror();
+    currentStore = store;
+    await seedReport(store);
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    // A request that also carries the list's paging parameters: the export never
+    // reads a page, so its record must not claim one.
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback/export?status=pending&page=3&pageSize=10&limit=7`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const records = store.allAdminAccess();
+    const record = records.at(-1);
+    expect(record?.route).toBe("feedback.export");
+    expect(record?.summary).toEqual({
+      textSearch: false,
+      statusFiltered: true,
+      feedbackLimit: 7,
+      feedbackExported: 1,
+    });
+    expect(record?.summary.page).toBeUndefined();
+    expect(record?.summary.pageSize).toBeUndefined();
   });
 
   it("refuses a limit beyond the surface's cap", async () => {

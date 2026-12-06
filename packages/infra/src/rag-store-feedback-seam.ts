@@ -98,9 +98,9 @@ export type AdminFeedbackSummaryRow = {
   /** Stored category (`"none"` when absent) → count, for the named state only. */
   byCategory: Record<string, number>;
   /** Epoch ms of the oldest report in the named state, or null when none. */
-  oldestPendingAt: number | null;
-  /** Reports created in the last 30 days, in any state. */
-  reportedLast30Days: number;
+  oldestAt: number | null;
+  /** Reports created in the caller's window, in any state. */
+  reportedInWindow: number;
 };
 
 export interface RagStoreFeedback {
@@ -134,7 +134,11 @@ export interface RagStoreFeedback {
   reviewFeedback(input: FeedbackReviewInput): Effect.Effect<AdminFeedbackRow | null, StoreError>;
 
   /** The queue's counts, over every report: the header the operator sees before any
-   * filter is applied. `pendingStatus` names the state whose age and reason
-   * breakdown are reported, so the engine carries no state vocabulary of its own. */
-  adminFeedbackSummary(pendingStatus: string): Effect.Effect<AdminFeedbackSummaryRow, StoreError>;
+   * filter is applied. `status` names the state whose age and reason breakdown are
+   * reported and `windowDays` the recent window the arrival count covers, so the
+   * engine carries neither the product's state vocabulary nor its window. */
+  adminFeedbackSummary(input: {
+    status: string;
+    windowDays: number;
+  }): Effect.Effect<AdminFeedbackSummaryRow, StoreError>;
 }

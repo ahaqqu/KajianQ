@@ -91,7 +91,7 @@ export function AdminFeedbackQueue({
           </div>
 
           <div className="space-y-2 rounded-xl border border-rule bg-card p-4">
-            <AdminFeedbackExport locale={locale} query={{ ...filters }} total={list.data?.total} />
+            <AdminFeedbackExport locale={locale} query={{ ...filters }} />
             <p className="text-xs text-muted-foreground">{t(locale, "adminFeedbackExportNote")}</p>
           </div>
 

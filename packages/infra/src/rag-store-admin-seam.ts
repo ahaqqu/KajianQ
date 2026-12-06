@@ -99,6 +99,8 @@ export type AdminAccessSummary = {
   feedbackId?: string;
   /** How many reports an export carried: a count, never a report. */
   feedbackExported?: number;
+  /** The row cap an export read under: a bound the operator chose, never a report. */
+  feedbackLimit?: number;
 };
 
 export type AdminAccessEntry = {
