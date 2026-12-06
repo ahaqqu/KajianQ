@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { CALLER_PRIORITY_K, CHAIN_EVIDENCE_TRACE_LIMIT } from "@app/contracts";
-import { runStoreEffect } from "@app/kajianq-domain";
+import {
+  DECISION_BENCH_PROMPTS_IDENTITY,
+  decisionBenchPromptsPin,
+  runStoreEffect,
+} from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import {
   authGuard,
@@ -299,6 +303,41 @@ describe("wiringOr503 — the shared 503 posture (B1)", () => {
 });
 
 describe("createProvidersFromEnv", () => {
+  it("reports a committed adoption only while the measured wording still ships", async () => {
+    // ADR-0042's marker is bound to the prompt wording its committed run measured:
+    // the effective state is committed only when the declared pin is the pin of the
+    // identity now serving. A wording change therefore reports provisional with no
+    // config edit, so the posture cannot claim coverage no run carries.
+    const { loadProviderConfig } = await awaitImportConfig();
+    const base = loadProviderConfig();
+    const decision = base.roles.decision;
+    if (decision === undefined) throw new Error("the catalog declares no decision role");
+    const currentPin = decisionBenchPromptsPin(DECISION_BENCH_PROMPTS_IDENTITY);
+    const withDecision = (over: {
+      benchAdoption?: "provisional" | "committed";
+      benchPromptsSha256?: string;
+    }) =>
+      ({ ...base, roles: { ...base.roles, decision: { ...decision, ...over } } }) as typeof base;
+
+    const measured = createProvidersFromEnv(
+      {},
+      withDecision({ benchAdoption: "committed", benchPromptsSha256: currentPin }),
+    );
+    expect(measured.benchAdoption).toBe("committed");
+
+    const stale = createProvidersFromEnv(
+      {},
+      withDecision({ benchAdoption: "committed", benchPromptsSha256: `sha256:${"0".repeat(64)}` }),
+    );
+    expect(stale.benchAdoption).toBe("provisional");
+
+    const declaredProvisional = createProvidersFromEnv(
+      {},
+      withDecision({ benchAdoption: "provisional", benchPromptsSha256: currentPin }),
+    );
+    expect(declaredProvisional.benchAdoption).toBe("provisional");
+  });
+
   it("resolves every role from an empty env (calls fail, wiring never branches)", () => {
     const providers = createProvidersFromEnv({});
     expect(providers.missingKeys.length).toBeGreaterThan(0);

@@ -29,9 +29,11 @@ A candidate serves production only when a committed multilingual benchmark
 report passes for it over the product's own evidence languages; the bench runs
 by hand (never in CI's spend path), the bench-only candidate role stays
 bench-only, and a re-bench that stops passing withdraws the adoption. That
-state is config: `benchAdoption` on the serving role, named by the boot
-posture report — `provisional` = the head ships pending the committed report
-(the current serving head ships it so), `committed` = a committed report passed for this head.
+state is config: `benchAdoption` on the serving role alongside the prompt-wording
+pin the committed report measured, and the boot posture report names the
+**effective** state — `provisional` while the head ships pending the committed
+report, or while the declared pin no longer matches the wording now serving;
+`committed` when a committed report passed for that wording.
 
 ## Why
 

@@ -13,7 +13,6 @@ import {
   countSupersededResults,
   loadBenchRuns,
   readBenchSeal,
-  sha256Text,
   staleSamplesReason,
   writeBenchRun,
 } from "./bench-store";
@@ -133,9 +132,8 @@ export function decisionBenchPromptsIdentity(
   return JSON.stringify({ cases: casesIdentity, transport: transportPrompt });
 }
 
-/** The prompts pin a run carries: the sha256 of the wording identity string. */
-export function decisionBenchPromptsPin(identity: string): string {
-  return sha256Text(identity);
-}
+/** The prompts pin a run carries; the pin recipe is the domain wording module's,
+ * so the serving posture and the bench store cannot hash the same identity twice. */
+export { decisionBenchPromptsPin } from "@app/kajianq-domain";
 
 export { countSupersededResults };

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CitationCase, DecisionBenchPrompts, RelevanceCase, RerankCase } from "@app/contracts";
 
 /**
@@ -59,3 +60,13 @@ export const DECISION_BENCH_PROMPTS_IDENTITY = JSON.stringify({
   rerank: { instructions: RERANK_INSTRUCTIONS },
   citation: { instructions: CITATION_INSTRUCTIONS, criteria: CITATION_CRITERIA },
 });
+
+/**
+ * The pin a bench run carries for this wording: `sha256:<hex>` of the identity
+ * string. The eval store writes it into every run file, and the serving posture
+ * compares it with the pin a role declares, so a committed adoption cannot
+ * outlive the wording it was measured on.
+ */
+export function decisionBenchPromptsPin(identity: string): string {
+  return `sha256:${createHash("sha256").update(Buffer.from(identity, "utf8")).digest("hex")}`;
+}

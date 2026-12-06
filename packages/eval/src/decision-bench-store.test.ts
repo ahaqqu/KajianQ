@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { parseDecisionBenchRun, type DecisionBenchRun } from "@app/contracts";
+import { loadProviderConfig } from "@app/infra";
 import { loadDecisionBenchFixtureJson } from "./decision-bench-config";
 import {
   countSupersededResults,
@@ -21,6 +22,7 @@ const CASES_PATH = fileURLToPath(
 const SEAL_PATH = fileURLToPath(
   new URL("../../../benchmarks/decisions/samples/version.json", import.meta.url),
 );
+const RUNS_PATH = fileURLToPath(new URL("../../../benchmarks/decisions/runs", import.meta.url));
 
 /** A minimal self-consistent run for one arm, overridable per test. */
 const runOf = (model: string, over: Partial<DecisionBenchRun> = {}): DecisionBenchRun => ({
@@ -169,5 +171,21 @@ describe("decision-bench store — run files", () => {
     writeFileSync(join(dir, "superseded", "history.json"), "{}");
     writeFileSync(join(nested, "old-run.json"), "{}");
     expect(countSupersededResults(dir)).toBe(2);
+  });
+});
+
+describe("decision-bench store — the serving adoption marker", () => {
+  it("the decision role's declared pin is one a committed run carries", () => {
+    // ADR-0042's committed marker names the wording its evidence measured. A marker
+    // pinned to a wording no committed run carries would claim coverage that does
+    // not exist, and the boot posture compares this same pin with the shipped
+    // wording — so the two checks together bind "committed" to a real measurement.
+    const pin = loadProviderConfig().roles.decision?.benchPromptsSha256;
+    if (pin === undefined) throw new Error("the decision role declares no bench prompts pin");
+    expect(pin).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const fixture = loadDecisionBenchFixtureJson(readFileSync(CASES_PATH, "utf8"), CASES_PATH);
+    const seal = loadDecisionBenchSeal(SEAL_PATH, CASES_PATH, fixture);
+    const runs = loadDecisionBenchRuns(RUNS_PATH, seal);
+    expect(runs.some((run) => run.promptsSha256 === pin)).toBe(true);
   });
 });
