@@ -14,7 +14,7 @@ import type { CitationGrammar } from "./harness-types";
  * an object literal, so deleting one property there compiles, passes every
  * test, and silently restores the defect. The engine therefore refuses to score
  * with a grammar that cannot answer what a label names — loudly, at the
- * grammar-consuming entry, instead of falling back to a comparison the injected
+ * comparison that asks it, instead of falling back to a comparison the injected
  * grammar never agreed to.
  *
  * A grammar with no list-valued citation form declares that honestly as
@@ -39,60 +39,70 @@ export class CitationGrammarError extends Error {
 }
 
 /**
- * Pass a grammar through if the scorer can ask it what a label names, or throw
- * a {@link CitationGrammarError} naming the defect. Both halves of the
- * declaration are enforced: the member must be a function, and every call must
- * answer with the contract's tri-state — the addresses the label names, or
- * `null` for a declared list it cannot enumerate. A presence-only check would
- * let a JavaScript injector's `undefined` (a dropped `return`) or bare string
- * reach the comparison and raise a bare `TypeError` where the injector cannot
- * tell what it got wrong.
+ * Pass a grammar through if it carries the naming declaration, or throw a
+ * {@link CitationGrammarError} naming the missing member. The declaration must
+ * be a function; what it returns is validated per call by
+ * {@link declaredAddresses}, because the answer is a function of the label and
+ * cannot be observed without one.
  *
- * The **returned** grammar is the guarded one and is what the caller must use:
- * the shape check lives on its `addressesNamedBy`, so a discarded return is an
- * unguarded grammar. Called at the top of the engine's grammar-consuming
- * entries, so no scoring path can reach a silent string-only comparison or an
- * untyped crash.
+ * The grammar is returned unchanged, never copied: an implementation may be a
+ * class instance whose members live on its prototype and whose `addressesNamedBy`
+ * reads its own state.
  */
 export function requireCitationGrammar(grammar: CitationGrammar): CitationGrammar {
-  const addressesNamedBy = grammar.addressesNamedBy;
-  if (typeof addressesNamedBy !== "function") {
+  if (typeof grammar.addressesNamedBy !== "function") {
     throw new CitationGrammarError(
       "injected citation grammar has no `addressesNamedBy`: the scorer cannot tell " +
         "which addresses a label names, so a grounded range would silently score 0. " +
         "A grammar with no list-valued citation form must declare `(label) => [label]`.",
     );
   }
-  return {
-    ...grammar,
-    addressesNamedBy: (label: string) => {
-      const declared = addressesNamedBy.call(grammar, label);
-      if (declared !== null && !Array.isArray(declared)) {
-        throw new CitationGrammarError(
-          `injected citation grammar's \`addressesNamedBy\` returned ${returnedShape(declared)} ` +
-            `for \`${label}\`: it must return every address the label names as a \`string[]\` ` +
-            "(`[]` when it names none), or `null` when a declared list cannot be enumerated. " +
-            "A missing `return` answers `undefined`; a bare string is the label, not its list.",
-          "citation_grammar_invalid_naming",
-        );
-      }
-      return declared;
-    },
-  };
+  return grammar;
 }
 
-/** The returned state, in the words that tell the injector which slip it made. */
-function returnedShape(value: unknown): string {
-  if (typeof value === "undefined") return "undefined";
+/**
+ * The addresses one `addressesNamedBy` answer declares, or a
+ * {@link CitationGrammarError} naming the label and what came back instead. The
+ * accepted states are the contract's: `null` for a declared list the grammar
+ * cannot enumerate, or an array whose every element is a string address (`[]`
+ * when the label names none). Called at the engine's one comparison that asks a
+ * label, so every grammar-consuming entry is covered and a non-string element
+ * cannot reach `normalizeLabel` as a bare `TypeError`.
+ */
+export function declaredAddresses(label: string, returned: unknown): readonly string[] | null {
+  if (returned === null) return null;
+  if (Array.isArray(returned)) {
+    const offending = returned.findIndex((address) => typeof address !== "string");
+    if (offending === -1) return returned;
+    throw new CitationGrammarError(
+      `injected citation grammar's \`addressesNamedBy\` returned an array whose element ` +
+        `${offending} is ${describeReturn(returned[offending])} for \`${label}\`: every element ` +
+        "must be a string address, so a list it cannot enumerate must be `null`.",
+      "citation_grammar_invalid_naming",
+    );
+  }
+  throw new CitationGrammarError(
+    `injected citation grammar's \`addressesNamedBy\` returned ${describeReturn(returned)} ` +
+      `for \`${label}\`: it must return every address the label names as a \`string[]\` ` +
+      "(`[]` when it names none), or `null` when a declared list cannot be enumerated. " +
+      "A missing `return` answers `undefined`; a bare string is the label, not its list.",
+    "citation_grammar_invalid_naming",
+  );
+}
+
+/** The rejected value, in the words that tell the injector which slip it made.
+ * Only a rejected value reaches this, so no accepted state is described here. */
+function describeReturn(value: unknown): string {
+  if (value === undefined) return "`undefined`";
+  if (value === null) return "`null`";
   if (typeof value === "string") return "a bare string";
-  if (Array.isArray(value)) return "an array";
   return `a value of type ${typeof value}`;
 }
 
 /**
  * {@link requireCitationGrammar} for the optional seam: `undefined` passes
  * through as the documented no-grammar degradation, and an injected grammar is
- * guarded. The returned value is the guarded grammar, as with the required form.
+ * checked for the naming declaration. The grammar is returned unchanged.
  */
 export function guardCitationGrammar(
   grammar: CitationGrammar | undefined,
