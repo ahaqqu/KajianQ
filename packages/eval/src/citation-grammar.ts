@@ -88,3 +88,14 @@ function returnedShape(value: unknown): string {
   if (Array.isArray(value)) return "an array";
   return `a value of type ${typeof value}`;
 }
+
+/**
+ * {@link requireCitationGrammar} for the optional seam: `undefined` passes
+ * through as the documented no-grammar degradation, and an injected grammar is
+ * guarded. The returned value is the guarded grammar, as with the required form.
+ */
+export function guardCitationGrammar(
+  grammar: CitationGrammar | undefined,
+): CitationGrammar | undefined {
+  return grammar === undefined ? undefined : requireCitationGrammar(grammar);
+}
