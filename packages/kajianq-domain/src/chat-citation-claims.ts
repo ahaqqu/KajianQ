@@ -112,12 +112,13 @@ export type CitedPassage = { address: string; text: string };
  * passage of the label it extends. Each entry keeps the address it came from, so
  * the judgment weighs the text of every declared address on its own.
  *
- * `[]` is the one other state, and it means "no retrieved passage carries text
- * this label can be judged on" — nothing to attest the claim against. It is not
- * support, and the pre-gate refuses to screen it (`unattestedLabels`). A passage
- * whose text is blank counts as absent: the label is grounded by the gate's
- * comparison form, but a screen shown blank text would be asked to attest
- * nothing.
+ * `[]` is the one other state, and it means "the citation cannot be attested as
+ * written": a declared address carries no usable text, so nothing grounds the
+ * claim as stated. It is not support, and the pre-gate refuses to screen it
+ * (`unattestedLabels`). A passage whose text is blank counts as absent — the
+ * label is grounded by the gate's comparison form, but a screen shown some
+ * addresses while silently dropping others would be attesting text it never
+ * weighed.
  */
 export function passagesForCitation(
   label: string,
@@ -127,8 +128,12 @@ export function passagesForCitation(
   if (accepted === null) return [];
   const passages: CitedPassage[] = [];
   for (const address of accepted) {
-    for (const text of byLabel.get(address) ?? []) {
-      if (text.trim() === "") continue;
+    const texts = (byLabel.get(address) ?? []).filter((text) => text.trim() !== "");
+    // The citation stands on every address it declares: one address with no
+    // usable text leaves it unattested as a whole, and screening the survivors
+    // would record a partial judgment as a full one.
+    if (texts.length === 0) return [];
+    for (const text of texts) {
       if (passages.some((passage) => passage.address === address && passage.text === text)) {
         continue;
       }

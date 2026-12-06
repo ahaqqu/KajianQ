@@ -22,11 +22,13 @@ export const RELEVANCE_CRITERIA = {
 export const RERANK_INSTRUCTIONS =
   "Which candidate passage best answers the question? Pick exactly one candidate.";
 
-export const CITATION_INSTRUCTIONS = "Does the passage genuinely support the claim, as stated?";
+export const CITATION_INSTRUCTIONS =
+  "Does every passage listed for the citation genuinely support the claim, as stated? A citation may stand on several passages, each carrying the address it was retrieved under, and it is supported only if every one of them supports the claim.";
 
 export const CITATION_CRITERIA = {
-  true: "The passage states what the claim says it states",
-  false: "The passage does not state or support the claim",
+  true: "Every listed passage states what the claim says it states; the address names where the text was retrieved from and is not itself evidence",
+  false:
+    "At least one listed passage does not state or support the claim, so the citation is not fully supported",
 } as const;
 
 /** The shared prompt-template shape (contracts owns it — B5). */

@@ -424,22 +424,37 @@ describe("#168 reviewer pre-gate — request shape", () => {
     ]);
   });
 
-  it("asks the same benchmarked citation question the ADR-0042 gate scored", async () => {
+  it("asks a question that describes the per-address passages it sends", async () => {
+    // The state is a list of labelled passages, so the served question has to say
+    // so: several passages, an address per passage, and the joint rule that every
+    // one of them must support the claim. A question that still said "the passage"
+    // would let a model judge the head alone and clear a range whose tail it never
+    // weighed.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     await review(
       { provider: countingReviewer().provider as never, decider: pregate.decider },
-      "Lihat QS. 2:255.",
-      [chunk("QS. 2:255")],
+      "Dalilnya QS. 2:255-256 tentang hal ini.",
+      [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "ayat berikutnya")],
     );
-    expect(pregate.calls[0]?.questions.c0).toEqual({
+    const spec = pregate.calls[0];
+    const question = spec?.questions.c0;
+    const state = spec?.state as { citations: RequestCitation[] } | undefined;
+    expect(state?.citations[0]?.passages).toHaveLength(2);
+    expect(question).toEqual({
       type: "noul",
       instructions: CITATION_INSTRUCTIONS,
       criteria: { ...CITATION_CRITERIA },
     });
+    // The served text, not only the constant: plurality, address, joint rule.
+    const served = `${question?.instructions ?? ""} ${JSON.stringify(question?.criteria ?? {})}`;
+    expect(served.toLowerCase()).toContain("every passage");
+    expect(served.toLowerCase()).toContain("address");
+    expect(served.toLowerCase()).toContain("every listed passage");
+    expect(served.toLowerCase()).toContain("at least one listed passage");
     // The claim spans and cited passages are the user's answer text, so the spec
     // declares personal data: the seam can then refuse a vendor whose config forbids
     // it.
-    expect(pregate.calls[0]?.personalData).toBe(true);
+    expect(spec?.personalData).toBe(true);
   });
 
   it("turns one repeated citation mention into one question", async () => {
@@ -789,20 +804,43 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
     }
   });
 
-  it("judges a range on the addresses whose passage carries text", async () => {
-    // A range whose tail chunk carries no text still stands on its head's
-    // passage: the request names the addresses that can be judged and drops the
-    // blank one, so the vendor never reads blank text as a contribution.
+  it("escalates a range whose declared address carries no text", async () => {
+    // A range stands on every address it declares: a tail whose chunk carries no
+    // text leaves the citation unattested as a whole. Screening the surviving
+    // addresses would record a partial judgment as a full one.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const { events, outcome } = await pregateOutcome({
       decider: pregate.decider,
       draft: "Dalilnya QS. 2:255-256 tentang hal ini.",
       chunks: [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "   ")],
     });
-    expect(outcome.kind).toBe("skip");
-    expect(decisionEvent(events).detail.outcome).toBe("skip");
-    const state = pregate.calls[0]?.state as { citations: RequestCitation[] };
-    expect(state.citations[0]?.passages).toEqual([{ address: "QS. 2:255", text: "ayat kursi" }]);
+    expect(outcome.kind).toBe("escalate");
+    expect(pregate.calls).toHaveLength(0);
+    expect(decisionEvent(events).detail).toMatchObject({
+      outcome: "escalate",
+      reason: "no_passage",
+      unattested: ["QS. 2:255-256"],
+    });
+  });
+
+  it("escalates a range that declares three addresses and carries text for two", async () => {
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+    const { events, outcome } = await pregateOutcome({
+      decider: pregate.decider,
+      draft: "Dalilnya QS. 2:255-257 tentang hal ini.",
+      chunks: [
+        chunk("QS. 2:255", "ayat kursi"),
+        chunk("QS. 2:256", ""),
+        chunk("QS. 2:257", "ayat berikutnya"),
+      ],
+    });
+    expect(outcome.kind).toBe("escalate");
+    expect(pregate.calls).toHaveLength(0);
+    expect(decisionEvent(events).detail).toMatchObject({
+      outcome: "escalate",
+      reason: "no_passage",
+      unattested: ["QS. 2:255-257"],
+    });
   });
 
   it("clears a draft whose range is grounded", async () => {
