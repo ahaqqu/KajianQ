@@ -161,10 +161,19 @@ export function groundingLabelsFor(
  * about what the answer cited, and no retrieved label is recorded as grounded
  * on an occurrence the scan did not read as a citation. A label whose characters
  * sit inside a longer address word (`… no. 50102`), behind a marker glued to a
- * preceding word character (`XHR.`, `1HR.`), or inside a span the scan merged
- * with a bare marker is therefore not grounded — the scan judges the citation
- * attempts it can read, and the boundaries it cannot read are the accepted
- * residuals recorded on `chat-citation-normalize`.
+ * preceding visible word character (`XHR.`, `1HR.`), or inside a span the scan
+ * merged with a bare marker is therefore not grounded — the scan judges the
+ * citation attempts it can read, and the boundaries it cannot read are the
+ * accepted residuals recorded on `chat-citation-normalize`. A markdown emphasis
+ * wrapper is not one of those boundaries: it is formatting the comparison form
+ * drops, so the scan reads through it and the label it wraps is judged like the
+ * bare shape.
+ *
+ * **The list's order is unspecified.** It currently follows the scan's
+ * traversal — the Quran grammar's matches before the hadith grammar's — not
+ * retrieval order or the order the answer wrote its citations, and no consumer
+ * may depend on it: compare it as a set. The review event persists the array as
+ * it is; the contract is membership, not position.
  *
  * Matching is on the normalized form, so a model that reflows whitespace or
  * appends a grade parenthetical is not falsely accused; and a retrieved label

@@ -9,7 +9,7 @@ import {
   normalizeCitationLabel,
   validateCitations,
 } from "./chat-citation-validator";
-import { stripInvisibleFormatting } from "./chat-citation-spelling";
+import { stripCitationFormatting } from "./chat-citation-spelling";
 import { SURAH_AYAH_COUNTS } from "./surah-names";
 
 /**
@@ -749,7 +749,7 @@ describe("citationCandidatesIn — adjacent citations (#526)", () => {
         // first label into a different address, so the unmerged label is not a
         // grounded address — the boundary the grammar's address word declares,
         // read from the joiner's first visible character.
-        const continuesAddress = /[\p{L}\p{Nd}]/u.test(stripInvisibleFormatting(joiner).charAt(0));
+        const continuesAddress = /[\p{L}\p{Nd}]/u.test(stripCitationFormatting(joiner).charAt(0));
         expect(grounded.includes(FIRST), joiner).toBe(!continuesAddress);
         // Refused or named — a fabricated second address may be merged into a
         // different address or read on its own, but it is never silently passed.

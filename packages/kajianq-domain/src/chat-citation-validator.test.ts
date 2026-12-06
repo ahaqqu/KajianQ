@@ -56,9 +56,10 @@ describe("validateCitations — grounded direction", () => {
   });
 
   it("ignores markdown emphasis wrapped around a citation", () => {
-    // The hadith grammar stops at sentence punctuation but not at `*`, so
-    // `**HR. Malik no. 18**` reaches the comparison with its markers attached;
-    // markdown emphasis is stripped so a grounded answer is not refused.
+    // The comparison form drops markdown emphasis from a label, and the scan
+    // reads through the same formatting characters, so `**HR. Malik no. 18**`
+    // is scanned and compared as the citation it wraps; a grounded answer is
+    // not refused for the rendering.
     const { grounded, ungrounded } = validateCitations(
       "Menurut **HR. Malik no. 18**, puasa dalam perjalanan …",
       [chunk("HR. Malik no. 18")],

@@ -85,6 +85,20 @@ const ROWS: readonly Row[] = [
     present: ["HR. Bukhari no. 5010"],
   },
   {
+    name: "underscore emphasis",
+    answer: "Lihat _HR. Bukhari no. 5010_.",
+    chunks: [chunk("HR. Bukhari no. 5010")],
+    required: ["HR. Bukhari no. 5010"],
+    present: ["HR. Bukhari no. 5010"],
+  },
+  {
+    name: "double-underscore emphasis",
+    answer: "Lihat __HR. Bukhari no. 5010__.",
+    chunks: [chunk("HR. Bukhari no. 5010")],
+    required: ["HR. Bukhari no. 5010"],
+    present: ["HR. Bukhari no. 5010"],
+  },
+  {
     name: "verse citation",
     answer: "Ayat kursi QS. 2:255.",
     chunks: [chunk("QS. 2:255")],
@@ -138,6 +152,13 @@ const ROWS: readonly Row[] = [
     answer: "Lihat HR. Bukhari no. 99999.",
     chunks: [chunk("HR. Bukhari no. 5010")],
     required: ["HR. Bukhari no. 5010"],
+    present: [],
+  },
+  {
+    name: "fabricated underscore emphasis",
+    answer: "Lihat _QS. 9:99_.",
+    chunks: [chunk("QS. 2:255")],
+    required: ["QS. 2:255"],
     present: [],
   },
 ];

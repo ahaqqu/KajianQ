@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Chunk } from "@app/rag-core";
+import type { AssembledContext, Chunk } from "@app/rag-core";
+import { applyProductRules } from "./chat-postprocess";
 import { refusalDraftDecision } from "./chat-refusal";
-import { citedWeakGradeScope } from "./chat-weak-warning";
+import { citedWeakGradeScope, dhaifWarning } from "./chat-weak-warning";
+import type { KajianQFilters } from "./filters";
+import { routedQuery } from "./test-utils/routed-query";
 import {
   citationCandidatesIn,
   citationLabelsOf,
@@ -28,6 +31,11 @@ function chunk(label: string, extra: Record<string, unknown> = {}): Chunk {
   };
 }
 
+/** The assembled context the product rules read their evidence from. */
+function assembledContext(chunks: readonly Chunk[]): AssembledContext<KajianQFilters> {
+  return { query: routedQuery("q"), chunks, turns: [{ role: "user", content: "evidence" }] };
+}
+
 /** The casings a draft can spell an address in; the grammars match case-insensitively. */
 function casings(label: string): string[] {
   const lower = label.toLowerCase();
@@ -41,8 +49,10 @@ function casings(label: string): string[] {
 
 describe("grounded is the one rule's verdict over the answer's citation spans", () => {
   it("does not ground a label that only occurs inside a longer address word, in every casing", () => {
-    // The measured shape: `HR. Bukhari no. 50102` contains `HR. Bukhari no. 5010`,
-    // and a containment read grounds the shorter address the answer never wrote.
+    // `HR. Bukhari no. 50102` is a different address word: the scan reads the
+    // whole token as one span, so it neither grounds `HR. Bukhari no. 5010` nor
+    // is grounded itself. The shorter address grounds only where it is written
+    // as its own span, beside the longer one.
     // A casing change is not a different address, so every casing is one row.
     const retrieved = "HR. Bukhari no. 5010";
     for (const written of casings("HR. Bukhari no. 50102")) {
@@ -104,6 +114,44 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
     ).toEqual({ grounded: [retrieved], ungrounded: [] });
   });
 
+  it("grounds a citation inside every wrapper a draft can render it in, and refuses a fabricated one inside the same wrapper", () => {
+    // The comparison form drops markdown emphasis (`[*_`]`) from a label, so the
+    // scan has to read through the same characters: `_` is a regex word
+    // character, and without the shared formatting rule `_HR…_` would find no
+    // start boundary, silently dropping a real citation. The same blind spot
+    // would leave a fabricated `_QS. 9:99_` unjudged, so the wrapper is read
+    // through in both directions.
+    const retrieved = "HR. Bukhari no. 5010";
+    const wrappers: readonly (readonly [string, string])[] = [
+      // Formatting the comparison form drops.
+      ["_", "_"],
+      ["__", "__"],
+      ["*", "*"],
+      ["**", "**"],
+      ["*_", "_*"],
+      ["`", "`"],
+      // Markers the grammar already reads inside because they are not word characters.
+      ["~~", "~~"],
+      ["<em>", "</em>"],
+      ["[", "]"],
+    ];
+    for (const [open, close] of wrappers) {
+      const answer = `Lihat ${open}${retrieved}${close}.`;
+      expect(citationCandidatesIn(answer), answer).toEqual([retrieved]);
+      expect(validateCitations(answer, [chunk(retrieved)]), answer).toEqual({
+        grounded: [retrieved],
+        ungrounded: [],
+      });
+      for (const fabricated of ["QS. 9:99", "HR. Bukhari no. 99999"]) {
+        const wrapped = `Lihat ${open}${fabricated}${close}.`;
+        expect(citationCandidatesIn(wrapped), wrapped).toEqual([fabricated]);
+        expect(validateCitations(wrapped, [chunk("QS. 2:255"), chunk(retrieved)]), wrapped).toEqual(
+          { grounded: [], ungrounded: [fabricated] },
+        );
+      }
+    }
+  });
+
   it("never adds a label the rule did not return, over the corpus and the measured shapes", () => {
     // The differential that makes the invariant machine-checked: for every shape,
     // `grounded` is exactly the union of `groundingLabelsFor` over the answer's
@@ -141,6 +189,21 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
         answer: "Hadits **HR. Bukhari no. 5010**.",
         chunks: [chunk("HR. Bukhari no. 5010")],
       },
+      {
+        name: "underscore emphasis",
+        answer: "Hadits _HR. Bukhari no. 5010_.",
+        chunks: [chunk("HR. Bukhari no. 5010")],
+      },
+      {
+        name: "double-underscore emphasis",
+        answer: "Hadits __HR. Bukhari no. 5010__.",
+        chunks: [chunk("HR. Bukhari no. 5010")],
+      },
+      {
+        name: "fabricated underscore emphasis",
+        answer: "Dalilnya _QS. 9:99_.",
+        chunks: [chunk("QS. 2:255")],
+      },
       { name: "quran", answer: "Ayat kursi QS. 2:255.", chunks: [chunk("QS. 2:255")] },
       {
         name: "quran range",
@@ -164,6 +227,11 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
         chunks: [chunk("HR. Bukhari no. 5010")],
       },
       { name: "fabricated quran", answer: "Dalilnya QS. 9:99.", chunks: [chunk("QS. 2:255")] },
+      {
+        name: "fabricated italic quran",
+        answer: "Dalilnya _QS. 9:99_.",
+        chunks: [chunk("QS. 2:255")],
+      },
       {
         name: "measured substring",
         answer: "Hadits HR. Bukhari no. 50102.",
@@ -337,5 +405,15 @@ describe("the refusal decision reads the one-rule grounded set", () => {
         validateCitations("Hadits HR. Bukhari no. 5010.", [weak]).grounded,
       ),
     ).toBe("passage");
+    // The delivered text, not only the scope helper: `applyProductRules` is what
+    // appends the copy, so a refactor that restored the warning without the
+    // gate's list reddens here rather than in behaviour the user reads.
+    const applied = applyProductRules(
+      { text: "Hadits XHR. Bukhari no. 5010." },
+      assembledContext([weak]),
+      "id",
+    );
+    expect(applied.applied).not.toContain("dhaif_warning");
+    expect(applied.draft.text).not.toContain(dhaifWarning("id"));
   });
 });

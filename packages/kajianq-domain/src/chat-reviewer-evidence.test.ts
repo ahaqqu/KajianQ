@@ -336,16 +336,17 @@ describe("generator-emitted refusal short-circuit", () => {
     // evidence source. The canonical draft's list is exactly the labels its
     // citation spans ground; the glued-marker draft writes no span the scan can
     // read, so the event records the correct citation beside it and not the
-    // glued one — the label the reader must not be credited with.
+    // glued one — the label the reader must not be credited with. The list's
+    // order is not a contract (`validateCitations`), so both assertions read it
+    // as a set.
+    const reviewLabels = (
+      events: readonly { kind: string; detail?: Record<string, unknown> }[],
+    ): Set<string> =>
+      new Set((events.find((e) => e.kind === "review")?.detail?.["grounded"] ?? []) as string[]);
     const grounded = await runRefusalReview("Jawaban dengan QS. 2:255 dan HR. Malik no. 185.");
-    expect(grounded.events.find((e) => e.kind === "review")?.detail?.["grounded"]).toEqual([
-      "QS. 2:255",
-      "HR. Malik no. 185",
-    ]);
+    expect(reviewLabels(grounded.events)).toEqual(new Set(["QS. 2:255", "HR. Malik no. 185"]));
     const glued = await runRefusalReview("Jawaban dengan QS. 2:255 dan XHR. Malik no. 185.");
-    expect(glued.events.find((e) => e.kind === "review")?.detail?.["grounded"]).toEqual([
-      "QS. 2:255",
-    ]);
+    expect(reviewLabels(glued.events)).toEqual(new Set(["QS. 2:255"]));
   });
 });
 
