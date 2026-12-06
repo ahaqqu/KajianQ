@@ -81,6 +81,12 @@ export const ProviderConfigSchema = v.object({
        * never a wiring switch (ADR-0042 has no enable flag). Absent reads as
        * "provisional" wherever a gate is judged. */
       benchAdoption: v.optional(v.picklist(["provisional", "committed"])),
+      /** The prompt-wording pin the committed report measured — the
+       * `promptsSha256` its run file carries. A `committed` marker reports as
+       * provisional until the role's current wording hashes to this value, so an
+       * adoption cannot outlive the wording it was measured on. Only the
+       * `decision` role carries one. */
+      benchPromptsSha256: v.optional(v.pipe(v.string(), v.regex(/^sha256:[0-9a-f]{64}$/))),
     }),
   ),
   /** Named override sets selected by `PROVIDER_PROFILE` for benchmarks and CLIs; serving

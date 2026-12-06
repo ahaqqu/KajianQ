@@ -176,12 +176,13 @@ export {
   type ChainEvidenceDetail,
   type ChainEvidenceRow,
 } from "./trace-retriever";
-export { CHAIN_EVIDENCE_TRACE_LIMIT } from "./trace-primitives";
+export { CHAIN_EVIDENCE_TRACE_LIMIT, DECISION_ESCALATION_REASONS } from "./trace-primitives";
 export { describeIssue, issuePath, type ValidationIssue } from "./issue-path";
 export {
   CALLER_PRIORITY_K,
   ChunkRefSchema,
   CostRecordSchema,
+  DecisionDetailSchema,
   SEARCH_HITS_TRACE_LIMIT,
   StageSchema,
   TraceEventSchema,

@@ -1,5 +1,10 @@
 import * as v from "valibot";
-import { ChunkRefSchema, CostRecordSchema, StageSchema } from "./trace-primitives";
+import {
+  ChunkRefSchema,
+  CostRecordSchema,
+  DecisionDetailSchema,
+  StageSchema,
+} from "./trace-primitives";
 import { productRulesEventSchema } from "./trace-product-rules";
 import {
   callerPriorityEventSchema,
@@ -227,41 +232,11 @@ export const TraceEventSchema = v.variant("kind", [
     /**
      * A decision-model call's verdict: the shape every stage that asks a
      * `Decider` to screen its fast path records. The call's spend rides on a
-     * sibling `llm_call` event.
+     * sibling `llm_call` event; the detail's fields are `DecisionDetailSchema`'s.
      */
     stage: StageSchema,
     kind: v.literal("decision"),
-    detail: v.object({
-      /** Caller-supplied label for the screen (e.g. "citation_support"). */
-      purpose: v.optional(v.string()),
-      /**
-       * What the call concluded about the stage's fast path: `skip` clears it,
-       * `escalate` defers to the stage's existing path. Fail-open is caller-side:
-       * an unusable answer and a vendor failure both land on `escalate`.
-       */
-      outcome: v.picklist(["skip", "escalate"]),
-      /**
-       * Why the call escalated — absent on a `skip`. Closed vocabulary, generic
-       * by design: `below_threshold` (a scored item missed the threshold),
-       * `no_items` (nothing to judge), `malformed_answer` (no usable vendor
-       * answer for an item), `vendor_failure` (the call itself failed).
-       */
-      reason: v.optional(
-        v.picklist(["below_threshold", "no_items", "malformed_answer", "vendor_failure"]),
-      ),
-      /** The per-item score threshold the outcome was computed against. */
-      threshold: v.optional(v.number()),
-      /** Per-item verdicts in request order: `index` the caller's position, `key`
-       * its identity in the request, `score` the vendor's answer (absent = no
-       * usable answer for that item). */
-      items: v.array(
-        v.object({
-          index: v.pipe(v.number(), v.integer(), v.minValue(0)),
-          key: v.pipe(v.string(), v.minLength(1)),
-          score: v.optional(v.number()),
-        }),
-      ),
-    }),
+    detail: DecisionDetailSchema,
     cost: v.optional(CostRecordSchema),
     at: v.pipe(v.number(), v.integer()),
   }),

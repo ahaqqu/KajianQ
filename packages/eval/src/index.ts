@@ -218,7 +218,6 @@ export {
 } from "./decision-bench";
 export {
   countSupersededResults,
-  decisionBenchPromptsIdentity,
   decisionBenchPromptsPin,
   decisionBenchRunFilePath,
   decisionBenchRunSlug,

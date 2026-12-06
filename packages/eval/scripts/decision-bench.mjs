@@ -122,12 +122,7 @@ if (reportOnly) {
   process.exit(0);
 }
 
-const promptsSha256 = evalpkg.decisionBenchPromptsPin(
-  evalpkg.decisionBenchPromptsIdentity(
-    domain.DECISION_BENCH_PROMPTS_IDENTITY,
-    app.DECISION_SYSTEM_PROMPT,
-  ),
-);
+const promptsSha256 = domain.decisionBenchRunPin();
 const samplesPin = evalpkg.decisionBenchSamplesPin(seal);
 
 /** Build the run record for one candidate arm — the run file's whole body. */

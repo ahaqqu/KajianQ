@@ -13,7 +13,6 @@ import {
   countSupersededResults,
   loadBenchRuns,
   readBenchSeal,
-  sha256Text,
   staleSamplesReason,
   writeBenchRun,
 } from "./bench-store";
@@ -120,22 +119,8 @@ export function loadDecisionBenchRuns(
   });
 }
 
-/**
- * The full wording the decision bench sends: the case wording plus the
- * transport's system prompt. Pinning both makes a change to either visible
- * per run without re-sealing the case data; a decisions-wire arm does not send
- * the system prompt, so its pin is deliberately conservative.
- */
-export function decisionBenchPromptsIdentity(
-  casesIdentity: string,
-  transportPrompt: string,
-): string {
-  return JSON.stringify({ cases: casesIdentity, transport: transportPrompt });
-}
-
-/** The prompts pin a run carries: the sha256 of the wording identity string. */
-export function decisionBenchPromptsPin(identity: string): string {
-  return sha256Text(identity);
-}
+/** The prompts pin a run carries; the pin recipe is the domain wording module's,
+ * so the serving posture and the bench store cannot hash the same identity twice. */
+export { decisionBenchPromptsPin } from "@app/kajianq-domain";
 
 export { countSupersededResults };

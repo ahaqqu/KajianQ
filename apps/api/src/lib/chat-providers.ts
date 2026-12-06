@@ -1,5 +1,6 @@
 import type { Decider, Provider } from "@app/rag-core";
 import { loadProviderConfig, resolveDecider, resolveRole, type ProviderConfig } from "@app/infra";
+import { decisionBenchRunPin } from "@app/kajianq-domain";
 
 /**
  * The chat composition root's provider roles, split out of the wiring so the store
@@ -34,10 +35,11 @@ export type ChatProviders = {
    * question, and the filter runs before the key check, so an unkeyed candidate
    * lands here too. */
   ineligibleKeys: readonly string[];
-  /** The decision role's ADR-0042 bench-adoption state from config: "provisional"
-   * while the committed bench report is pending (the aggregator migration ships
-   * the head provisional), "committed" once one passes for the serving head. The
-   * boot posture report names it — visibility at every boot, never silence. */
+  /** The decision role's **effective** ADR-0042 bench-adoption state: "committed"
+   * only while the role declares that state AND the pin it declares is the pin of
+   * the wording now shipping ("provisional" otherwise, the pending-report state
+   * included). The boot posture report names it — visibility at every boot, never
+   * silence. */
   benchAdoption: "provisional" | "committed";
 };
 
@@ -88,6 +90,9 @@ export function createProvidersFromEnv(
   // fallback. `personalData: true` because its claim spans are personal data.
   const decisionRole = resolveDecider(config, "decision", { env, personalData: true });
   for (const key of decisionRole.missingKeys) missing.add(key);
+  const declaredAdoption = config.roles.decision?.benchAdoption ?? "provisional";
+  const measuredPin = config.roles.decision?.benchPromptsSha256;
+  const currentPin = decisionBenchRunPin();
   return {
     router: resolve("cheap"),
     generator: resolve("generator"),
@@ -98,8 +103,12 @@ export function createProvidersFromEnv(
     embedder: resolve("embedder"),
     missingKeys: [...missing],
     ineligibleKeys: decisionRole.ineligibleKeys,
-    // ADR-0042's gate state from config; absent reads as provisional, so an
-    // unmarked decision role can never report itself adopted.
-    benchAdoption: config.roles.decision?.benchAdoption ?? "provisional",
+    // ADR-0042's committed state belongs to the wording it was measured on: the
+    // marker reports committed only while the role's current prompt identity
+    // hashes to the pin the committed report carried. A wording change flips this
+    // to provisional with no config edit, so the posture cannot claim a
+    // measurement no committed run covers.
+    benchAdoption:
+      declaredAdoption === "committed" && measuredPin === currentPin ? "committed" : "provisional",
   };
 }

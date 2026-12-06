@@ -8,15 +8,18 @@ import {
   type RunContextService,
 } from "@app/rag-core";
 import type { Stage } from "@app/contracts";
-import { citationClaimsIn, passagesByCitation } from "./chat-citation-claims";
+import {
+  citationClaimsIn,
+  passagesByCitation,
+  passagesForCitation,
+  type CitedPassage,
+} from "./chat-citation-claims";
 import { CITATION_CRITERIA, CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
 
 /**
  * Re-exported so the reviewer stage holds its two citation screens behind one
- * import surface (the agentic import cap allows five imports per file, and the
- * deterministic gate must stay first in the order). `chat-citation-validator`
- * remains the one owner of the comparison — this is an alias, not a second
- * implementation, exactly like the prompt module's own re-export surface.
+ * import surface (the import cap allows five per file, and the deterministic gate
+ * stays first in the order). An alias, not a second implementation.
  */
 export { validateCitations } from "./chat-citation-validator";
 
@@ -36,38 +39,51 @@ export { validateCitations } from "./chat-citation-validator";
  *     recorded calls (traceability rule 2);
  *  4. **fail-open**: anything short of an explicit all-items-cleared answer —
  *     a low or out-of-range score, a missing/unreadable answer, a vendor
- *     failure, or no items at all — returns `escalate`, i.e. the existing path.
+ *     failure, an item no retrieved passage grounds, or no items at all —
+ *     returns `escalate`, i.e. the existing path.
+ *
+ * A citation's item carries the passages it **stands on**, read through the gate's
+ * own grounding rule: every address the label declares, each passage with the
+ * address it was retrieved under, so the vendor weighs the declared addresses one
+ * by one. The question states the same rule at the address level — supported only
+ * if every declared address has a passage that supports the claim — because a
+ * state the question does not describe is one the model can read as its head
+ * alone. A citation whose addresses do not all carry text is unattestable and
+ * escalates with its own recorded reason.
  *
  * The trust property it protects: *an answer is never cleared by the decision
- * model alone.* The pre-gate can only ever **skip** the LLM reviewer when the
- * vendor affirmatively cleared every citation; every other outcome, including
- * every way the call can go wrong, keeps today's full review. The silent
- * failure this design exists to prevent is the reverse: a malformed or failed
- * decision response read as a pass, which would ship unreviewed answers with a
- * trace that looks clean.
+ * model alone.* The pre-gate only ever **skips** the LLM reviewer on an explicit
+ * all-items-cleared answer; every other outcome keeps the full review. The
+ * failure it guards against is the reverse: a malformed or failed response read
+ * as a pass.
  *
- * The question wording is the domain pack's (the same language-neutral
- * citation question the multilingual gate benchmarked — ADR-0042), so the
- * engine's `DecisionSpec` stays opaque protocol data.
+ * The question wording is the domain pack's (the language-neutral citation
+ * question the decision bench scores — ADR-0042), so the engine's `DecisionSpec`
+ * stays opaque protocol data.
  */
 
 /** The `decision` trace event's purpose label for this screen. */
 export const CITATION_SUPPORT_PURPOSE = "citation_support";
 
-/**
- * Per-citation Noul ≥ this value = supported (ADR-0042). Every citation
- * clearing it is what makes the draft reviewed-clean.
- */
+/** Per-citation Noul ≥ this value = supported (ADR-0042); every citation
+ * clearing it is what makes the draft reviewed-clean. */
 export const CITATION_SUPPORT_THRESHOLD = 0.5;
 
-/** One citation the pre-gate will judge: what was claimed, from which passage. */
+/** One citation the pre-gate will judge: what was claimed, and the text it stands on. */
 export type CitationPregateItem = {
   /** The normalized citation label (the item's identity in the request). */
   label: string;
   /** The draft's claim span carrying that citation. */
   claim: string;
-  /** The retrieved passage(s) the citation points at, verbatim. */
-  passage: string;
+  /**
+   * The retrieved passages the citation stands on, each with the address it was
+   * retrieved under: every address the label declares, in declared order, each
+   * address's passages in context order. **Empty means the pre-gate cannot attest
+   * the citation as written** — a declared address carries no usable text, never
+   * that the claim is supported; {@link unattestedLabels} names such items and the
+   * pre-gate escalates on them without a call.
+   */
+  passages: readonly CitedPassage[];
 };
 
 /** The pre-gate's verdict: the stage either skips its paid path or runs it. */
@@ -79,8 +95,8 @@ export function citationQuestionKey(index: number): string {
 }
 
 /**
- * A usable Noul answer: finite **and** within the seam's documented 0..1 range —
- * `5` would otherwise read as support and skip the paid reviewer.
+ * A usable Noul answer: finite **and** within the seam's 0..1 range — `5` would
+ * otherwise read as support and skip the paid reviewer.
  */
 export function isNoulScore(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && value <= 1;
@@ -88,13 +104,13 @@ export function isNoulScore(value: number): boolean {
 
 /**
  * Build the batched decision request for a draft, or `null` when the draft
- * carries no citation-shaped span at all (nothing to clear → no call, no
- * spend; the caller escalates).
+ * carries no citation-shaped span at all (nothing to clear → no call, no spend).
  *
- * One question per citation position, in the order the citations appear in the
- * draft, and the state carries each position's claim span and cited passage —
- * the vendor answers keyed by position, so a citation's score can never be
- * attributed to another citation.
+ * One question per citation position, in draft order, carrying the claim span and
+ * the passages it stands on — each named by the address it was retrieved under —
+ * so a score can never be attributed to another citation or another address. The
+ * passages are the text the citation's own label **stands on**, resolved through
+ * the gate's grounding rule.
  */
 export function planCitationPregate(input: {
   draft: string;
@@ -103,11 +119,11 @@ export function planCitationPregate(input: {
   const claims = citationClaimsIn(input.draft);
   if (claims.length === 0) return null;
 
-  const passages = passagesByCitation(input.chunks);
+  const byLabel = passagesByCitation(input.chunks);
   const items: CitationPregateItem[] = claims.map((claim) => ({
     label: claim.label,
     claim: claim.claim,
-    passage: (passages.get(claim.label) ?? []).join("\n\n"),
+    passages: passagesForCitation(claim.label, byLabel),
   }));
 
   const questions: Record<string, NoulQuestion> = {};
@@ -126,11 +142,22 @@ export function planCitationPregate(input: {
       // call (ADR-0043), so the seam can refuse a vendor that forbids it.
       personalData: true,
       state: {
-        citations: items.map(({ claim, passage }) => ({ claim, passage })),
+        citations: items.map(({ claim, passages }) => ({ claim, passages })),
       },
       questions,
     },
   };
+}
+
+/**
+ * The labels of the items the pre-gate cannot attest: no fully grounded passage
+ * set, so the screen has nothing to judge the claim against. That is not a low
+ * score — it is "nothing to clear against" — and {@link runCitationPregate}
+ * escalates on it before calling the vendor, so an incomplete passage set never
+ * reaches the vendor as evidence.
+ */
+export function unattestedLabels(items: readonly CitationPregateItem[]): string[] {
+  return items.filter((item) => item.passages.length === 0).map((item) => item.label);
 }
 
 /**
@@ -161,6 +188,27 @@ export function runCitationPregate(input: {
       stage: input.stage,
       kind: "decision",
       detail: { purpose, outcome: "escalate", reason: "no_items", threshold, items: [] },
+      at: input.run.now(),
+    });
+    return Effect.succeed({ kind: "escalate" });
+  }
+
+  // A citation standing on no fully grounded passage cannot be attested: the
+  // vendor would be shown part or none of it, and a score from that request could
+  // clear a draft nothing retrieved supports. Escalate before the call.
+  if (unattestedLabels(plan.items).length > 0) {
+    input.run.record({
+      stage: input.stage,
+      kind: "decision",
+      detail: {
+        purpose,
+        outcome: "escalate",
+        reason: "no_passage",
+        threshold,
+        // No call was made; `unattested` names the items with nothing to judge.
+        items: plan.items.map((item, index) => ({ index, key: item.label })),
+        unattested: unattestedLabels(plan.items),
+      },
       at: input.run.now(),
     });
     return Effect.succeed({ kind: "escalate" });

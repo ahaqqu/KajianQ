@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import type { ChatTraceChunk, ChatTraceReviewer } from "@app/contracts";
+import {
+  DECISION_ESCALATION_REASONS,
+  type ChatTraceChunk,
+  type ChatTraceReviewer,
+} from "@app/contracts";
 import { t, type Locale, type MessageKey } from "../../lib/i18n";
 import { MonoLabel } from "../ui";
 import { FlagButton } from "./FeedbackControls";
@@ -107,7 +111,9 @@ export function Step({ children }: { children: ReactNode }) {
  * derived: which way the screening call decided, why it escalated, the threshold
  * the outcome was computed against when the frame carries one, and how every
  * citation scored. An unscored citation reads as "not judged" — the pre-gate could
- * not judge it, and a zero would be a number it never produced.
+ * not judge it, and a zero would be a number it never produced. One the frame
+ * marks unattested reads as "no passage": the screen could not attest it, and
+ * that is why the whole call was skipped.
  */
 export function ReviewerSection({
   reviewer,
@@ -169,7 +175,12 @@ export function ReviewerSection({
                   data-testid="trace-reviewer-unscored"
                   className="ml-2 font-mono text-[11px] text-muted-foreground"
                 >
-                  {t(locale, "traceReviewerUnscored")}
+                  {t(
+                    locale,
+                    reviewer.unattested?.includes(item.key) === true
+                      ? "traceReviewerUnattested"
+                      : "traceReviewerUnscored",
+                  )}
                 </span>
               )}
             </li>
@@ -181,20 +192,21 @@ export function ReviewerSection({
 }
 
 /**
- * The event's escalation reason in the reader's language. The vocabulary is the
- * decision event's own; a value this copy has not learned yet renders verbatim
- * rather than disappearing. A Map, not an object literal: the reason is an opaque
- * string, and an object would resolve `__proto__`/`constructor` to inherited
- * members instead of reaching the verbatim fallback.
+ * The event's escalation reason in the reader's language. The key set is the
+ * contract's own closed vocabulary, so a reason added there fails the typecheck
+ * here until its copy exists. The lookup is an own-property test, not a
+ * truthiness read: the reason is an opaque string, and `__proto__`/`constructor`
+ * must reach the verbatim fallback rather than an inherited member.
  */
-const REVIEWER_REASON_KEYS = new Map<string, MessageKey>([
-  ["below_threshold", "traceReviewerReasonBelowThreshold"],
-  ["no_items", "traceReviewerReasonNoItems"],
-  ["malformed_answer", "traceReviewerReasonMalformedAnswer"],
-  ["vendor_failure", "traceReviewerReasonVendorFailure"],
-]);
+const REVIEWER_REASON_KEYS: Record<(typeof DECISION_ESCALATION_REASONS)[number], MessageKey> = {
+  below_threshold: "traceReviewerReasonBelowThreshold",
+  no_items: "traceReviewerReasonNoItems",
+  no_passage: "traceReviewerReasonNoPassage",
+  malformed_answer: "traceReviewerReasonMalformedAnswer",
+  vendor_failure: "traceReviewerReasonVendorFailure",
+};
 
 function reasonLabel(locale: Locale, reason: string): string {
-  const key = REVIEWER_REASON_KEYS.get(reason);
-  return key === undefined ? reason : t(locale, key);
+  if (!Object.hasOwn(REVIEWER_REASON_KEYS, reason)) return reason;
+  return t(locale, REVIEWER_REASON_KEYS[reason as keyof typeof REVIEWER_REASON_KEYS]);
 }

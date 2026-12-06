@@ -4,6 +4,7 @@ import { parseDecisionBenchFixture, type DecisionBenchPrompts } from "@app/contr
 import {
   DECISION_BENCH_PROMPTS,
   DECISION_BENCH_PROMPTS_IDENTITY,
+  CITATION_CRITERIA,
   CITATION_INSTRUCTIONS,
   RERANK_INSTRUCTIONS,
   RELEVANCE_CRITERIA,
@@ -70,11 +71,15 @@ describe("decision-bench fixture", () => {
     const identity = JSON.parse(DECISION_BENCH_PROMPTS_IDENTITY) as {
       relevance: { instructions: string };
       rerank: { instructions: string };
-      citation: { instructions: string };
+      citation: { instructions: string; criteria: { true: string; false: string } };
     };
     expect(identity.relevance.instructions).toBe(RELEVANCE_INSTRUCTIONS);
     expect(identity.rerank.instructions).toBe(RERANK_INSTRUCTIONS);
     expect(identity.citation.instructions).toBe(CITATION_INSTRUCTIONS);
+    // The bench template carries the criteria; the SystemOne noul wire sends the
+    // instruction text only, so the served rule lives in the instruction (the
+    // pre-gate test asserts what that wire receives).
+    expect(identity.citation.criteria).toEqual({ ...CITATION_CRITERIA });
     // A wording change must move the pin every run file carries — if the
     // identity ever stopped depending on a constant, runs would silently
     // share a stale pin.

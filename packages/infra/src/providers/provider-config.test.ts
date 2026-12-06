@@ -65,11 +65,14 @@ describe("provider config", () => {
     }
   });
 
-  it("carries the decision role's bench-adoption state (ADR-0042's committed posture)", () => {
+  it("carries the decision role's bench-adoption state and the wording pin it measured", () => {
     const config = loadProviderConfig();
     // The committed re-bench report flipped the marker; a re-bench that finds a
-    // better candidate flips it again. The boot posture report reads it.
+    // better candidate flips it again. The marker names the wording its evidence
+    // measured, and the boot posture reports it committed only while that pin is
+    // the pin of the wording now shipping.
     expect(config.roles.decision?.benchAdoption).toBe("committed");
+    expect(config.roles.decision?.benchPromptsSha256).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
   it("rejects an unknown bench-adoption value", () => {
