@@ -163,9 +163,9 @@ the two queries make it _visible_ if it happened by any other route.
    `SELECT pg_size_pretty(pg_database_size(current_database()));` through the
    tunnel — the sizing numbers future decisions read.
 3. **Golden Set smoke** (`bun run eval:smoke` against the serving URL +
-   tunnelled `DATABASE_URL`, or the `Staging` workflow dispatch): the
-   standing post-cutover health signal — **a red smoke is an incident, not a
-   flake**.
+   tunnelled `DATABASE_URL`, or a `Staging` run with `RUN_GOLDEN_SET_SMOKE`
+   enabled): the post-cutover health signal when it runs — **a red smoke is
+   an incident, not a flake**.
 4. **Retrieval recall re-baseline**: a recall number measured on the smaller
    store does not describe the widened one; record the new mean per run
    (the `Staging` workflow prints it; the eval ledger persists it).
