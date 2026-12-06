@@ -964,9 +964,10 @@ questions will fail on retrieval rather than on your configuration.
 
 Run the full `Staging` workflow (or push any non-docs commit to `main`). It
 deploys, then runs the ZAP baseline and Schemathesis fuzz against your live box.
-The Golden Set smoke is opt-in (`RUN_GOLDEN_SET_SMOKE`) because it spends
-provider tokens; when enabled it runs against the live box, and the DAST gates
-stay independent:
+The Golden Set smoke runs weekly on a schedule and is opt-in
+(`RUN_GOLDEN_SET_SMOKE`) on a push or dispatch because it spends provider
+tokens; when enabled it runs against the live box, and the DAST gates stay
+independent:
 
 | Check            | What it proves                                                                                                                                                                                                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
