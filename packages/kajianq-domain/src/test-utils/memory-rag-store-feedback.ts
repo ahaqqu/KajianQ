@@ -37,6 +37,20 @@ export type MemoryFeedbackState = {
   nextId: () => number;
 };
 
+/** The adapter's `DO UPDATE SET` list: the columns a repeat submission rewrites.
+ * Both upsert branches spread this one object, so a column added to the adapter's
+ * DO UPDATE has one place to land here instead of two literals that drift. */
+function upsertedRow(input: FeedbackInsert) {
+  return {
+    rating: input.rating,
+    freeText: input.freeText,
+    status: input.status ?? FEEDBACK_INITIAL_STATUS,
+    createdAt: Date.now(),
+    reviewedAt: null,
+    reviewReason: null,
+  };
+}
+
 export function memoryFeedbackMethods(
   state: MemoryFeedbackState,
 ): Pick<
@@ -61,31 +75,17 @@ export function memoryFeedbackMethods(
         // too, or a test that relies on reopen ordering pins the wrong behaviour.
         const key = (row: FeedbackInsert) =>
           `${row.userId}|${row.messageId}|${row.anchorType}|${row.anchorId ?? ""}|${row.category ?? ""}`;
+        const upserted = upsertedRow(input);
         for (const [id, row] of state.feedback) {
           if (key(row) === key(input)) {
-            state.feedback.set(id, {
-              ...row,
-              rating: input.rating,
-              freeText: input.freeText,
-              status: input.status ?? FEEDBACK_INITIAL_STATUS,
-              createdAt: Date.now(),
-              reviewedAt: null,
-              reviewReason: null,
-            });
+            state.feedback.set(id, { ...row, ...upserted });
             return id;
           }
         }
         // The production column is a uuid and the admin routes validate the shape
         // before the adapter sees it, so the double mints one too.
         const id = crypto.randomUUID();
-        state.feedback.set(id, {
-          ...input,
-          status: input.status ?? FEEDBACK_INITIAL_STATUS,
-          createdAt: Date.now(),
-          reviewedAt: null,
-          reviewReason: null,
-          id,
-        });
+        state.feedback.set(id, { ...input, ...upserted, id });
         return id;
       });
     },
@@ -136,7 +136,10 @@ export function memoryFeedbackMethods(
               (filter.rating === undefined || row.rating === filter.rating),
           )
           .map(queueRowOf)
-          .sort((a, b) => b.createdAt - a.createdAt);
+          // The adapter's ORDER BY: created_at DESC, id DESC. The id tiebreaker is
+          // what keeps equal stamps deterministic instead of falling back to Map
+          // insertion order, which the adapter does not guarantee.
+          .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
         return {
           rows: rows.slice(page.offset, page.offset + page.limit),
           total: rows.length,

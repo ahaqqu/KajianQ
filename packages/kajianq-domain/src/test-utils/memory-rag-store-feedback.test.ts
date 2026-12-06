@@ -22,9 +22,15 @@ afterEach(() => {
 
 const TRACE_MESSAGE_ID = "7b1a712f-3990-46ce-9964-4eb344a867c5";
 const TRACE_ROW_ID = "trace-row-1";
-/** Two instants far enough apart that a re-stamped `created_at` is visible. */
-const FIRST_REPORT_MS = 1_700_000_000_000;
-const REOPENED_REPORT_MS = FIRST_REPORT_MS + 60_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The reopen lands two days after the original report, so a 1-day window
+ * separates the two stamps instead of counting both. */
+const REOPENED_REPORT_MS = 1_700_000_000_000;
+const FIRST_REPORT_MS = REOPENED_REPORT_MS - 2 * DAY_MS;
+/** A second report between the two: newer than the original stamp, older than
+ * the reopened row, so queue order is observable in both directions. */
+const SECOND_REPORT_MS = REOPENED_REPORT_MS - 60 * 60 * 1000;
+const WINDOW_DAYS = 1;
 
 /** One assistant answer: a trace plus the chat row that points at it. */
 async function storeWithOneAnswer() {
@@ -69,11 +75,29 @@ describe("memory RagStore feedback upsert reopens a decided report", () => {
     expect(decided?.status).toBe("rejected");
     expect(decided?.createdAt).toBe(FIRST_REPORT_MS);
 
+    // A second report on the same answer lands an hour before the reopen: newer
+    // than the original's stamp, so it leads the queue while that stamp is stale.
+    clock.mockReturnValue(SECOND_REPORT_MS);
+    const secondId = await Effect.runPromise(
+      store.insertFeedback({ ...input, anchorId: "vol. 3, p. 22", freeText: "another note" }),
+    );
+
+    // At the reopened instant the original stamp is two days old: a one-day window
+    // no longer counts it, and the second report sits ahead of it in the queue.
+    clock.mockReturnValue(REOPENED_REPORT_MS);
+    const summaryBefore = await Effect.runPromise(
+      store.adminFeedbackSummary({ status: "pending", windowDays: WINDOW_DAYS }),
+    );
+    expect(summaryBefore.reportedInWindow).toBe(1);
+    const queueBefore = await Effect.runPromise(
+      store.listAdminFeedback({}, { limit: 10, offset: 0 }),
+    );
+    expect(queueBefore.rows.map((row) => row.id)).toEqual([secondId, id]);
+
     // The same (user, answer, element) is reported again: the row keeps its id and
     // resurfaces for the next sweep, with no verdict left on it. The adapter also
     // re-stamps created_at, so the report returns to the front of the queue and
     // into the window count rather than keeping its original age.
-    clock.mockReturnValue(REOPENED_REPORT_MS);
     const again = await Effect.runPromise(
       store.insertFeedback({ ...input, freeText: "reported again" }),
     );
@@ -84,6 +108,17 @@ describe("memory RagStore feedback upsert reopens a decided report", () => {
     expect(reopened?.reviewReason).toBeNull();
     expect(reopened?.freeText).toBe("reported again");
     expect(reopened?.createdAt).toBe(REOPENED_REPORT_MS);
+
+    // The re-stamp is what restores both behaviours: the window counts the report
+    // again, and it sorts ahead of the row that was newer than its old stamp.
+    const summaryAfter = await Effect.runPromise(
+      store.adminFeedbackSummary({ status: "pending", windowDays: WINDOW_DAYS }),
+    );
+    expect(summaryAfter.reportedInWindow).toBe(2);
+    const queueAfter = await Effect.runPromise(
+      store.listAdminFeedback({}, { limit: 10, offset: 0 }),
+    );
+    expect(queueAfter.rows.map((row) => row.id)).toEqual([id, secondId]);
   });
 });
 
