@@ -182,6 +182,7 @@ export {
   CALLER_PRIORITY_K,
   ChunkRefSchema,
   CostRecordSchema,
+  DecisionDetailSchema,
   SEARCH_HITS_TRACE_LIMIT,
   StageSchema,
   TraceEventSchema,
