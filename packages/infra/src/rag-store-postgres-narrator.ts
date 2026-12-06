@@ -1,3 +1,4 @@
+export { postgresNarratorWriteMethods } from "./rag-store-postgres-narrator-write";
 import { Effect } from "effect";
 import type { RagStore } from "./rag-store";
 import {

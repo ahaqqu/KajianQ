@@ -269,28 +269,39 @@ is the single explicit exception and is visible in the invocation that ran.
 entry's, which reads the same `DATABASE_URL`). The authoritative template is
 `kajianq/env/api.env.example` in [ahaqqu/vps](https://github.com/ahaqqu/vps); the
 serving code binds `APP_ENV`, `DATABASE_URL`, `ALLOWED_ORIGINS`,
-`KAJIANQ_WEB_ROOT`, `SENTRY_DSN`, the provider keys (`OPENROUTER_API_KEY`,
-`DASHSCOPE_API_KEY`, `OLLAMA_API_KEY`), `PROVIDER_PROFILE`, the tuning knobs
+`KAJIANQ_WEB_ROOT`, `SENTRY_DSN`, the provider keys (`OLLAMA_API_KEY`,
+`GOOGLE_EMBEDDING_API_KEY`, and the optional `OPENROUTER_API_KEY` for the
+aggregator rows an operator may assign), the tuning knobs
 (`SCOPE_EXPANSION_CAP`, `NEIGHBOUR_EXPANSION_RADIUS`, `NEIGHBOUR_EXPANSION_CAP`,
 `LABEL_LOOKUP_CAP`, `CALLER_PRIORITY_K`, `CHAIN_EVIDENCE_CHILD_CAP`,
-`CHAIN_EVIDENCE_CHAIN_CAP`) and `ADMIN_PASSWORD`. One key is a chat-path
-precondition rather than optional under the default profile: `OPENROUTER_API_KEY`
-— the aggregator row (ADR-0069) carries the generator, the reviewer, the router,
-the embedder and the decision seam alike. Without it every serving stage fails
-with a typed error while `/v1/health` and anonymous minting stay green — so the
-deploy's smokes alone do not prove it is present.
+`CHAIN_EVIDENCE_CHAIN_CAP`) and `ADMIN_PASSWORD`. Two keys are serving
+preconditions: `OLLAMA_API_KEY` carries every chat role and the decision seam,
+and `GOOGLE_EMBEDDING_API_KEY` carries the embedder. Without the first, every
+chat stage fails with a typed error; without the second, retrieval cannot embed
+the user's sub-queries. `/v1/health` and anonymous minting stay green either
+way, so the deploy's smokes alone do not prove they are present. A third,
+optional key, `OPENROUTER_API_KEY`, enables the aggregator rows: without it the
+Models tab marks them key-missing and assigning one fails its calls, while the
+two defaults above keep serving.
 
-**The switchable chat profile (ADR-0059).** `PROVIDER_PROFILE` selects a named
-chain set from `models.json`; absent or `default` is the aggregator mix above.
-With `PROVIDER_PROFILE=ollama`, the generator, reviewer, reviewer-live and
-cheap chains re-head on Ollama Cloud and `OLLAMA_API_KEY` becomes the
-precondition in place of `OPENROUTER_API_KEY` for those roles (the embedder
-still rides the aggregator key). A missing `OLLAMA_API_KEY` under that profile
-fails each call with a typed error naming it — never a silent route back to
-the aggregator. Switch with `sudoedit /etc/kajianq/api.env` plus
-`sudo systemctl restart kajianq-api`; roll back by removing the
-`PROVIDER_PROFILE` line and restarting. Confirm which vendor answered from the
-answer trace's model identity.
+**Switching a role's model (ADR-0070).** Which provider and model each role
+serves is deployment state, not an environment value: the catalog
+(`models.json`) is the reviewed allowlist, and the per-role assignment lives in
+Postgres and is edited on the admin surface's Models tab. A save applies to the
+next request in every instance — no restart, no deploy. `PROVIDER_PROFILE` is
+read by offline CLIs and benches only; serving ignores it, so a leftover value
+on the box changes nothing. The picker lists the reviewed entries — Ollama
+Cloud's chat and decision models, the direct Google embedder, and OpenRouter's
+chat, embedding and decision rows — and a role may be moved to any of them and
+back; the default chains stay on Ollama Cloud and Google. Each row also has a
+**Test** button: it sends one small fixed call — a short prompt, one embedding,
+or one yes/no question, never user data — and reports whether that provider and
+model answered and how long it took. A test costs a few tokens, not an answer,
+and it is recorded in the admin access log. If a save is refused,
+the reason names the role and
+the catalog key (for example, a model that cannot do what the role buys, or a
+vendor that does not permit personal data) and nothing is written. Confirm which
+vendor answered from the answer trace's model identity.
 
 `KAJIANQ_WEB_ROOT=/srv/kajianq/web` is load-bearing. The unit's
 `WorkingDirectory` is `/srv/kajianq/api`, so the code's inline default, the
@@ -336,10 +347,11 @@ deployment is provisioned (ADR-0044 decision 2; deferred 2026-10-03).
 
 **Repository level — the reader-less entries:**
 
-| Kind   | Name                 | Note                                          |
-| ------ | -------------------- | --------------------------------------------- |
-| var    | `PROD_URL`           | legacy, the same origin; no workflow reads it |
-| secret | `OPENROUTER_API_KEY` | no workflow job reads them                    |
+| Kind   | Name               | Note                                          |
+| ------ | ------------------ | --------------------------------------------- |
+| var    | `PROD_URL`         | legacy, the same origin; no workflow reads it |
+| secret | `DEEPSEEK_API_KEY` | retired provider key; no workflow reads it    |
+| secret | `GEMINI_API_KEY`   | retired provider key; no workflow reads it    |
 
 **The deploy key's name is load-bearing; its value is not.** The deploy job
 receives `VPS_DEPLOY_SSH_KEY` through `staging.yml`'s caller job, and a job that

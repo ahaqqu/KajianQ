@@ -5,15 +5,16 @@
  *
  *   bun run provider:smoke
  *
- * Vendors whose api-key env (OPENROUTER_API_KEY, DASHSCOPE_API_KEY)
- * is absent are reported NOT RUN and do
- * NOT fail the script — CI stays green before the keys exist. A keyed vendor
- * that fails its call exits non-zero. NOTE: the role drill intentionally makes
- * real (billable) API calls when keys are present.
+ * Vendors whose api-key env (OLLAMA_API_KEY, GOOGLE_EMBEDDING_API_KEY,
+ * OPENROUTER_API_KEY) is
+ * absent are reported NOT RUN and do NOT fail the script — CI stays green before
+ * the keys exist. A keyed vendor that fails its call exits non-zero. NOTE: the
+ * role drill intentionally makes real (billable) API calls when keys are present.
  *
- * The chains are the deployment's: `PROVIDER_PROFILE` selects the same profile
- * the API serves, and an unknown value fails here naming it (an operator tool
- * must not report the default chains while production serves another).
+ * The chains are the catalog's default chains. Serving may hold a different
+ * per-role assignment in its store (ADR-0070); this CLI does not read it, so a
+ * drill here proves the catalog entries and the deployment's keys, not the
+ * assignment an operator saved.
  *
  * Also drills the cheap-tier fallback chain (spec §3.4): the first cheap
  * candidate is forced to fail (synthetic 429) and the chain must answer
@@ -23,11 +24,10 @@
 import { Effect } from "effect";
 import { loadProviderConfig, parseCandidateKey, resolveRole } from "../src/index";
 
-const config = loadProviderConfig(process.env.PROVIDER_PROFILE);
+const config = loadProviderConfig();
 
 const SMOKED_ROLES = [
   { role: "generator", call: "generate" },
-  { role: "translation", call: "generate" },
   { role: "cheap", call: "generate" },
   { role: "embedder", call: "embed" },
   { role: "reviewer", call: "generate" },

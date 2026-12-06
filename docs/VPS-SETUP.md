@@ -435,41 +435,39 @@ credentials, origin, provider keys); `APP_ENV` is not one of them — production
 arrives as a new decision and a new host (ADR-0044's revisit trigger for a second host),
 never an edit here.
 
-The chat path's **hard preconditions depend on the selected provider profile**
-(ADR-0059); the embedder rides the aggregator key either way:
+The chat path's **hard preconditions** (ADR-0070) are two keys:
 
-- `default` (or no `PROVIDER_PROFILE`): `OPENROUTER_API_KEY` — the aggregator
-  row (ADR-0069) carries the generator/router head, the reviewer and the
-  embedder
-- `ollama`: `OLLAMA_API_KEY` — the generator/router head, the reviewer and the
-  live reviewer; a missing key fails each such call with a typed provider error
-  naming `OLLAMA_API_KEY`, never a silent route back to the aggregator
-- both: `OPENROUTER_API_KEY` — the embedder head
+- `OLLAMA_API_KEY` — every chat role (generator, cheap router, reviewer,
+  reviewer-live) and the decision seam (the citation pre-gate and the retrieval
+  rerank). A missing key fails each such call with a typed provider error naming
+  it, never a silent route to another vendor.
+- `GOOGLE_EMBEDDING_API_KEY` — the embedder. Without it retrieval cannot embed
+  the user's sub-queries, and the embedder cannot switch to another model
+  without a re-embed, so this is a precondition rather than a preference.
 
-Without the profile's key, a chat question fails its embedder, generator or
-reviewer stage with a typed error while `/v1/health` and anonymous session
-minting stay green — so the deploy smokes alone will not tell you they are
-missing. Set them before you deploy.
+A third key is **optional by design**: `OPENROUTER_API_KEY` enables the
+aggregator rows in the catalog. Nothing spends there unless an operator assigns
+a role to one; with the key absent the Models tab marks those rows
+key-missing, and assigning one anyway fails its calls with a typed error. Keep
+it bound if you want the aggregator as a switchable alternative, drop it if you
+do not.
 
-**Switching the chat vendor on the box.** `PROVIDER_PROFILE` selects a named
-chain set from `models.json`; the switch is configuration, not a code change:
+Without either required key, a chat question fails its stage with a typed error while
+`/v1/health` and anonymous session minting stay green — so the deploy smokes
+alone will not tell you they are missing. Set them before you deploy.
 
-```bash
-sudoedit /etc/kajianq/api.env   # add OLLAMA_API_KEY=<key> and PROVIDER_PROFILE=ollama
-sudo systemctl restart kajianq-api
-```
+**Switching a role's model.** Which provider and model each role serves is a
+per-role assignment in Postgres, edited on the admin surface's Models tab
+(ADR-0070) — no `api.env` edit and no restart. The catalog (`models.json`) is
+the reviewed allowlist, so the page chooses among reviewed entries only, and a
+save applies to the next request in every instance. `PROVIDER_PROFILE` is read
+by offline CLIs and benches, never by serving, so a leftover value on the box is
+inert.
 
-**Rolling back** is the single line removal:
-
-```bash
-sudoedit /etc/kajianq/api.env   # remove the PROVIDER_PROFILE line
-sudo systemctl restart kajianq-api
-```
-
-The `OLLAMA_API_KEY` line may stay; it is inert under the default profile. The
-default chains then serve exactly as before — no config JSON edit and no revert
-commit. Confirm which vendor answered from the answer trace's model identity,
-and from the startup `providers.posture` line's `missingKeys`.
+**Rolling back** is the same page's reset, which removes the assignment rows and
+restores the catalog defaults on the next request. Confirm which vendor
+answered from the answer trace's model identity, and from the startup
+`providers.posture` line's `missingKeys`.
 
 The serving process reports its provider posture **once at startup**, as a
 `providers.posture` line in `journalctl -u kajianq-api`:
@@ -477,18 +475,17 @@ The serving process reports its provider posture **once at startup**, as a
 - `reviewer: "wired"` / `"not_wired"` — whether the reviewer role resolved at
   all. `not_wired` means **every chat call answers 503** (the cross-vendor
   faithfulness check is mandatory, so the route fails closed), and
-  `missingKeys` names the env var to bind — normally `OPENROUTER_API_KEY`.
+  `missingKeys` names the env var to bind — normally `OLLAMA_API_KEY`.
 - `preGate: "active"` / `"not_wired"` — whether the reviewer pre-gate
-  (`OPENROUTER_API_KEY`, #168 / ADR-0042) is wired. `not_wired` means the reviewer
+  (`OLLAMA_API_KEY`, #168 / ADR-0042) is wired. `not_wired` means the reviewer
   runs on every answer, exactly as before adoption; it is fail-open, so
   nothing else will complain.
 - `decisionGate: "provisional"` / `"committed"` — the ADR-0042 bench gate's
   adoption state from config: `provisional` = the serving head is in place
-  pending the hand-run re-bench whose committed report adopts it (the
-  aggregator migration ships it so); `committed` = a committed report passed
-  for this head. Visibility only — it never gates the wiring.
-- `missingKeys` — the env var **names** whose keys were absent (including the
-  optional `DASHSCOPE_API_KEY`), i.e. which key to bind.
+  pending the hand-run re-bench whose committed report adopts it;
+  `committed` = a committed report passed for this head. Visibility only — it never gates the wiring.
+- `missingKeys` — the env var **names** whose keys were absent
+  (`OLLAMA_API_KEY`, `GOOGLE_EMBEDDING_API_KEY`), i.e. which key to bind.
 - `ineligibleKeys` — decision candidates the personal-data posture dropped
   (ADR-0043), keyed or not: `resolveDecider` filters on personal-data
   eligibility _before_ it checks the key, so an unkeyed ineligible candidate is
@@ -912,21 +909,19 @@ run that next.
 The engine is model-agnostic and the vendor/model selection is configuration, so
 you are not locked to any provider. What the default configuration expects:
 
-| Role                   | Default head                        | Key                  | Required?                                                   |
-| ---------------------- | ----------------------------------- | -------------------- | ----------------------------------------------------------- |
-| Embedder               | Gemini embedding via the aggregator | `OPENROUTER_API_KEY` | **Yes** — chat fails without it                             |
-| Generator + router     | DeepSeek via the aggregator         | `OPENROUTER_API_KEY` | **Yes** — shares the key above                              |
-| Reviewer               | DeepSeek via the aggregator         | `OPENROUTER_API_KEY` | **Yes** — shares the key above                              |
-| Decision seam          | Gemini Flash via the aggregator     | `OPENROUTER_API_KEY` | No — both adoptions fail open without it (ADR-0042)         |
-| Generator challenger   | DashScope                           | `DASHSCOPE_API_KEY`  | No                                                          |
-| Switchable chat vendor | Ollama Cloud                        | `OLLAMA_API_KEY`     | No under `default`; **Yes** under `PROVIDER_PROFILE=ollama` |
+| Role                   | Default head                   | Key                        | Required?                                           |
+| ---------------------- | ------------------------------ | -------------------------- | --------------------------------------------------- |
+| Generator + router     | DeepSeek / GLM on Ollama Cloud | `OLLAMA_API_KEY`           | **Yes** — chat fails without it                     |
+| Reviewer               | GLM on Ollama Cloud            | `OLLAMA_API_KEY`           | **Yes** — shares the key above                      |
+| Decision seam          | Clef on Ollama Cloud           | `OLLAMA_API_KEY`           | No — both adoptions fail open without it (ADR-0042) |
+| Embedder               | Gemini Embedding, direct       | `GOOGLE_EMBEDDING_API_KEY` | **Yes** — retrieval fails without it                |
+| Switchable alternative | OpenRouter listings            | `OPENROUTER_API_KEY`       | No — only used when a role is assigned to it        |
 
 Prices live in `packages/infra/src/providers/models.json`, per model, in
 micro-USD per million tokens, and every query's cost is recorded on its trace.
-Model choice per stage comes from configuration; there is no vendor name in any
-engine `.ts` file, enforced by the boundary gate. `PROVIDER_PROFILE` selects a
-named chain set ([ADR-0059](../adr/0059-chat-provider-profiles-and-ollama-cloud.md));
-the default chains, and the rollback, are the DeepSeek mix above.
+Model choice per stage is a per-role assignment edited on the admin surface
+([ADR-0070](../adr/0070-serving-model-assignment-in-the-admin-surface.md)); the
+catalog supplies the default chains above, and a reset restores them.
 
 **The paid-vs-free rule is a hard one.** Chat questions can reveal religious
 convictions, which is sensitive data. Personal data never routes through a

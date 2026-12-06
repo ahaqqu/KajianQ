@@ -87,26 +87,12 @@ vi.mock("../lib/chat-wiring", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/chat-wiring")>();
   return {
     ...actual,
-    // The mock overrides `buildChatWiring` itself.
-    buildChatWiring: () => {
-      const store = currentStore;
-      const providers = createStubChatProviders(currentOverrides);
-      return {
-        pipeline: {
-          routerProvider: counting("router", providers.routerProvider, spendCalls),
-          generatorProvider: counting("generator", providers.generatorProvider, spendCalls),
-          // The reviewer is non-optional; the stub passes, so the validator is what is probed.
-          reviewerProvider: counting("reviewer", providers.reviewerProvider, spendCalls),
-          reviewerDecider: providers.reviewerDecider,
-          rerankDecider: providers.rerankDecider,
-          embedder: counting("embedder", providers.embedder, spendCalls),
-          store,
-          bridge: runStoreEffect,
-        },
-        fullStore: store,
-        runStore: runStoreEffect,
-      };
-    },
+    // The mock overrides the two wiring entry points the route and the transcript
+    // route call. `buildChatWiringForStore` is the serving one: the route authenticates
+    // through the store-only wiring, then resolves the providers here.
+    buildChatWiring: () => wiringOfCurrentStore(),
+    buildChatWiringForStore: async () => wiringOfCurrentStore(),
+    buildChatWiringFromEnv: async () => wiringOfCurrentStore(),
     // The transcript route rehydrates through the store-only entry, so the
     // stream → history join is asserted against the same in-memory store.
     buildStoreWiring: () => ({
@@ -114,6 +100,26 @@ vi.mock("../lib/chat-wiring", async (importOriginal) => {
       runStore: runStoreEffect,
     }),
   };
+
+  function wiringOfCurrentStore() {
+    const store = currentStore;
+    const providers = createStubChatProviders(currentOverrides);
+    return {
+      pipeline: {
+        routerProvider: counting("router", providers.routerProvider, spendCalls),
+        generatorProvider: counting("generator", providers.generatorProvider, spendCalls),
+        // The reviewer is non-optional; the stub passes, so the validator is what is probed.
+        reviewerProvider: counting("reviewer", providers.reviewerProvider, spendCalls),
+        reviewerDecider: providers.reviewerDecider,
+        rerankDecider: providers.rerankDecider,
+        embedder: counting("embedder", providers.embedder, spendCalls),
+        store,
+        bridge: runStoreEffect,
+      },
+      fullStore: store,
+      runStore: runStoreEffect,
+    };
+  }
 });
 
 // The database client lives behind the RagStore adapter, so these tests never

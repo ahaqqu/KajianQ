@@ -24,7 +24,8 @@ every key; the serving process never reads this file). Three groups matter:
 | Variable                                                      | Why                                                                                                                                                                                          |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                | the store the pass writes to. Against the VPS: **an ssh tunnel** (§2.8 of the operations manual) with the URL at the **tunnel port** (`127.0.0.1:15433` locally, matching the CI convention) |
-| `OPENROUTER_API_KEY`                                          | the embedder and `cheap` roles' key — embeddings and parent-section summaries ride the aggregator row (`models.json`, ADR-0069)                                                              |
+| `OLLAMA_API_KEY`                                              | the chat roles' key — parent-section summaries ride the Ollama Cloud row (`models.json`, ADR-0070)                                                                                           |
+| `GOOGLE_EMBEDDING_API_KEY`                                    | the embedder's key — ingestion embeddings go directly to Gemini (paid terms, the corpus's own model and dimensions; ADR-0070)                                                                |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | the raw-source archive and the snapshot dumps (ADR-0038). Absent ⇒ the pass reports `archiveStored: false` and the ADR-0038 provenance precondition fails                                    |
 
 Verify each before spending:

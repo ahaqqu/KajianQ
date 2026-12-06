@@ -1,10 +1,12 @@
 import {
+  applyRoleChains,
   createLogger,
   loadProviderConfig,
   modelConfigDrift,
   modelConfigDriftEmpty,
   modelConfigEntries,
   ProviderConfigError,
+  roleChainsFromAssignments,
   type Logger,
   type ModelConfigDrift,
   type ProviderConfig,
@@ -15,7 +17,11 @@ import { ChatConfigError, createRagStoreFromEnv } from "./chat-wiring";
 
 /**
  * The boot-time `model_configs` sync (ADR-0022 decision 3): make the mirror equal the
- * derived provider config before the process serves, and check it.
+ * effective provider config before the process serves, and check it.
+ *
+ * "Effective" means the catalog with the deployment's stored role assignment applied
+ * (ADR-0070), so the rows the admin detail reads name the models that can actually
+ * answer — not the catalog defaults the deployment may have replaced.
  *
  * The result is reported, never thrown on a store fault: a database that is briefly
  * unreachable must not turn a provider-config boot into a crash loop, and the admin
@@ -37,7 +43,8 @@ export type ModelConfigSyncResult = {
 };
 
 export type ModelConfigSyncDeps = {
-  /** The effective config; defaults to the checked-in config with this env's profile. */
+  /** The effective config; defaults to the store's assignment over the checked-in
+   * catalog. */
   config?: ProviderConfig;
   createStore?: (env: Record<string, string | undefined>) => RagStore;
   runStore?: typeof runStoreEffect;
@@ -48,30 +55,23 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** The catalog defaults, or the stored assignment applied over them. Exported so the
+ * serving wiring and the admin mirror read the same value the boot sync writes. */
+export async function effectiveProviderConfig(
+  store: RagStore,
+  runStore: typeof runStoreEffect = runStoreEffect,
+): Promise<ProviderConfig> {
+  const rows = await runStore(store.listModelRoleAssignments());
+  if (rows.length === 0) return loadProviderConfig();
+  return applyRoleChains(loadProviderConfig(), roleChainsFromAssignments(rows));
+}
+
 export async function syncModelConfigMirror(
   env: Record<string, string | undefined>,
   deps: ModelConfigSyncDeps = {},
 ): Promise<ModelConfigSyncResult> {
   const logger = deps.logger ?? createLogger({ service: "api", route: "bootstrap" });
-  const config = (() => {
-    try {
-      return deps.config ?? loadProviderConfig(env.PROVIDER_PROFILE);
-    } catch (err) {
-      if (!(err instanceof ProviderConfigError)) throw err;
-      logger.error("model_config.sync_failed", { reason: "config", error: messageOf(err) });
-      return null;
-    }
-  })();
-  if (config === null) return { ok: false, skipped: false, synced: 0, drift: null };
-
-  let entries;
-  try {
-    entries = modelConfigEntries(config);
-  } catch (err) {
-    if (!(err instanceof ProviderConfigError)) throw err;
-    logger.error("model_config.sync_failed", { reason: "derive", error: messageOf(err) });
-    return { ok: false, skipped: false, synced: 0, drift: null };
-  }
+  const runStore = deps.runStore ?? runStoreEffect;
 
   let store: RagStore;
   try {
@@ -84,7 +84,31 @@ export async function syncModelConfigMirror(
     throw err;
   }
 
-  const runStore = deps.runStore ?? runStoreEffect;
+  let config: ProviderConfig;
+  if (deps.config !== undefined) {
+    config = deps.config;
+  } else {
+    try {
+      config = await effectiveProviderConfig(store, runStore);
+    } catch (err) {
+      // A malformed assignment is a config fault; a store that cannot answer is an
+      // availability fault. Both are reported and neither crashes the boot, but the
+      // reason names which one an operator has to fix.
+      const reason = err instanceof ProviderConfigError ? "config" : "store";
+      logger.error("model_config.sync_failed", { reason, error: messageOf(err) });
+      return { ok: false, skipped: false, synced: 0, drift: null };
+    }
+  }
+
+  let entries;
+  try {
+    entries = modelConfigEntries(config);
+  } catch (err) {
+    if (!(err instanceof ProviderConfigError)) throw err;
+    logger.error("model_config.sync_failed", { reason: "derive", error: messageOf(err) });
+    return { ok: false, skipped: false, synced: 0, drift: null };
+  }
+
   try {
     await runStore(store.syncModelConfigs(entries));
     const rows = await runStore(store.listModelConfigs());

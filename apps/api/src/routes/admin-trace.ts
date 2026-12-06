@@ -1,5 +1,5 @@
 import { adminTracePayload } from "../lib/admin-detail";
-import { readModelConfigMirror } from "../lib/admin-model-config";
+import { readMirrorForTrace } from "../lib/admin-model-config";
 import { traceReadPlan } from "../lib/admin-query";
 import { withAdminRead } from "../lib/admin-route";
 import { newRouter } from "../lib/guard";
@@ -29,10 +29,7 @@ export const adminTraceRoutes = newRouter()
   .get("/traces/:id", async (c): Promise<Response> => {
     const context = await withAdminRead(c, "traces.detail", () => traceReadPlan(c.req.param("id")));
     if (context instanceof Response) return context;
-    const mirror = await readModelConfigMirror({
-      profile: c.env.PROVIDER_PROFILE,
-      list: () => context.store.runStore(context.store.fullStore.listModelConfigs()),
-    });
+    const mirror = await readMirrorForTrace(context.store);
     if (mirror.kind !== "current") {
       // Counts, never row payloads: the log names how far the mirror is from the
       // config without copying the config's prices into the log stream.

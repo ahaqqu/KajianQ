@@ -93,7 +93,7 @@ function facts(overrides: Partial<StudyFacts> = {}): StudyFacts {
       model: "qwen3.7-flash",
       keyPresent: false,
       keySource: "absent",
-      keyDetail: "DASHSCOPE_API_KEY unset",
+      keyDetail: "OLLAMA_API_KEY unset",
       price: { inputUsdPerMTok: 0.03, outputUsdPerMTok: 0.13 },
       ran: false,
       stopReason: "not-requested",

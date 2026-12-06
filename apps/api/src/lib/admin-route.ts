@@ -5,12 +5,13 @@ import {
   type Logger,
 } from "@app/infra";
 import type { Context } from "hono";
-import { adminGuard, adminUnauthorized, type AdminSessionClaims } from "./admin-auth";
+import { adminGuard, adminUnauthorized, csrfMatches, sameOrigin } from "./admin-auth";
 import { buildStoreWiring, wiringOr503, type StoreWiring } from "./chat-wiring";
 import type { ApiEnv } from "../env";
 
 /**
- * The one entry every admin read takes before it may serve anything (ADR-0064).
+ * The one entry every admin request takes before it may serve or change anything
+ * (ADR-0064, ADR-0070).
  *
  * Order matters and is the invariant:
  *
@@ -27,7 +28,16 @@ import type { ApiEnv } from "../env";
  *  4. **log before serving** — a read that cannot be recorded is not served. The
  *     access log is the accountability evidence for reading chat content, so a
  *     failed write fails closed with a 503 that carries no content.
+ *
+ * The write path adds the two controls every state change carries: the request's
+ * Origin must be the deployment's, and it must echo the CSRF token from its cookie.
+ * Its audit row is written before the change, so an attempted change is evidence even
+ * when the change itself fails.
  */
+/** The request context type both admin halves take. Exported so the write module does
+ * not import the API bindings separately. */
+export type AdminContext = Context<ApiEnv>;
+
 export type AdminReadContext<T> = {
   actor: string;
   store: StoreWiring;
@@ -51,11 +61,14 @@ export type AdminReadPlan<T> =
   | { summary: AdminAccessSummary; read: T }
   | { refuse: { status: 400 | 404; error: string } };
 
-export async function withAdminRead<T>(
+/** The guard-and-store half every admin route shares: identity, a live session, and a
+ * built store, or the response that ends the request. Exported for the write module. */
+export type AdminBase = { identity: { actor: string }; wiring: StoreWiring; logger: Logger };
+
+export async function liveAdminRequest(
   c: Context<ApiEnv>,
   route: AdminAccessRoute,
-  resolve: () => AdminReadPlan<T>,
-): Promise<AdminReadContext<T> | Response> {
+): Promise<AdminBase | Response> {
   const identity = await adminGuard(c, c.env);
   if (identity instanceof Response) return identity;
 
@@ -82,33 +95,54 @@ export async function withAdminRead<T>(
     return c.json({ error: "admin_unavailable" }, 503);
   }
   if (revoked) return adminUnauthorized(c);
+  return { identity, wiring: wiring.wiring, logger };
+}
 
-  const resolved = resolve();
-  if ("refuse" in resolved) return c.json({ error: resolved.refuse.error }, resolved.refuse.status);
-
+/** Append the access record, or answer the 503 that keeps the operation from happening
+ * unrecorded. The error is logged by its message only: the summary holds no content. */
+export async function recordOrRefuse(
+  c: Context<ApiEnv>,
+  base: AdminBase,
+  route: AdminAccessRoute,
+  summary: AdminAccessSummary,
+): Promise<Response | null> {
   try {
-    await runStore(
-      fullStore.recordAdminAccess({
-        actor: identity.actor,
+    await base.wiring.runStore(
+      base.wiring.fullStore.recordAdminAccess({
+        actor: base.identity.actor,
         route,
-        summary: resolved.summary,
+        summary,
       }),
     );
+    return null;
   } catch (err) {
-    // No content is served on a failed audit write. The error is logged by its
-    // message only: the summary holds no content in the first place.
-    logger.error("admin.access_log_failed", {
+    base.logger.error("admin.access_log_failed", {
       route,
       error: err instanceof Error ? err.message : String(err),
     });
     return c.json({ error: "admin_unavailable" }, 503);
   }
+}
+
+export async function withAdminRead<T>(
+  c: Context<ApiEnv>,
+  route: AdminAccessRoute,
+  resolve: () => AdminReadPlan<T>,
+): Promise<AdminReadContext<T> | Response> {
+  const base = await liveAdminRequest(c, route);
+  if (base instanceof Response) return base;
+
+  const resolved = resolve();
+  if ("refuse" in resolved) return c.json({ error: resolved.refuse.error }, resolved.refuse.status);
+
+  const refused = await recordOrRefuse(c, base, route, resolved.summary);
+  if (refused !== null) return refused;
   return {
-    actor: identity.actor,
-    store: wiring.wiring,
+    actor: base.identity.actor,
+    store: base.wiring,
     read: resolved.read,
-    log: logger,
-    warn: (msg, fields) => logger.warn(msg, fields),
+    log: base.logger,
+    warn: (msg, fields) => base.logger.warn(msg, fields),
   };
 }
 
@@ -122,7 +156,7 @@ export async function withAdminRead<T>(
  * environment and the denylist's store from that one source (`c.env`), so a helper
  * cannot verify against one environment and ask another environment's store.
  */
-export async function adminSessionActive(c: Context<ApiEnv>): Promise<boolean> {
+export async function adminSessionActive(c: AdminContext): Promise<boolean> {
   const identity = await liveAdminSession(c);
   return identity !== null;
 }
@@ -134,7 +168,7 @@ export async function adminSessionActive(c: Context<ApiEnv>): Promise<boolean> {
  * did not happen. An absent, expired, forged or already-revoked token has nothing to
  * revoke and reads as a completed sign-out.
  */
-export async function revokePresentedSession(c: Context<ApiEnv>): Promise<boolean> {
+export async function revokePresentedSession(c: AdminContext): Promise<boolean> {
   // `adminGuard` is the module's one cookie reader; its 401 for a miss is discarded
   // because a logout with no valid token is still a successful logout.
   const identity = await adminGuard(c, c.env);
@@ -155,7 +189,7 @@ export async function revokePresentedSession(c: Context<ApiEnv>): Promise<boolea
 
 /** Verify the token, then ask the denylist. `null` covers every miss, including a
  * revocation store that cannot answer. */
-async function liveAdminSession(c: Context<ApiEnv>): Promise<AdminSessionClaims | null> {
+async function liveAdminSession(c: AdminContext): Promise<AdminBase["identity"] | null> {
   const identity = await adminGuard(c, c.env);
   if (identity instanceof Response) return null;
   try {

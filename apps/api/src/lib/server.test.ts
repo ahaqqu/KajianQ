@@ -13,27 +13,27 @@ describe("bindingsFromEnv", () => {
     const bindings = bindingsFromEnv({
       APP_ENV: "production",
       DATABASE_URL: "postgres://u:p@127.0.0.1:5432/kajianq",
-      OPENROUTER_API_KEY: "sk-openrouter",
+      OLLAMA_API_KEY: "ollama-key",
       SENTRY_DSN: "https://key@o0.ingest.sentry.io/1",
     });
     expect(bindings.APP_ENV).toBe("production");
     expect(bindings.DATABASE_URL).toBe("postgres://u:p@127.0.0.1:5432/kajianq");
-    expect(bindings.OPENROUTER_API_KEY).toBe("sk-openrouter");
+    expect(bindings.OLLAMA_API_KEY).toBe("ollama-key");
     expect(bindings.SENTRY_DSN).toBe("https://key@o0.ingest.sentry.io/1");
   });
 
   it("omits an absent key rather than binding an empty string", () => {
     const bindings = bindingsFromEnv({ APP_ENV: "staging" });
-    expect("OPENROUTER_API_KEY" in bindings).toBe(false);
+    expect("OLLAMA_API_KEY" in bindings).toBe(false);
     expect("DATABASE_URL" in bindings).toBe(false);
     expect(bindings.APP_ENV).toBe("staging");
   });
 
   it("treats an empty value as absent", () => {
-    // A systemd EnvironmentFile line like `OPENROUTER_API_KEY=` yields an empty
+    // A systemd EnvironmentFile line like `OLLAMA_API_KEY=` yields an empty
     // string; that must mean "not configured", not "configured as nothing".
-    const bindings = bindingsFromEnv({ OPENROUTER_API_KEY: "" });
-    expect("OPENROUTER_API_KEY" in bindings).toBe(false);
+    const bindings = bindingsFromEnv({ OLLAMA_API_KEY: "" });
+    expect("OLLAMA_API_KEY" in bindings).toBe(false);
   });
 
   it("always supplies an ASSETS handle (the SPA catch-all needs one)", () => {
@@ -108,10 +108,10 @@ describe("reportProviderPosture — the boot ops report (#226)", () => {
 
   it("names an absent decision key and states the pre-gate is not wired", async () => {
     const key = await decisionKeyEnv();
-    // A non-serving key (the translation role's) is bound and secret; the serving
-    // aggregator key — the decision role's key too, since ADR-0069 — is absent. The
-    // report must name the var to bind and state the pre-gate is not wired.
-    const { lines, fields } = emit(createProvidersFromEnv({ DASHSCOPE_API_KEY: SECRET }));
+    // A different serving key (the embedder's) is bound and secret; the chat key the
+    // decision role shares is absent. The report must name the var to bind and state
+    // the pre-gate is not wired.
+    const { lines, fields } = emit(createProvidersFromEnv({ GOOGLE_EMBEDDING_API_KEY: SECRET }));
     expect(fields["preGate"]).toBe("not_wired");
     expect(String(fields["missingKeys"])).toContain(key);
     expect(fields["ineligibleKeys"]).toBe("none");
@@ -187,7 +187,7 @@ describe("reportProviderPosture — the boot ops report (#226)", () => {
     const key = await decisionKeyEnv();
     // Fully bound: both surfaces are empty, and the report must still not echo a value.
     const { lines, fields } = emit(
-      createProvidersFromEnv({ DASHSCOPE_API_KEY: SECRET, [key]: SECRET }),
+      createProvidersFromEnv({ GOOGLE_EMBEDDING_API_KEY: SECRET, [key]: SECRET }),
     );
     // Load-bearing: an unkeyed chat-role candidate in the checked-in config must fail
     // this test rather than silently weaken the posture it claims.
@@ -210,13 +210,13 @@ describe("reportProviderPosture — the boot ops report (#226)", () => {
     const previousBun = globals.Bun;
     globals.Bun = { serve };
     try {
-      const { stop } = serveApi({
+      const { stop } = await serveApi({
         api: { fetch: () => new Response("ok") } as unknown as Parameters<
           typeof serveApi
         >[0]["api"],
         hostname: "127.0.0.1",
         port: 0,
-        env: { OPENROUTER_API_KEY: SECRET },
+        env: { OLLAMA_API_KEY: SECRET, GOOGLE_EMBEDDING_API_KEY: SECRET },
       });
       expect(serve).toHaveBeenCalledTimes(1);
       await stop();
@@ -238,7 +238,7 @@ describe("reportProviderPosture — the boot ops report (#226)", () => {
     expect(logged.join("\n")).not.toContain(SECRET);
   });
 
-  it("resolves the provider posture before the socket binds", () => {
+  it("resolves the provider posture before the socket binds", async () => {
     // A config fault must exit the boot before `Bun.serve`: a bound-then-closed
     // socket plus a systemd restart loop is a worse failure than a clean throw.
     const serve = vi.fn(() => ({ stop: async () => {} }));
@@ -246,16 +246,19 @@ describe("reportProviderPosture — the boot ops report (#226)", () => {
     const previousBun = globals.Bun;
     globals.Bun = { serve };
     try {
-      expect(() =>
+      await expect(
         serveApi({
           api: { fetch: () => new Response("ok") } as unknown as Parameters<
             typeof serveApi
           >[0]["api"],
           hostname: "127.0.0.1",
           port: 0,
-          env: { PROVIDER_PROFILE: "olama" },
+          env: {},
+          resolveConfig: async () => {
+            throw new ProviderConfigError("bad assignment");
+          },
         }),
-      ).toThrow(ProviderConfigError);
+      ).rejects.toThrow(ProviderConfigError);
       expect(serve).not.toHaveBeenCalled();
     } finally {
       globals.Bun = previousBun;

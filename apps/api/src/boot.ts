@@ -20,7 +20,7 @@ import { serveApi } from "./lib/server";
 
 export type StartApiDeps = {
   sync?: (env: Record<string, string | undefined>) => Promise<unknown>;
-  serve?: () => BootHandle;
+  serve?: () => BootHandle | Promise<BootHandle>;
   logger?: Logger;
   timeoutMs?: number;
 };

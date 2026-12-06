@@ -1,52 +1,82 @@
 {
-  "$comment": "Provider config \u2014 the single source of truth for the ADR-0009 vendor allowlist: endpoints, model ids, api-key env names, prices per MTok, per-role fallback chains (ADR-0022), and the named role-chain profiles selected by PROVIDER_PROFILE (ADR-0059). The default profile is the base `roles` block and is deliberately NOT declared here: a non-empty `default` entry is a load-time config fault, since the loader returns the base roles before consulting it. Vendor data lives ONLY here (and the model_configs DB mirror); no .ts file in the engine may name a vendor \u2014 the boundary gate enforces it by scanning .ts and not .json. Prices are micro-USD per MTok (1 USD = 1e6 micro-USD, so a $0.50/MTok input price is 500000), PR-reviewed like any model decision. Defaults from SPECS.md \u00a73.4 (2026-08).",
+  "$comment": "Provider catalog — the single source of truth for the ADR-0009 vendor allowlist: endpoints, model ids, api-key env names, prices per MTok, each role's capability and default fallback chain, and the named role-chain profiles selected by PROVIDER_PROFILE for benchmarks. Serving does NOT read a profile: it reads the deployment's per-role assignment from the store (ADR-0070), seeded from the `roles` block below, and edits it through the admin surface. Vendor data lives ONLY here (and the model_configs DB mirror); no .ts file in the engine may name a vendor — the boundary gate enforces it by scanning .ts and not .json. Prices are micro-USD per MTok (1 USD = 1e6 micro-USD, so a $0.50/MTok input price is 500000), PR-reviewed like any model decision.",
   "vendors": {
+    "ollama-cloud": {
+      "$comment": "Ollama Cloud Pro on paid terms — OpenAI-compatible chat at /v1, so the existing chat-completions adapter serves it with no new adapter. Terms promise zero data retention, never logged, never trained on; NO signed DPA is on file — the owner accepted that basis for personal data, and the register (docs/GDPR-ARTICLE-30-RECORD.md \\u00a78) and ADR-0070 state the absence rather than implying an agreement. Prices are the vendor's published peak rates; off-peak halves them, so the peak rate is recorded and a cost line never understates the invoice. Cloud models do not enforce structured outputs, so no row here advertises `decide`: the decision seam rides the typed System One wire below.",
+      "baseUrl": "https://ollama.com/v1",
+      "apiKeyEnv": "OLLAMA_API_KEY",
+      "protocol": "chat-completions",
+      "freeTier": false,
+      "personalDataAllowed": true,
+      "models": {
+        "deepseek-v4.1-flash": {
+          "$comment": "The generator head and cheap-tier tail: $0.30 in / $1.20 out per MTok at peak.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 300000,
+            "out": 1200000
+          }
+        },
+        "glm-5.3-flash": {
+          "$comment": "The cheap-tier head, the reviewer and the ingest summarizer: $0.15 in / $0.50 out per MTok, a different model family from the generator so the faithfulness review is not self-review.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 150000,
+            "out": 500000
+          }
+        },
+        "glm-5.3": {
+          "$comment": "The full-size sibling for an operator who wants a stronger reviewer or generator: $1.40 in / $4.40 out per MTok.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 1400000,
+            "out": 4400000
+          }
+        },
+        "kimi-k2.6": {
+          "$comment": "Long-context option for a stronger reviewer or generator: $0.95 in / $4.00 out per MTok.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 950000,
+            "out": 4000000
+          }
+        },
+        "gpt-oss:120b": {
+          "$comment": "Benchmark candidate and operator option: $0.15 in / $0.60 out per MTok.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 150000,
+            "out": 600000
+          }
+        },
+        "gpt-oss:20b": {
+          "$comment": "The cheapest chat-capable row, for a cheap tier traded down for cost: $0.07 in / $0.30 out per MTok.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 70000,
+            "out": 300000
+          }
+        },
+        "gemma4:31b": {
+          "$comment": "Benchmark candidate: $0.14 in / $0.40 out per MTok.",
+          "capabilities": ["generate", "stream"],
+          "priceMicroUsdPerMTok": {
+            "in": 140000,
+            "out": 400000
+          }
+        }
+      }
+    },
     "openrouter": {
-      "$comment": "ADR-0069: OpenAI-compatible aggregator at /v1 \u2014 chat completions, embeddings, and the decision seam of ADR-0042 (both transports: the chat wire's response_format json_schema strict beta and the typed decisions wire) all ride one key. Paid prepaid-credit terms under the aggregator's published DPA, accepted by the owner 2026-11-14 with zero-retention enabled (dated record: docs/GDPR-ARTICLE-30-RECORD.md \u00a78). Listed prices below are the adopted listings at migration; the aggregator routes per request across upstream endpoints, so some models carry a listing spread \u2014 the recorded price names the adopted listing, and an off-listing answer over- or under-records visibly on the trace.",
+      "$comment": "OpenRouter — the paid, DPA-covered aggregator (ADR-0069), kept in the catalog as a switchable vendor and deliberately NOT in any default chain: its credits are the constraint the migration off it answered (ADR-0070). Selecting it for a role is an operator action through the admin surface, and the row's prices are the adopted listings, so an off-listing answer over- or under-records visibly on the trace. Zero-retention is enabled on the account (training opted out); the register records the dated owner acceptance of its published DPA (docs/GDPR-ARTICLE-30-RECORD.md \u00a78).",
       "baseUrl": "https://openrouter.ai/api/v1",
       "apiKeyEnv": "OPENROUTER_API_KEY",
       "protocol": "chat-completions",
       "freeTier": false,
       "personalDataAllowed": true,
       "models": {
-        "google/gemini-embedding-001": {
-          "$comment": "The SAME Google model id the corpus was embedded with (ADR-0036 gate winner): the embedding space is the model's, so the stored vectors stay valid \u2014 no re-embed. The wire sends `dimensions: 1536`; the store rejects any other length loudly (CORPUS_EMBEDDING_DIM), so forwarding must be verified against the corpus before serving.",
-          "capabilities": ["embed"],
-          "dimensions": 1536,
-          "priceMicroUsdPerMTok": {
-            "in": 150000,
-            "out": 0
-          }
-        },
-        "google/gemini-embedding-2": {
-          "$comment": "Benchmark challenger for the embedder-candidates role \u2014 explicitly cross-lingual; embedding-space-incompatible with embedding-001, so adopting it is a clean-slate re-embed, never an upgrade.",
-          "capabilities": ["embed"],
-          "dimensions": 1536,
-          "priceMicroUsdPerMTok": {
-            "in": 200000,
-            "out": 0
-          }
-        },
-        "qwen/qwen3-embedding-8b": {
-          "$comment": "Benchmark challenger for the embedder-candidates role (RumaQ's gate measured 98.8% recall@1 at a fraction of embedding-001's cost): served on the embeddings wire (Nebius, one-call probe under benchmarks/embeddings/probes/). Embedding-space-incompatible with embedding-001 \u2014 native 4096 dims (MRL-adjustable) \u2014 so adopting it is a clean-slate re-embed, never an upgrade. Input-priced only.",
-          "capabilities": ["embed"],
-          "dimensions": 4096,
-          "priceMicroUsdPerMTok": {
-            "in": 10000,
-            "out": 0
-          }
-        },
-        "perplexity/pplx-embed-v1-4b": {
-          "$comment": "Benchmark challenger for the embedder-candidates role: Perplexity's Embed V1 4B served on the embeddings wire (one-call probe under benchmarks/embeddings/probes/), 2560 native dims, $0.03 in per MTok \u2014 the probe's own cost verification. Embedding-space-incompatible with embedding-001, so adopting it is a clean-slate re-embed, never an upgrade. Input-priced only.",
-          "capabilities": ["embed"],
-          "dimensions": 2560,
-          "priceMicroUsdPerMTok": {
-            "in": 30000,
-            "out": 0
-          }
-        },
         "google/gemini-3.8-flash": {
-          "$comment": "Mid-tier listing ($0.825 in / $4.125 out per MTok). The cheap-role challenger tail and the provisional `decision` head pending the ADR-0042 bench re-pass \u2014 serving flips to the bench's winner by config alone.",
+          "$comment": "Aggregator listing ($0.825 in / $4.125 out per MTok). Carries `decide` so the decision role can switch back to schema-constrained chat output; the model id names the upstream vendor, the aggregator is the contracting one.",
           "capabilities": ["generate", "stream", "decide"],
           "priceMicroUsdPerMTok": {
             "in": 825000,
@@ -54,7 +84,7 @@
           }
         },
         "deepseek/deepseek-v4.1-flash": {
-          "$comment": "Priced at the vendor's published peak rate ($0.30 in / $1.20 out per MTok), the same listing the ollama-cloud row records for this model. Serves the generator, reviewer and cheap heads and rides the decision bench: the `decide` capability marks the row a candidate the multilingual gate compares \u2014 under the rewritten seam the typing rides schema-constrained chat output, so the capability list \u2014 not a vendor protocol \u2014 decides what the decider may construct.",
+          "$comment": "Aggregator listing ($0.30 in / $1.20 out per MTok) — the same model the Ollama Cloud row heads the generator with, at the same published peak rate. `decide` marks it a candidate for the decision seam on the chat wire.",
           "capabilities": ["generate", "stream", "decide"],
           "priceMicroUsdPerMTok": {
             "in": 300000,
@@ -62,7 +92,7 @@
           }
         },
         "z-ai/glm-5.3-flash": {
-          "$comment": "Benchmark candidate for the cheap-candidates and generator-candidates roles (aggregator listing, fetched 2026-11-13): the cheapest chat-capable row in the catalog ($0.0399 in / $0.0784 out per MTok). Not for serving until a bench pass adopts it.",
+          "$comment": "Aggregator listing ($0.0399 in / $0.0784 out per MTok), the cheapest chat-capable OpenRouter row in the catalog.",
           "capabilities": ["generate", "stream"],
           "priceMicroUsdPerMTok": {
             "in": 39900,
@@ -70,17 +100,44 @@
           }
         },
         "openai/gpt-5-nano": {
-          "$comment": "Benchmark candidate for the cheap-candidates and generator-candidates roles (aggregator listing, fetched 2026-11-13: $0.05 in / $0.40 out per MTok). Not for serving until a bench pass adopts it.",
+          "$comment": "Aggregator listing ($0.05 in / $0.40 out per MTok), a cheap alternative for the cheap tier.",
           "capabilities": ["generate", "stream"],
           "priceMicroUsdPerMTok": {
             "in": 50000,
             "out": 400000
           }
+        },
+        "google/gemini-embedding-001": {
+          "$comment": "The SAME Google model id the corpus was embedded with, reached through the aggregator: the embedding space is the model's, so switching the embedder between this row and the direct Google row stays valid with no re-embed. The wire sends `dimensions: 1536`; the store rejects any other length loudly (CORPUS_EMBEDDING_DIM).",
+          "capabilities": ["embed"],
+          "dimensions": 1536,
+          "priceMicroUsdPerMTok": {
+            "in": 150000,
+            "out": 0
+          }
+        }
+      }
+    },
+    "ollama-cloud-decisions": {
+      "$comment": "Ollama Cloud's typed System One wire — the same account, key and terms as the ollama-cloud row. The wire answers the seam's own question primitives (a yes/no probability, a choice over a rubric, a weighted score over ordered levels) over a text or JSON state, so the decision role serves without schema-constrained chat output. Input-priced only (output free — the model row prices `out: 0`). The serving calls carry personal data, so this row is paid and never a free tier (ADR-0043).",
+      "baseUrl": "https://ollama.com",
+      "apiKeyEnv": "OLLAMA_API_KEY",
+      "protocol": "systemone",
+      "freeTier": false,
+      "personalDataAllowed": true,
+      "models": {
+        "clef:27b": {
+          "$comment": "The decision model: $0.24 per input MTok, output free.",
+          "capabilities": ["decide"],
+          "priceMicroUsdPerMTok": {
+            "in": 240000,
+            "out": 0
+          }
         }
       }
     },
     "openrouter-decisions": {
-      "$comment": "ADR-0042: the aggregator's typed decisions wire (alpha) \u2014 the same account, key and DPA as the openrouter row; the wire the decision models the chat wire rejects serve on. The question objects pass through verbatim (the wire's primitives are the seam's noul/choice/score types) and the state rides as a one-element array of strings. Priced on input tokens only (output free); the input rate below is the adopted listing. Backs both the bench-only `decision-candidates` role and the serving `decision` role, on the same paid, DPA-covered account: the serving calls carry personal data, so this row is never a free tier (ADR-0043).",
+      "$comment": "ADR-0042's typed decisions wire on OpenRouter (alpha) — the same account, key and DPA as the openrouter row. Kept selectable so the decision role can switch back to the aggregator; not a default chain. Priced on input tokens only (output free). The serving calls carry personal data, so this row is paid and never a free tier (ADR-0043).",
       "baseUrl": "https://openrouter.ai/api/alpha",
       "apiKeyEnv": "OPENROUTER_API_KEY",
       "protocol": "decisions",
@@ -88,7 +145,7 @@
       "personalDataAllowed": true,
       "models": {
         "~typesafe/jev-latest": {
-          "$comment": "The newest Jev release alias \u2014 resolves server-side to a dated build, named in the reply's model field. $0.042 per input MTok, output free.",
+          "$comment": "The newest Jev release alias — resolves server-side to a dated build; $0.042 per input MTok, output free.",
           "capabilities": ["decide"],
           "priceMicroUsdPerMTok": {
             "in": 42000,
@@ -96,7 +153,7 @@
           }
         },
         "perplexity/pplx-decider-v1.2-20261016": {
-          "$comment": "Pinned to the DATED v1.2 listing (v1.2-20261016): the v1.3 listing (plain and dated) has no serving endpoints on the decisions wire yet \u2014 404 'No endpoints found' probed 2026-11-14, evidence under benchmarks/decisions/probes/. Re-pin to v1.3 when the wire serves it. Input-priced only.",
+          "$comment": "Pinned to the dated v1.2 listing (the v1.3 listing had no serving endpoints when probed); $0.02 per input MTok, output free.",
           "capabilities": ["decide"],
           "priceMicroUsdPerMTok": {
             "in": 20000,
@@ -105,37 +162,21 @@
         }
       }
     },
-    "qwen": {
-      "$comment": "DashScope OpenAI-compatible endpoint (international base).",
-      "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-      "apiKeyEnv": "DASHSCOPE_API_KEY",
+    "google": {
+      "$comment": "Google's Gemini API on paid terms, reached through its OpenAI-compatible endpoint so the existing chat-completions adapter serves the embeddings wire with no new adapter. Serves ONLY the embedder: the corpus was embedded with the same model id at 1536 dimensions (ADR-0036 gate winner), so the stored vectors stay valid and no re-embed happens. The query text is personal data: the row is paid and never a free tier (ADR-0043).",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "apiKeyEnv": "GOOGLE_EMBEDDING_API_KEY",
       "protocol": "chat-completions",
       "freeTier": false,
       "personalDataAllowed": true,
       "models": {
-        "qwen3.7-max": {
-          "capabilities": ["generate", "stream"],
+        "gemini-embedding-001": {
+          "$comment": "The SAME Google model id the corpus was embedded with (ADR-0036 gate winner): the embedding space is the model's, so the stored vectors stay valid — no re-embed. The wire sends `dimensions: 1536`; the store rejects any other length loudly (CORPUS_EMBEDDING_DIM), so forwarding must be verified against the corpus before serving.",
+          "capabilities": ["embed"],
+          "dimensions": 1536,
           "priceMicroUsdPerMTok": {
-            "in": 2500000,
-            "out": 7500000
-          }
-        }
-      }
-    },
-    "ollama-cloud": {
-      "$comment": "Ollama Cloud Pro on paid terms \u2014 OpenAI-compatible at /v1, so the existing chat-completions adapter serves it with no new adapter. Selected ONLY by a profile (see `profiles`); the default chains stay on the aggregator. Terms promise zero data retention, never logged, never trained on; NO signed DPA is on file \u2014 the owner accepted that basis for personal data, and the register (docs/GDPR-ARTICLE-30-RECORD.md \u00a78) and ADR-0059 state the absence rather than implying an agreement.",
-      "baseUrl": "https://ollama.com/v1",
-      "apiKeyEnv": "OLLAMA_API_KEY",
-      "protocol": "chat-completions",
-      "freeTier": false,
-      "personalDataAllowed": true,
-      "models": {
-        "deepseek-v4.1-flash": {
-          "$comment": "Priced at the vendor's published peak rate ($0.30 in / $1.20 out per MTok); off-peak halves. The peak rate is recorded so a cost line must never understate the invoice.",
-          "capabilities": ["generate", "stream"],
-          "priceMicroUsdPerMTok": {
-            "in": 300000,
-            "out": 1200000
+            "in": 150000,
+            "out": 0
           }
         }
       }
@@ -143,94 +184,92 @@
   },
   "roles": {
     "generator": {
-      "$comment": "Adopted 2026-11-14 (owner, on PR evidence): Gemini 3.8 Flash heads on the 21-question Golden Set sweep \u2014 20/21 passed, quote fidelity 0.816, citation validity 0.952, ~$0.04 per answer \u2014 beating the DeepSeek head it replaces on every measure (19/21, fidelity 0.666, ~$0.018 per answer). The trust invariant is still carried by the deterministic citation gate and the reviewer gate, not by generator price. GLM 5.3 Flash rides as the fallback tail: the sweep measured it 19/21 at fidelity 0.746 for ~$0.005 per answer, and its key (the aggregator's) is actually bound \u2014 the 2026-09-12 invariant that a chain may only advertise failover it can wire. Re-adding a fallback means adding a candidate whose key is actually bound.",
-      "chain": ["openrouter:google/gemini-3.8-flash", "openrouter:z-ai/glm-5.3-flash"],
+      "$comment": "The answer generator. The head is DeepSeek V4.1 Flash (the model the switchable profile already served), with GLM 5.3 Flash as the failover tail: a different model family, and both keys are the one Ollama Cloud key, so the chain advertises only failover it can wire.",
+      "capability": "chat",
+      "chain": ["ollama-cloud:deepseek-v4.1-flash", "ollama-cloud:glm-5.3-flash"],
       "benchAdoption": "committed"
     },
     "reviewer": {
-      "$comment": "Personal-data posture (ADR-0043 decision 3, #181; reviewer re-headed 2026-09-21 per owner): the serving reviewer's prompt embeds the user's question and the drafted answer, so with PromptSpec.personalData required on every serving call only a paid candidate may serve. The designed head was kimi:kimi-k2.6 (cross-vendor, ADR-0009/ADR-0015), but the owner holds no Moonshot key and elected (issue #181 thread) to head the reviewer with the generator model instead. The 2026-11-14 generator re-head to Gemini 3.8 Flash restored cross-vendor review (DeepSeek reviews Gemini's draft) without moving this chain \u2014 the ADR-0015 'anti-self-review' property holds again, and this chain stays pending its own bench.",
-      "chain": ["openrouter:deepseek/deepseek-v4.1-flash"]
+      "$comment": "The serving reviewer's prompt embeds the user's question and the drafted answer, so with PromptSpec.personalData required on every serving call only a paid, personal-data-allowed candidate may serve (ADR-0043). GLM 5.3 Flash reviews DeepSeek's draft: a different model family, so the anti-self-review property holds (ADR-0015).",
+      "capability": "chat",
+      "chain": ["ollama-cloud:glm-5.3-flash"]
     },
     "reviewer-live": {
       "$comment": "Same head as the reviewer chain.",
-      "chain": ["openrouter:deepseek/deepseek-v4.1-flash"]
+      "capability": "chat",
+      "chain": ["ollama-cloud:glm-5.3-flash"]
     },
     "cheap": {
-      "$comment": "Router stages 1-3, tagging, cleaning. Both candidates ride the aggregator row (ADR-0069): the Gemini 3.8 Flash head serves \u2014 adopted 2026-11-14 (owner) on the router bench's v2 seal, the only arm above the gate floors (96% overall, every language >= 87.5%; benchmarks/routing/report.md) \u2014 and the DeepSeek tail is the fast challenger (84%, under the 85% floor, so never the head while that gate stands). No serving chain holds a free-tier candidate (ADR-0009's free-tier policy stays policy, not config).",
-      "chain": ["openrouter:google/gemini-3.8-flash", "openrouter:deepseek/deepseek-v4.1-flash"],
+      "$comment": "Router stages 1-3, tagging, cleaning. GLM 5.3 Flash heads on cost, with DeepSeek V4.1 Flash as the failover tail. No serving chain holds a free-tier candidate (ADR-0009's free-tier policy stays policy, not config).",
+      "capability": "chat",
+      "chain": ["ollama-cloud:glm-5.3-flash", "ollama-cloud:deepseek-v4.1-flash"],
       "benchAdoption": "committed"
     },
-    "translation": {
-      "chain": ["qwen:qwen3.7-max"]
-    },
     "embedder": {
-      "$comment": "Decided by the #9 embedding benchmark gate (ADR-0036): the chain holds the gate's winner only \u2014 never both models, they are embedding-space-incompatible. Served through the aggregator row (ADR-0069) on the SAME model id the corpus was embedded with: the space is the model's, the stored vectors stay valid, no re-embed. The serving retriever embeds the user's sub-queries (personal data): the row is paid and DPA-covered (register rule, ADR-0043). Requires OPENROUTER_API_KEY to be bound, and the dimensions forwarding verified against the corpus before serving.",
-      "chain": ["openrouter:google/gemini-embedding-001"]
+      "$comment": "Decided by the #9 embedding benchmark gate (ADR-0036): the chain holds the gate's winner only, served direct by Google on the SAME model id the corpus was embedded with — the space is the model's, the stored vectors stay valid, no re-embed. The serving retriever embeds the user's sub-queries (personal data): the row is paid (register rule, ADR-0043). Requires GOOGLE_EMBEDDING_API_KEY to be bound, with dimensions forwarding verified against the corpus before serving.",
+      "capability": "embed",
+      "chain": ["google:gemini-embedding-001"]
     },
     "embedder-candidates": {
-      "$comment": "#9 gate benchmark role: every candidate the benchmark compares, in one chain. Not for serving \u2014 the benchmark resolves each candidate directly from this chain (ADR-0022). The benchmark embeds gate-fixture text, never personal data.",
-      "chain": [
-        "openrouter:google/gemini-embedding-001",
-        "openrouter:google/gemini-embedding-2",
-        "openrouter:qwen/qwen3-embedding-8b",
-        "openrouter:perplexity/pplx-embed-v1-4b"
-      ]
+      "$comment": "#9 gate benchmark role: every candidate the benchmark compares, in one chain. Not for serving — the benchmark resolves each candidate directly from this chain (ADR-0022). The benchmark embeds gate-fixture text, never personal data.",
+      "capability": "embed",
+      "kind": "bench",
+      "chain": ["google:gemini-embedding-001"]
     },
     "decision-candidates": {
-      "$comment": "ADR-0042 decision-bench role (mirrors embedder-candidates): every decision-model candidate the multilingual gate compares \u2014 chat candidates through the aggregator's structured output and typed-questions candidates through the decisions wire. Not for serving \u2014 the bench resolves each candidate directly. Absent key = the bench reports NOT RUN and exits 0 (CI has no OPENROUTER_API_KEY).",
-      "chain": [
-        "openrouter:google/gemini-3.8-flash",
-        "openrouter:deepseek/deepseek-v4.1-flash",
-        "openrouter-decisions:~typesafe/jev-latest",
-        "openrouter-decisions:perplexity/pplx-decider-v1.2-20261016"
-      ]
+      "$comment": "ADR-0042 decision-bench role: every decision-model candidate the multilingual gate compares, resolved candidate-by-candidate. Not for serving. Absent key = the bench reports NOT RUN and exits 0.",
+      "capability": "decide",
+      "kind": "bench",
+      "chain": ["ollama-cloud-decisions:clef:27b"]
     },
     "decision": {
-      "$comment": "The decision-model SERVING role (ADR-0042 adoption): the candidate behind the reviewer pre-gate and the retrieval rerank \u2014 the model a committed multilingual gate report adopted. Separate from the bench-only `decision-candidates` role so a re-bench can add challengers without changing what serves. The head is the committed gate winner: Perplexity's dated Decider v1.2 listing on the decisions wire, 21/21 and the cheapest passing arm at its seal (benchmarks/decisions/report.md), input-priced. Always active wherever OPENROUTER_API_KEY is bound; absent key = neither adoption is wired and the reviewer and retrieval behave as they did before adoption \u2014 no enable/disable flag exists. Batched: one call per answer for the pre-gate, one per retrieval whose fused set has two or more candidates for the rerank.",
-      "chain": ["openrouter-decisions:perplexity/pplx-decider-v1.2-20261016"],
+      "$comment": "The decision-model SERVING role (ADR-0042 adoption): the candidate behind the reviewer pre-gate and the retrieval rerank, served on the typed System One wire. Always active wherever OLLAMA_API_KEY is bound; absent key = neither adoption is wired and the reviewer and retrieval behave as they did before adoption — no enable/disable flag exists. Batched: one call per answer for the pre-gate, one per retrieval whose fused set has two or more candidates for the rerank.",
+      "capability": "decide",
+      "chain": ["ollama-cloud-decisions:clef:27b"],
       "benchAdoption": "committed"
     },
     "cheap-candidates": {
-      "$comment": "Bench-only role for the cheap tier's tasks (router classification, ingest summarizers): every chat candidate the router and summarizer benches compare, resolved candidate-by-candidate like decision-candidates. Not for serving \u2014 the serving `cheap` head flips only through a bench-passed adoption.",
+      "$comment": "Bench-only role for the cheap tier's tasks (router classification, ingest summarizers): every chat candidate the router and summarizer benches compare, resolved candidate-by-candidate like decision-candidates. Not for serving — the serving `cheap` head flips only through a bench-passed adoption.",
+      "capability": "chat",
+      "kind": "bench",
       "chain": [
-        "openrouter:google/gemini-3.8-flash",
-        "openrouter:deepseek/deepseek-v4.1-flash",
-        "openrouter:z-ai/glm-5.3-flash",
-        "openrouter:openai/gpt-5-nano"
+        "ollama-cloud:glm-5.3-flash",
+        "ollama-cloud:deepseek-v4.1-flash",
+        "ollama-cloud:gpt-oss:120b",
+        "ollama-cloud:gpt-oss:20b",
+        "ollama-cloud:gemma4:31b"
       ]
     },
     "summarizer": {
-      "$comment": "The ingest parent summarizer role (surah and hadith-section theme summaries in scripts/ingest-quran.mjs and scripts/ingest-hadith.mjs): GLM 5.3 Flash, adopted on cost \u2014 the deterministic gate tied every arm at 5/5, so it measured format and grounding compliance, not a quality margin (benchmarks/summarization/report.md; theme quality is the owner's read of the printed summaries). Kept separate from the cheap role so the router stages keep their own serving head. The role carries corpus text only, never personal data (ADR-0043).",
-      "chain": ["openrouter:z-ai/glm-5.3-flash"]
+      "$comment": "The ingest parent summarizer role (surah and hadith-section theme summaries in scripts/ingest-quran.mjs and scripts/ingest-hadith.mjs): GLM 5.3 Flash on cost. Kept separate from the cheap role so the router stages keep their own serving head. The role carries corpus text only, never personal data (ADR-0043).",
+      "capability": "chat",
+      "chain": ["ollama-cloud:glm-5.3-flash"]
     },
     "generator-candidates": {
-      "$comment": "Bench-only role for the Golden Set generator sweep: the candidates the end-to-end bench compares against the incumbent. Not for serving \u2014 the serving `generator` head flips only through a bench-passed adoption.",
+      "$comment": "Bench-only role for the Golden Set generator sweep: the candidates the end-to-end bench compares against the incumbent. Not for serving — the serving `generator` head flips only through a bench-passed adoption.",
+      "capability": "chat",
+      "kind": "bench",
       "chain": [
-        "openrouter:google/gemini-3.8-flash",
-        "openrouter:deepseek/deepseek-v4.1-flash",
-        "openrouter:z-ai/glm-5.3-flash",
-        "openrouter:openai/gpt-5-nano"
+        "ollama-cloud:deepseek-v4.1-flash",
+        "ollama-cloud:glm-5.3-flash",
+        "ollama-cloud:glm-5.3",
+        "ollama-cloud:kimi-k2.6",
+        "ollama-cloud:gpt-oss:120b"
       ]
     }
   },
   "profiles": {
-    "ollama": {
-      "generator": ["ollama-cloud:deepseek-v4.1-flash"],
-      "reviewer": ["ollama-cloud:deepseek-v4.1-flash"],
-      "reviewer-live": ["ollama-cloud:deepseek-v4.1-flash"],
-      "cheap": ["ollama-cloud:deepseek-v4.1-flash", "openrouter:google/gemini-3.8-flash"]
-    },
     "bench-generator-deepseek-v4-1-flash": {
-      "generator": ["openrouter:deepseek/deepseek-v4.1-flash"]
-    },
-    "bench-generator-gemini-3-8-flash": {
-      "generator": ["openrouter:google/gemini-3.8-flash"]
+      "generator": ["ollama-cloud:deepseek-v4.1-flash"]
     },
     "bench-generator-glm-5-3-flash": {
-      "generator": ["openrouter:z-ai/glm-5.3-flash"]
+      "generator": ["ollama-cloud:glm-5.3-flash"]
     },
-    "bench-generator-gpt-5-nano": {
-      "generator": ["openrouter:openai/gpt-5-nano"]
+    "bench-generator-glm-5-3": {
+      "generator": ["ollama-cloud:glm-5.3"]
+    },
+    "bench-generator-gpt-oss-120b": {
+      "generator": ["ollama-cloud:gpt-oss:120b"]
     }
   }
 }

@@ -34,6 +34,7 @@ export {
   type ProviderConfig,
   type VendorConfig,
 } from "./providers/provider-config";
+export { applyRoleChains, defaultRoleChains, type RoleChains } from "./providers/role-assignment";
 export {
   createChatCompletionsProvider,
   errorKindForStatus,
@@ -54,6 +55,10 @@ export {
   createDecisionsDecider,
   type DecisionsDeciderOptions,
 } from "./providers/decisions-decider";
+export {
+  createSystemOneDecider,
+  type SystemOneDeciderOptions,
+} from "./providers/systemone-decider";
 // The typed-questions wire's system prompt, exported for the decision bench's
 // wording pin: both transports send it, so a change to it must move the pin.
 export { DECISION_SYSTEM_PROMPT } from "./providers/decision-schema";
@@ -105,12 +110,18 @@ export {
   type RagStoreModelConfig,
 } from "./rag-store-model-config-seam";
 export {
+  type ModelRoleAssignment,
+  type ModelRoleAssignmentInput,
+  type RagStoreModelRoles,
+} from "./rag-store-model-roles-seam";
+export {
   modelConfigDrift,
   modelConfigDriftEmpty,
   modelConfigEntries,
   modelConfigKey,
   type ModelConfigDrift,
 } from "./providers/model-config-mirror";
+export { roleChainsFromAssignments } from "./providers/role-assignment";
 export {
   ADMIN_ACCESS_LOG_RETENTION_DAYS,
   type AdminAccessEntry,

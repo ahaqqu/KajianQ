@@ -25,7 +25,13 @@ import type { Effect } from "effect";
  * so it cannot become a second identity store, and it is reclaimed by its own
  * expiry rather than kept for an investigator.
  */
-export type AdminAccessRoute = "traces.list" | "traces.detail" | "traces.raw";
+export type AdminAccessRoute =
+  | "traces.list"
+  | "traces.detail"
+  | "traces.raw"
+  | "model_config.read"
+  | "model_config.write"
+  | "model_config.test";
 
 /**
  * How long an access record is kept. The value is the published retention window
@@ -65,6 +71,17 @@ export type AdminAccessSummary = {
   pageSize?: number;
   /** The trace a detail/raw read named — the row read, not its content. */
   traceId?: string;
+  /** The roles a model-config write named, sorted. A role name is catalog data, never
+   * chat content, so naming them keeps the record explanatory without widening what
+   * the log may hold. */
+  modelRoles?: readonly string[];
+  /** True when the write reset the assignment to the catalog defaults. */
+  resetAssignment?: boolean;
+  /** The catalog candidate a test probed. Role, provider and model id are reviewed
+   * catalog data, never chat content, so naming them keeps the record explanatory. */
+  testedRole?: string;
+  testedProvider?: string;
+  testedModel?: string;
 };
 
 export type AdminAccessEntry = {

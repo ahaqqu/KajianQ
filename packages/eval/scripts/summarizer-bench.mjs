@@ -13,7 +13,7 @@
  * offline-derived report. Flags: `--model <id>` appends only that
  * cheap-candidates row; `--force` replaces a committed measurement
  * deliberately; `--report-only` regenerates report.md with no key, no
- * network, no spend. Env: `OPENROUTER_API_KEY` absent = NOT RUN, exit 0
+ * network, no spend. Env: `OLLAMA_API_KEY` absent = NOT RUN, exit 0
  * (CI has no key and stays green); `EVAL_BUDGET_MICRO_USD` hard spend cap;
  * `SUMMARIZER_BENCH_DIR` store path override. Every line goes through the
  * structured Logger adapter (thermo B1).

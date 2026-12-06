@@ -24,23 +24,21 @@ export type AppBindings = {
   ALLOWED_ORIGINS?: string;
   SENTRY_DSN?: string;
   /** Provider API keys, bound by name from `models.json`'s `apiKeyEnv` entries. The
-   * wiring reads keys only through `resolveRole`'s env record — never vendor names. */
-  /** The serving aggregator's key (ADR-0069): chat, embeddings and the decision seam
-   * all bind through it. Absent, every serving role reports it missing and the
-   * pre-gate is unwired — reported by the boot posture, never silent. */
-  OPENROUTER_API_KEY?: string;
-  DASHSCOPE_API_KEY?: string;
-  /** The switchable chat vendor's key: required only by a profile that routes a
-   * serving role to its row. With such a profile selected and this key absent, the
-   * role fails with a typed provider error naming this variable — never a silent
-   * route to another vendor. */
+   * wiring reads keys only through `resolveRole`'s env record — never vendor names.
+   *
+   * Every chat and decision role resolves through this one key: the Ollama Cloud row
+   * and its System One row share the account. Absent, those roles report it missing
+   * and the reviewer path refuses with a typed config error — never a silent route to
+   * another vendor. */
   OLLAMA_API_KEY?: string;
-  /** The named provider profile from `models.json`'s `profiles` block. Absent,
-   * empty, or `default` = the checked-in default chains, so unsetting this variable
-   * is the rollback. Any other value must name a declared profile; an unknown name
-   * is a typed config failure when the chat wiring builds (at boot the provider
-   * posture report fails the process), never a silent default. */
-  PROVIDER_PROFILE?: string;
+  /** The embedder's key: the direct Google row serves the corpus's own model. Absent,
+   * retrieval cannot embed a sub-query; the boot posture names the variable. */
+  GOOGLE_EMBEDDING_API_KEY?: string;
+  /** The aggregator's key for the OpenRouter rows — an optional vendor an operator may
+   * switch a role to from the admin surface. Absent, those rows are not selectable in
+   * practice: the Models tab marks the key missing and a role pointed there fails with
+   * a typed error, never a silent route to another vendor. */
+  OPENROUTER_API_KEY?: string;
   /** The scope-expansion budget both triggers share — the surah the question names
    * and the short surah a retrieved verse completes — as a non-negative integer
    * string. Absent = the domain default; `0` disables both. Config, never a secret,

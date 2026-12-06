@@ -29,29 +29,35 @@ vi.mock("../lib/chat-wiring", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/chat-wiring")>();
   return {
     ...actual,
-    buildChatWiring: () => {
-      const store = currentStore;
-      const providers = createStubChatProviders(currentOverrides);
-      return {
-        pipeline: {
-          routerProvider: providers.routerProvider,
-          generatorProvider: providers.generatorProvider,
-          reviewerProvider: providers.reviewerProvider,
-          reviewerDecider: providers.reviewerDecider,
-          rerankDecider: providers.rerankDecider,
-          embedder: providers.embedder,
-          store,
-          bridge: runStoreEffect,
-        },
-        fullStore: store,
-        runStore: runStoreEffect,
-      };
-    },
+    // The serving route resolves the provider roles after authentication; the
+    // transcript route rehydrates through the store-only entry.
+    buildChatWiring: () => wiringOfCurrentStore(),
+    buildChatWiringForStore: async () => wiringOfCurrentStore(),
+    buildChatWiringFromEnv: async () => wiringOfCurrentStore(),
     buildStoreWiring: () => ({
       fullStore: currentStore,
       runStore: runStoreEffect,
     }),
   };
+
+  function wiringOfCurrentStore() {
+    const store = currentStore;
+    const providers = createStubChatProviders(currentOverrides);
+    return {
+      pipeline: {
+        routerProvider: providers.routerProvider,
+        generatorProvider: providers.generatorProvider,
+        reviewerProvider: providers.reviewerProvider,
+        reviewerDecider: providers.reviewerDecider,
+        rerankDecider: providers.rerankDecider,
+        embedder: providers.embedder,
+        store,
+        bridge: runStoreEffect,
+      },
+      fullStore: store,
+      runStore: runStoreEffect,
+    };
+  }
 });
 
 // The database client lives behind the RagStore adapter (ADR-0008), so

@@ -23,9 +23,8 @@ import {
 } from "./decision-schema";
 
 /**
- * The chat-completions decision adapter (ADR-0042, rewritten in place with
- * ADR-0069's migration): the decision seam rides the same chat-completions
- * vendor as generation, with the question typing carried by a strict JSON
+ * The chat-completions decision adapter (ADR-0042): the decision seam rides a
+ * chat-completions vendor, with the question typing carried by a strict JSON
  * schema on the request (`response_format`) and the answers validated back
  * into `DecisionAnswer` before anything downstream reads them. The schema
  * enforcement is what separates this from free-form prompting: a vendor that

@@ -1,8 +1,9 @@
-import { createLogger, type Logger } from "@app/infra";
+import { createLogger } from "@app/infra";
 import type { Hono } from "hono";
 import type { ApiEnv, AppBindings } from "../env";
 import { createDiskAssetFetcher } from "./assets";
-import { createProvidersFromEnv, type ChatProviders } from "./chat-wiring";
+import { postureProviders, reportProviderPosture } from "./provider-posture";
+export { reportProviderPosture };
 
 /**
  * The Bun serving entry: bind the Hono app to a TCP socket behind the reverse
@@ -27,20 +28,18 @@ const PASSTHROUGH_KEYS = [
   "DATABASE_URL",
   "ALLOWED_ORIGINS",
   "SENTRY_DSN",
-  "DASHSCOPE_API_KEY",
-  // The profile-selected chat vendor's key. Optional by default (the default chains
-  // never reference it); with a profile that routes a serving role to this row and
-  // the key dropped here, that role fails with a typed error naming the variable —
-  // never a silent fallback to the default vendor.
+  // The chat and decision vendors' key: every Ollama Cloud role resolves through it,
+  // on both the chat wire and the typed System One wire. Dropped here, those roles
+  // report it missing at boot and fail with a typed error — never a silent fallback.
   "OLLAMA_API_KEY",
-  // The serving aggregator's key (ADR-0069): chat, embeddings and the decision seam
-  // all bind through it. Dropped here, every serving role reports it missing and the
-  // pre-gate silently dies — the posture report names it, never silence.
+  // The embedder's key, for the direct Google row that serves the corpus's own model.
+  // Dropped here, retrieval cannot embed a sub-query and every answer fails; the
+  // posture report names the variable at boot, never silence.
+  "GOOGLE_EMBEDDING_API_KEY",
+  // The aggregator's key, for the OpenRouter rows an operator may switch a role to.
+  // Optional by design: absent, those rows report the key missing and are not usable,
+  // while the catalog defaults keep serving on the two rows above.
   "OPENROUTER_API_KEY",
-  // Optional config (absent = the default chains) that must ride this filtered view
-  // or the profile switch is dead in serving; an unknown profile then fails the boot
-  // provider-posture report with a typed config error.
-  "PROVIDER_PROFILE",
   // Optional config (absent = the domain default) that must ride this filtered
   // view or the knob is dead in serving.
   "SCOPE_EXPANSION_CAP",
@@ -95,6 +94,9 @@ export type ServeOptions = {
   hostname?: string;
   port?: number;
   env?: Record<string, string | undefined>;
+  /** The effective config resolver. Defaults to the store-backed assignment over the
+   * catalog; a test injects one to drive a config fault through the boot ordering. */
+  resolveConfig?: () => Promise<import("@app/infra").ProviderConfig>;
 };
 
 /**
@@ -107,27 +109,6 @@ export type ServeOptions = {
 export const DRAIN_TIMEOUT_MS = 300_000;
 
 /**
- * Emit the provider posture ONCE at startup: which env vars the chat path found
- * absent — including the optional decision role's — and which decision candidate
- * the personal-data posture dropped. **Names only, never values**: resolve
- * `providers` through the same `createProvidersFromEnv` the request path uses,
- * from the boot's one filtered chat env view (`chatEnvFrom`), so the report
- * cannot drift from what serving wires.
- */
-export function reportProviderPosture(providers: ChatProviders, logger: Logger): void {
-  logger.info("providers.posture", {
-    reviewer: providers.reviewer === null ? "not_wired" : "wired",
-    preGate: providers.decider === null ? "not_wired" : "active",
-    // ADR-0042's bench gate state: "provisional" = the head serves pending the
-    // committed bench report (the aggregator migration ships it so); the
-    // committed report is what flips it. Visible at every boot, never silent.
-    decisionGate: providers.benchAdoption,
-    missingKeys: providers.missingKeys.join(", ") || "none",
-    ineligibleKeys: providers.ineligibleKeys.join(", ") || "none",
-  });
-}
-
-/**
  * Start the Bun server. The bind address defaults to loopback: a reverse proxy is
  * the only public ingress, so the API must not be reachable directly.
  *
@@ -135,7 +116,7 @@ export function reportProviderPosture(providers: ChatProviders, logger: Logger):
  * dedicated entry (`src/cleanup.ts`), so reclaiming stays observable
  * independently of the serving process's health.
  */
-export function serveApi(opts: ServeOptions): { stop: () => Promise<void> } {
+export async function serveApi(opts: ServeOptions): Promise<{ stop: () => Promise<void> }> {
   const env = opts.env ?? process.env;
   // The one filtered view this boot builds, shared by the bindings and the report.
   const chatEnv = chatEnvFrom(env);
@@ -143,11 +124,11 @@ export function serveApi(opts: ServeOptions): { stop: () => Promise<void> } {
   const hostname = opts.hostname ?? env.KAJIANQ_API_HOST ?? "127.0.0.1";
   const port = opts.port ?? Number(env.PORT ?? "8787");
 
-  // Resolve the provider posture BEFORE binding. A config fault (an unknown
-  // profile, a malformed models.json) then exits the boot with a typed error
-  // instead of opening a socket that immediately closes and restart-looping.
-  const providers = createProvidersFromEnv(chatEnv);
   const logger = createLogger({ service: "api", route: "bootstrap" });
+  // Resolve the provider posture BEFORE binding. A config fault (a malformed catalog
+  // or assignment) then exits the boot with a typed error instead of opening a socket
+  // that immediately closes and restart-looping.
+  const providers = await postureProviders(chatEnv, env, logger, opts.resolveConfig);
 
   const server = Bun.serve({
     hostname,

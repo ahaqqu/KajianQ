@@ -18,6 +18,7 @@
     "@standard-community/standard-json": "0.4.1",
     "@standard-community/standard-openapi": "0.2.12",
     "@valibot/to-json-schema": "1.8.0",
+    "effect": "4.1.4",
     "hono": "4.13.18",
     "hono-openapi": "1.6.0",
     "valibot": "1.5.0"

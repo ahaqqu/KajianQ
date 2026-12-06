@@ -1,6 +1,9 @@
 import * as v from "valibot";
 import { ChatTraceFrameSchema } from "./chat-trace";
 import { TraceProviderCallSchema, TraceTotalsSchema } from "./trace";
+import { ModelPriceSchema } from "./model-price";
+export { ModelPriceSchema };
+export * from "./admin-model-config";
 
 /**
  * The admin surface's wire shapes — the read-only Trace browser's login, list and
@@ -81,15 +84,6 @@ export const AdminTraceListSchema = v.object({
 });
 
 export type AdminTraceList = v.InferOutput<typeof AdminTraceListSchema>;
-
-/** A model config's price: micro-USD per million tokens, the unit the provider
- * config states and the adapter's cost arithmetic reads. Exported because the admin
- * detail re-reads a mirror row's payload with it: an unreadable price is refused, not
- * reported as a model the config does not name. */
-export const ModelPriceSchema = v.object({
-  in: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  out: v.pipe(v.number(), v.integer(), v.minValue(0)),
-});
 
 /**
  * One `model_configs` row that publishes a call's model id. An id can be carried by
@@ -228,3 +222,14 @@ export const AdminTraceQuerySchema = v.object({
 });
 
 export type AdminTraceQuery = v.InferOutput<typeof AdminTraceQuerySchema>;
+
+/**
+ * The model-config surface's wire shapes (ADR-0070): the effective serving assignment,
+ * the catalog an operator may choose from, and the one write the surface accepts.
+ *
+ * All three are admin-only and deliberately absent from the public OpenAPI document,
+ * like every other admin shape. The catalog is derived from the checked-in provider
+ * config, so a model, price or vendor term is never editable from the browser — the
+ * operator chooses among reviewed entries; adding one stays a code review and a
+ * privacy-register row.
+ */

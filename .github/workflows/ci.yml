@@ -187,6 +187,9 @@ jobs:
           # from its config, so it requires the same positive statement: this container is
           # the throwaway, stated here rather than inferred from an empty mirror.
           KAJIANQ_MODEL_CONFIG_TEST_DISPOSABLE: "1"
+          # The serving-assignment suite replaces the deployment's whole role assignment,
+          # operational state the admin surface owns; the same throwaway statement applies.
+          KAJIANQ_MODEL_ROLE_ASSIGNMENT_TEST_DISPOSABLE: "1"
         run: |
           set -euo pipefail
           FILES="$(bun scripts/pg-contract.mjs --list)"

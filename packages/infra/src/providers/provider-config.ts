@@ -2,7 +2,7 @@ import * as v from "valibot";
 import modelsJson from "./models.json";
 
 /**
- * Provider config contract (ADR-0022, ADR-0059). This schema is deliberately
+ * Provider config contract (ADR-0022, ADR-0070). This schema is deliberately
  * vendor-name-free: vendor identity is data in `models.json`, never a literal
  * in TypeScript — the boundary gate proves it by scanning .ts and not .json.
  * The model ids, endpoints, env names and profile names all arrive as config
@@ -40,7 +40,10 @@ const ModelSchema = v.object({
 const VendorSchema = v.object({
   baseUrl: v.pipe(v.string(), v.url()),
   apiKeyEnv: v.pipe(v.string(), v.minLength(1)),
-  protocol: v.picklist(["chat-completions", "decisions"]),
+  /** The wire the vendor speaks. `chat-completions` covers generation and embeddings;
+   * `decisions` and `systemone` are the typed decision wires, dispatched to their own
+   * adapters. A new wire is added here and in the decider dispatch together. */
+  protocol: v.picklist(["chat-completions", "decisions", "systemone"]),
   /** Free-tier traffic may be used for vendor training — personal data never routes here. */
   freeTier: v.boolean(),
   personalDataAllowed: v.boolean(),
@@ -63,6 +66,14 @@ export const ProviderConfigSchema = v.object({
     v.string(),
     v.object({
       chain: v.array(v.string()),
+      /** What the role buys from a model — the capability an assigned candidate must
+       * declare. `chat` is the default because most roles generate text; `embed` and
+       * `decide` mark the two roles whose candidate must support that wire. */
+      capability: v.optional(v.picklist(["chat", "embed", "decide"])),
+      /** Whether the role serves a real call in the product or exists only so a
+       * benchmark can resolve its candidates. The admin surface lists serving roles
+       * only: a bench role is resolved directly by its script, never switched live. */
+      kind: v.optional(v.picklist(["serving", "bench"])),
       /** The ADR-0042 bench gate's adoption state, carried by a serving role that
        * rides a bench gate (only `decision`): "provisional" = the head ships pending
        * the committed bench report; "committed" = a committed report passed for this
@@ -72,7 +83,8 @@ export const ProviderConfigSchema = v.object({
       benchAdoption: v.optional(v.picklist(["provisional", "committed"])),
     }),
   ),
-  /** Named override sets selected by `PROVIDER_PROFILE`; the default profile is `roles`. */
+  /** Named override sets selected by `PROVIDER_PROFILE` for benchmarks and CLIs; serving
+   * reads a store assignment instead (ADR-0070). The default profile is `roles`. */
   profiles: v.optional(ProfilesSchema),
 });
 
@@ -201,17 +213,19 @@ function applyProfile(config: ProviderConfig, profile: string): ProviderConfig {
   }
   const roles = { ...config.roles };
   for (const [role, chain] of Object.entries(overrides)) {
-    roles[role] = { chain: [...chain] };
+    // The entry's other facts (capability, bench adoption) belong to the role, not to
+    // the chain a profile swaps, so only `chain` is replaced.
+    roles[role] = { ...roles[role], chain: [...chain] };
   }
   return { ...config, roles };
 }
 
 /**
- * The checked-in provider config with the selected profile's overrides
- * applied (ADR-0059). `profile` is the deployment's `PROVIDER_PROFILE`: absent
- * or empty selects the default chains, so the rollback is unsetting the
- * variable. An unknown profile is a `ProviderConfigError` naming it — never a
- * silent fall back to the default.
+ * The checked-in provider config with the selected profile's overrides applied. A
+ * profile is a benchmark/CLI selection (ADR-0070), not the serving switch: serving
+ * composes the store's per-role assignment over the default chains instead. `profile`
+ * absent or empty selects those default chains; an unknown name is a
+ * `ProviderConfigError` naming it — never a silent fall back to the default.
  *
  * The config is immutable for the process's lifetime, so the parse is cached
  * per profile; an unknown profile throws on every call and is never cached.

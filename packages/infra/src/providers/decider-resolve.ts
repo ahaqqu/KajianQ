@@ -4,20 +4,25 @@ import {
   type ChatCompletionsDeciderOptions,
 } from "./chat-completions-decider";
 import { createDecisionsDecider, type DecisionsDeciderOptions } from "./decisions-decider";
+import { createSystemOneDecider, type SystemOneDeciderOptions } from "./systemone-decider";
 import { resolveChain, type ProviderConfig, type VendorConfig } from "./provider-config";
-import type { FetchLike } from "./chat-wire";
+
+/** The fetch seam the decider options carry, derived so this module needs no import. */
+type FetchLike = NonNullable<ChatCompletionsDeciderOptions["fetchImpl"]>;
 
 /** The protocol dispatch: every wire is named here, and an unknown one fails. */
 function deciderFor(
   vendor: string,
   protocol: VendorConfig["protocol"],
-  opts: DecisionsDeciderOptions | ChatCompletionsDeciderOptions,
+  opts: DecisionsDeciderOptions | SystemOneDeciderOptions | ChatCompletionsDeciderOptions,
 ): Decider {
   switch (protocol) {
     case "chat-completions":
       return createChatCompletionsDecider(opts);
     case "decisions":
       return createDecisionsDecider(opts);
+    case "systemone":
+      return createSystemOneDecider(opts);
     default:
       // A new wire must add its adapter here. Silently defaulting would score
       // a vendor's answers through a wire it does not speak.
