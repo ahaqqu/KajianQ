@@ -92,34 +92,47 @@ export function passagesByCitation(chunks: readonly Chunk[]): Map<string, string
 }
 
 /**
- * Every passage one **citation's** label stands on, read through the gate's own
- * grounding rule ({@link groundingLabelsFor}) — the rule that accepted the
- * citation, so the pre-gate judges the claim against exactly the text the gate
- * attested.
+ * One passage a citation stands on: the retrieved text and the address it was
+ * retrieved under. The address rides with the text so the request names which
+ * declared address contributed which passage — a range's tail is a passage of
+ * its own, never an anonymous segment of a joined block.
+ */
+export type CitedPassage = { address: string; text: string };
+
+/**
+ * Every passage one **citation's** label stands on, each with its address, read
+ * through the gate's own grounding rule ({@link groundingLabelsFor}) — the rule
+ * that accepted the citation, so the pre-gate judges the claim against exactly
+ * the text the gate attested.
  *
  * A label is not always one retrieved label. A citation that **declares a list of
  * addresses** — the Quran range, of any width (ADR-0049) — stands on the passage
  * of every address it names, in the order the grammar names them, each address's
  * passages in context order; a label grounded by the extension rule stands on the
- * passage of the label it extends. The union is returned as one flat list because
- * every reader asks the same question — what text does this citation stand on? —
- * so **a range straddling several passages is one passage block**: the vendor
- * judges the claim against every address the gate grounded, never the head alone.
+ * passage of the label it extends. Each entry keeps the address it came from, so
+ * the judgment weighs the text of every declared address on its own.
  *
- * `[]` is the one other state, and it means "nothing retrieved grounds this
- * label" — no text to attest the claim against. It is not support, and the
- * pre-gate refuses to screen it (`unattestedLabels`).
+ * `[]` is the one other state, and it means "no retrieved passage carries text
+ * this label can be judged on" — nothing to attest the claim against. It is not
+ * support, and the pre-gate refuses to screen it (`unattestedLabels`). A passage
+ * whose text is blank counts as absent: the label is grounded by the gate's
+ * comparison form, but a screen shown blank text would be asked to attest
+ * nothing.
  */
 export function passagesForCitation(
   label: string,
   byLabel: ReadonlyMap<string, readonly string[]>,
-): string[] {
+): CitedPassage[] {
   const accepted = groundingLabelsFor(label, new Set(byLabel.keys()));
   if (accepted === null) return [];
-  const passages: string[] = [];
-  for (const acceptedLabel of accepted) {
-    for (const passage of byLabel.get(acceptedLabel) ?? []) {
-      if (!passages.includes(passage)) passages.push(passage);
+  const passages: CitedPassage[] = [];
+  for (const address of accepted) {
+    for (const text of byLabel.get(address) ?? []) {
+      if (text.trim() === "") continue;
+      if (passages.some((passage) => passage.address === address && passage.text === text)) {
+        continue;
+      }
+      passages.push({ address, text });
     }
   }
   return passages;

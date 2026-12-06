@@ -12,7 +12,7 @@ import {
 import { parseTrace, type CostRecord, type TraceEvent } from "@app/contracts";
 import { createKajianQReviewer, type KajianQReviewerDeps } from "./chat-reviewer";
 import { ulamaDisclaimer } from "./chat-postprocess";
-import { claimForCitation } from "./chat-citation-claims";
+import { claimForCitation, type CitedPassage } from "./chat-citation-claims";
 import {
   CITATION_SUPPORT_PURPOSE,
   CITATION_SUPPORT_THRESHOLD,
@@ -39,7 +39,7 @@ import { routedQuery } from "./test-utils/routed-query";
  *  - **no spend before the free gate**: the deterministic validator decides first; a draft that
  *    fails it or is a generator refusal makes no decision call and no reviewer call.
  *  - **batched**: exactly one decision call per answer, one question per citation position, each
- *    question carrying its own claim + passage.
+ *    question carrying its own claim + passages.
  *  - **cost-sum**: the trace total equals the sum of recorded call costs, including a *failed*
  *    vendor attempt that still spent.
  *  - **contract**: every recorded event parses against the shared trace contract — the skip and the
@@ -84,6 +84,9 @@ function fakeDecider(
     },
   };
 }
+
+/** The vendor request's per-citation entry: the claim, and the passages it stands on. */
+type RequestCitation = { claim: string; passages: CitedPassage[] };
 
 /** A Noul answer per question key; a `null` value omits the answer entirely. */
 function noulResult(scores: Record<string, number | null>, microUsd = 4): DecisionResult {
@@ -400,7 +403,7 @@ describe("#168 reviewer pre-gate — request shape", () => {
     expect(Object.keys(pregate.calls[0]?.questions ?? {})).toEqual(["c0", "c1", "c2", "c3"]);
   });
 
-  it("keys one question per citation position and carries its claim and passage", async () => {
+  it("keys one question per citation position and carries its claim and passages", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1, c1: 1 })));
     await review(
       { provider: countingReviewer().provider as never, decider: pregate.decider },
@@ -409,12 +412,16 @@ describe("#168 reviewer pre-gate — request shape", () => {
     );
     const spec = pregate.calls[0];
     if (!spec) throw new Error("no decision spec");
-    const state = spec.state as { citations: { claim: string; passage: string }[] };
+    const state = spec.state as { citations: RequestCitation[] };
     expect(state.citations).toHaveLength(2);
     expect(state.citations[0]?.claim).toContain("Ayat Kursi adalah QS. 2:255");
-    expect(state.citations[0]?.passage).toBe("ayat kursi passage");
+    expect(state.citations[0]?.passages).toEqual([
+      { address: "QS. 2:255", text: "ayat kursi passage" },
+    ]);
     expect(state.citations[1]?.claim).toContain("Hadithnya HR. Bukhari no. 1");
-    expect(state.citations[1]?.passage).toBe("bukhari passage");
+    expect(state.citations[1]?.passages).toEqual([
+      { address: "HR. Bukhari no. 1", text: "bukhari passage" },
+    ]);
   });
 
   it("asks the same benchmarked citation question the ADR-0042 gate scored", async () => {
@@ -589,17 +596,19 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
       });
       expect(plan?.items[0]?.claim, casing).toBe(claim);
       expect(plan?.items[0]?.label, casing).toBe("HR. Bukhari no. 5010");
-      expect(plan?.items[0]?.passage, casing).toBe("bukhari passage");
+      expect(plan?.items[0]?.passages, casing).toEqual([
+        { address: "HR. Bukhari no. 5010", text: "bukhari passage" },
+      ]);
     }
     const quran = planCitationPregate({
       draft: "Pertama. Ayat Kursi ada di qs. 2:255: ayat yang agung. Terakhir.",
       chunks: [chunk("QS. 2:255", "kursi passage")],
     });
     expect(quran?.items[0]?.claim).toBe("Ayat Kursi ada di qs. 2:255: ayat yang agung.");
-    expect(quran?.items[0]?.passage).toBe("kursi passage");
+    expect(quran?.items[0]?.passages).toEqual([{ address: "QS. 2:255", text: "kursi passage" }]);
   });
 
-  it("joins every passage a citation label grounds, and no other", () => {
+  it("carries every passage a citation label grounds, and no other", () => {
     const plan = planCitationPregate({
       draft: "Lihat QS. 2:255.",
       chunks: [
@@ -608,7 +617,10 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
         chunk("QS. 9:99", "other"),
       ],
     });
-    expect(plan?.items[0]?.passage).toBe("first\n\nsecond");
+    expect(plan?.items[0]?.passages).toEqual([
+      { address: "QS. 2:255", text: "first" },
+      { address: "QS. 2:255", text: "second" },
+    ]);
   });
 
   it("carries the passage for a citation written with an introducing colon (#253)", () => {
@@ -619,7 +631,9 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
       chunks: [chunk("HR. Bukhari no. 5010", "bukhari passage")],
     });
     expect(plan?.items.map((item) => item.label)).toEqual(["HR. Bukhari no. 5010"]);
-    expect(plan?.items[0]?.passage).toBe("bukhari passage");
+    expect(plan?.items[0]?.passages).toEqual([
+      { address: "HR. Bukhari no. 5010", text: "bukhari passage" },
+    ]);
     expect(plan?.items[0]?.claim).toContain("HR. Bukhari no. 5010:");
   });
 
@@ -631,12 +645,14 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
       chunks: [chunk("HR. Bukhari no. 5010", "bukhari passage")],
     });
     expect(plan?.items.map((item) => item.label)).toEqual(["HR. Bukhari no. 5010"]);
-    expect(plan?.items[0]?.passage).toBe("bukhari passage");
+    expect(plan?.items[0]?.passages).toEqual([
+      { address: "HR. Bukhari no. 5010", text: "bukhari passage" },
+    ]);
     expect(plan?.items[0]?.claim).toContain("HR. Bukhari no. 5010:1");
   });
 });
 
-describe("#519 reviewer pre-gate — the passage a citation stands on", () => {
+describe("reviewer pre-gate — the passage a citation stands on", () => {
   /**
    * Run the pre-gate directly: the shapes the stage's own deterministic gate
    * refuses are still planned and screened here, so the second line's behaviour is
@@ -660,58 +676,79 @@ describe("#519 reviewer pre-gate — the passage a citation stands on", () => {
     return { events, outcome };
   }
 
-  it("carries the passage for the measured range rows exactly as for the plain span", () => {
-    // The rows measured against the plain span: the citation's passage is stored
-    // under the address its span lands on, so a lookup by the written label finds
-    // nothing and every range attestation came back empty. The plain span is the
-    // reference; each range row must carry the same text its declared addresses
-    // land on, empty only when nothing retrieved grounds it.
+  it("carries the text of every declared address, exactly as for the plain span", () => {
+    // The plain span is the reference: a range row must carry the same text its
+    // declared addresses land on, in declared-address order, and carry none when
+    // no retrieved passage grounds it.
     const chunks = [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "ayat berikutnya")];
     const rows = [
-      ["QS. 2:255", "ayat kursi"],
-      ["QS. 2:255-256", "ayat kursi\n\nayat berikutnya"],
-      ["QS. 2:255-255", "ayat kursi"],
-      ["QS. 2:255 - 255", "ayat kursi"],
+      ["QS. 2:255", [{ address: "QS. 2:255", text: "ayat kursi" }]],
+      [
+        "QS. 2:255-256",
+        [
+          { address: "QS. 2:255", text: "ayat kursi" },
+          { address: "QS. 2:256", text: "ayat berikutnya" },
+        ],
+      ],
+      ["QS. 2:255-255", [{ address: "QS. 2:255", text: "ayat kursi" }]],
+      ["QS. 2:255 - 255", [{ address: "QS. 2:255", text: "ayat kursi" }]],
     ] as const;
-    for (const [label, passage] of rows) {
+    for (const [label, passages] of rows) {
       const plan = planCitationPregate({ draft: `Dalilnya ${label} tentang hal ini.`, chunks });
       expect(
         plan?.items.map((item) => item.label),
         label,
       ).toEqual([label]);
-      expect(plan?.items[0]?.passage, label).toBe(passage);
+      expect(plan?.items[0]?.passages, label).toEqual(passages);
     }
   });
 
   it("screens a range against every passage its addresses land on, in declared-address order", () => {
-    // The straddle case, named: a range spanning several passages carries them as
-    // ONE passage block, ordered by the addresses the range declares (ascending
-    // ayah), each address's passages in context order — so the vendor judges the
-    // claim against all of them, and the context's own order cannot reorder the
-    // range's addresses.
+    // A range spanning several passages carries the passage of every address it
+    // declares, in declared-address order (ascending ayah), each address's
+    // passages in context order — so the vendor weighs all of them, and the
+    // context's own order cannot reorder the range's addresses.
     const plan = planCitationPregate({
       draft: "Dalilnya QS. 2:255-256 tentang hal ini.",
       chunks: [chunk("QS. 2:256", "ayat berikutnya"), chunk("QS. 2:255", "ayat kursi")],
     });
     expect(plan?.items[0]?.label).toBe("QS. 2:255-256");
-    expect(plan?.items[0]?.passage).toBe("ayat kursi\n\nayat berikutnya");
+    expect(plan?.items[0]?.passages).toEqual([
+      { address: "QS. 2:255", text: "ayat kursi" },
+      { address: "QS. 2:256", text: "ayat berikutnya" },
+    ]);
   });
 
-  it("names the items it cannot attest, a mixed plan included", () => {
+  it("names the citation it cannot attest in the recorded event", async () => {
     // One grounded citation beside one whose tail address was never retrieved: the
-    // guard reads every item, not only the all-or-nothing shape.
-    const plan = planCitationPregate({
-      draft: "Pertama QS. 2:255, lalu QS. 2:255-256.",
-      chunks: [chunk("QS. 2:255", "ayat kursi")],
-    });
+    // guard reads every item, the record names the range that stopped the screen,
+    // and the grounded citation is listed unscored rather than judged on its own.
+    const draft = "Pertama QS. 2:255, lalu QS. 2:255-256.";
+    const chunks = [chunk("QS. 2:255", "ayat kursi")];
+    const plan = planCitationPregate({ draft, chunks });
     expect(plan?.items.map((item) => item.label)).toEqual(["QS. 2:255", "QS. 2:255-256"]);
-    expect(plan?.items[0]?.passage).toBe("ayat kursi");
+    expect(plan?.items[0]?.passages).toEqual([{ address: "QS. 2:255", text: "ayat kursi" }]);
     expect(unattestedLabels(plan?.items ?? [])).toEqual(["QS. 2:255-256"]);
+
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1, c1: 1 })));
+    const { events, outcome } = await pregateOutcome({ decider: pregate.decider, draft, chunks });
+    expect(outcome.kind).toBe("escalate");
+    expect(pregate.calls).toHaveLength(0);
+    const decision = decisionEvent(events);
+    expect(decision.detail).toMatchObject({
+      outcome: "escalate",
+      reason: "no_passage",
+      unattested: ["QS. 2:255-256"],
+    });
+    expect(decision.detail.items).toEqual([
+      { index: 0, key: "QS. 2:255" },
+      { index: 1, key: "QS. 2:255-256" },
+    ]);
   });
 
   it("escalates a citation whose declared addresses land on no retrieved passage, and says so", async () => {
-    // The empty passage must never be silent: the screen records why it cannot
-    // attest, escalates, and spends nothing on a judgment it could not use.
+    // No passage must never be silent: the screen records why it cannot attest,
+    // escalates, and spends nothing on a judgment it could not use.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const { events, outcome } = await pregateOutcome({
       decider: pregate.decider,
@@ -721,13 +758,54 @@ describe("#519 reviewer pre-gate — the passage a citation stands on", () => {
     expect(outcome.kind).toBe("escalate");
     expect(pregate.calls).toHaveLength(0);
     const decision = decisionEvent(events);
-    expect(decision.detail).toMatchObject({ outcome: "escalate", reason: "no_passage" });
+    expect(decision.detail).toMatchObject({
+      outcome: "escalate",
+      reason: "no_passage",
+      unattested: ["QS. 2:255-256"],
+    });
     expect(decision.detail.items).toEqual([{ index: 0, key: "QS. 2:255-256" }]);
     // No call, no cost: nothing was sent, so nothing is on the spend trail.
     expect(events.filter((event) => event.kind === "llm_call")).toHaveLength(0);
   });
 
-  it("clears a draft whose range is grounded — the skip the empty passage used to take away", async () => {
+  it("treats a blank retrieved passage as no passage at all", async () => {
+    // A chunk is grounded by its label, not by carrying text: a passage whose
+    // trimmed text is empty is absent, so the screen has nothing to attest and
+    // must not hand the blank text to the vendor as if it were evidence.
+    for (const blank of ["", "   ", "\n\t"]) {
+      const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+      const { events, outcome } = await pregateOutcome({
+        decider: pregate.decider,
+        draft: "Dalilnya QS. 2:255 tentang hal ini.",
+        chunks: [chunk("QS. 2:255", blank)],
+      });
+      expect(outcome.kind, JSON.stringify(blank)).toBe("escalate");
+      expect(pregate.calls, JSON.stringify(blank)).toHaveLength(0);
+      expect(decisionEvent(events).detail, JSON.stringify(blank)).toMatchObject({
+        outcome: "escalate",
+        reason: "no_passage",
+        unattested: ["QS. 2:255"],
+      });
+    }
+  });
+
+  it("judges a range on the addresses whose passage carries text", async () => {
+    // A range whose tail chunk carries no text still stands on its head's
+    // passage: the request names the addresses that can be judged and drops the
+    // blank one, so the vendor never reads blank text as a contribution.
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+    const { events, outcome } = await pregateOutcome({
+      decider: pregate.decider,
+      draft: "Dalilnya QS. 2:255-256 tentang hal ini.",
+      chunks: [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "   ")],
+    });
+    expect(outcome.kind).toBe("skip");
+    expect(decisionEvent(events).detail.outcome).toBe("skip");
+    const state = pregate.calls[0]?.state as { citations: RequestCitation[] };
+    expect(state.citations[0]?.passages).toEqual([{ address: "QS. 2:255", text: "ayat kursi" }]);
+  });
+
+  it("clears a draft whose range is grounded", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const reviewer = countingReviewer();
     const out = await review(
@@ -737,15 +815,18 @@ describe("#519 reviewer pre-gate — the passage a citation stands on", () => {
     );
     expect(reviewer.calls()).toBe(0);
     expect(decisionEvent(out.events).detail.outcome).toBe("skip");
-    // What the vendor was actually shown: both passages of the range, not empty.
-    const state = pregate.calls[0]?.state as { citations: { claim: string; passage: string }[] };
-    expect(state.citations[0]?.passage).toBe("ayat kursi\n\nayat berikutnya");
+    // What the vendor was shown: every address of the range, each with its text.
+    const state = pregate.calls[0]?.state as { citations: RequestCitation[] };
+    expect(state.citations[0]?.passages).toEqual([
+      { address: "QS. 2:255", text: "ayat kursi" },
+      { address: "QS. 2:256", text: "ayat berikutnya" },
+    ]);
   });
 
   it("refuses a range whose declared addresses are not in context, before any screen", async () => {
-    // The fail-closed direction is the deterministic gate's and is unchanged: a
-    // range with one address missing refuses, the draft's own text never ships,
-    // and the pre-gate is never reached — so it cannot spend on it either.
+    // The fail-closed direction is the deterministic gate's: a range with one
+    // address missing refuses, the draft's own text never ships, and the pre-gate
+    // is never reached — so it cannot spend on it either.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const reviewer = countingReviewer();
     const out = await review(
