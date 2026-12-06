@@ -511,6 +511,16 @@ function jobBlock(name) {
   return next ? workflow.slice(start, start + 1 + next.index) : workflow.slice(start);
 }
 
+/** The top-level `on:` trigger block, to the next column-zero key. */
+function onBlock() {
+  const start = workflow.indexOf("\non:\n");
+  expect(start, "staging.yml must carry a top-level on: trigger block").toBeGreaterThan(-1);
+  const rest = workflow.slice(start + 1);
+  const body = rest.indexOf("\n") + 1;
+  const next = /\n[a-z][a-z0-9-]*:\n/.exec(rest.slice(body));
+  return next ? rest.slice(0, body + next.index + 1) : rest;
+}
+
 describe("staging.yml: every input to the ZAP step is pinned (#382)", () => {
   it("pins the ZAP container image by digest, in exactly one place", () => {
     const pins = workflow.match(/ghcr\.io\/zaproxy\/zaproxy@sha256:[0-9a-f]{64}/g) ?? [];
@@ -598,9 +608,23 @@ describe("staging.yml: the attribution must not weaken the gate", () => {
     }
   });
 
+  it("carries the weekly schedule this change exists for", () => {
+    // The cadence is what the change adds: deleting the schedule or moving it
+    // off weekly silently undoes it while every other gate stays green. The
+    // exact text is the assertion — a deliberate cadence change updates this
+    // line rather than reading as a flake. The trigger key set stays free.
+    const schedule = /^  schedule:\n((?:    .+\n)+)/m.exec(onBlock())?.[1] ?? "";
+    expect(schedule, "on.schedule must carry the weekly cron").toMatch(
+      /^    - cron: "0 3 \* \* 1"$/m,
+    );
+    expect(schedule.match(/- cron:/g) ?? [], "on.schedule must carry one cadence").toHaveLength(1);
+  });
+
   it("runs the scheduled smoke without shipping, and never past a failed deploy", () => {
     // The weekly run verifies what is already deployed, so the deploy job skips
     // it. Dropping that would redeploy the box on a schedule nobody asked for.
+    // The exact text is the assertion: an equivalent rewrite of these
+    // conditions updates the pin deliberately, never reads as a flake.
     expect(jobBlock("deploy")).toMatch(/^\s*if: github\.event_name != 'schedule'$/m);
     // Its dependency is skipped on that run, so the checks job must opt back in
     // with `always()` — without it the scheduled run would silently do nothing

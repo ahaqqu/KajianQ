@@ -25,8 +25,8 @@ name: Staging
 # for it.
 #
 # The Golden Set smoke answers real questions through the deployed API and
-# therefore spends provider tokens on every run, so it runs on two triggers
-# only: weekly on a schedule, and at merge time when the RUN_GOLDEN_SET_SMOKE
+# therefore spends provider tokens on every run, so it runs when the weekly
+# schedule fires, and on a push or dispatch only when the RUN_GOLDEN_SET_SMOKE
 # repository variable is enabled. The merge-time run alone is not a cadence:
 # it is opt-in, so a week with no merge that enabled it would leave the live
 # artifact unscored. The weekly run is the cadence that keeps it scored. It
@@ -132,7 +132,6 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -159,11 +158,12 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Post-deploy checks — the evidence job. Its Golden Set smoke step is what a
-  # PR cites (SPECS §3.7). Needs `deploy` so the checks always run against a
-  # fresh, healthy deployment, and a failed deploy skips them instead of
-  # scanning or scoring a stale environment. A scheduled run has no deploy to
-  # wait on — it scores the artifact already live — so it runs this job alone,
-  # and a scheduled run never proceeds past a deploy that did run and failed.
+  # PR cites (SPECS §3.7). Needs `deploy` so the checks run against a fresh,
+  # healthy deployment, and a failed deploy skips them instead of scanning or
+  # scoring a stale environment. On `schedule` the deploy job is skipped by its
+  # own `if:`, so `always()` lets these checks run alone against the artifact
+  # already live; on a push whose deploy failed, the `needs.deploy.result` arm
+  # skips them.
   # ---------------------------------------------------------------------------
   post-deploy-checks:
     name: post deploy checks
@@ -339,7 +339,13 @@ jobs:
           # so the workflow always sets one. 1000000 micro-USD = $1 per run.
           EVAL_BUDGET_MICRO_USD: ${{ github.event.inputs.eval_budget_micro_usd || '1000000' }}
           EVAL_SMOKE_SIZE: ${{ github.event.inputs.eval_smoke_size || '5' }}
-          EVAL_RUN_LABEL: staging-smoke-${{ github.sha }}
+          # A scheduled run scores the live artifact and cannot establish which
+          # commit that is: the checked-out ref is the default-branch head, not
+          # necessarily the deployed build. So it labels the row by run, not by
+          # SHA; only a merge-time run, where deploy and checks share one commit
+          # by construction, names the commit. Binding a row to a shipped
+          # revision would need a deployed-version signal the checks can read.
+          EVAL_RUN_LABEL: ${{ github.event_name == 'schedule' && format('staging-weekly-{0}', github.run_id) || format('staging-smoke-{0}', github.sha) }}
       # The image is prepared in its own step so a registry or image failure is
       # attributed BEFORE the scan: this step goes red by name and the
       # attribution below names the pre-pull class, so "did the site regress?"
@@ -379,6 +385,12 @@ jobs:
           # justifications — never a workflow-level bypass.
           rules_file_name: .github/zap-rules.tsv
           fail_action: true
+          # A red scan is the signal: the step fails the job and the failure
+          # attribution below names the class. The action would otherwise file
+          # a GitHub issue with the report — and with the weekly run, one
+          # persistent alert would become a new issue every Monday. Off for
+          # every scan, push-triggered ones included.
+          allow_issue_writing: false
           # Pinned by digest through the job-level ZAP_IMAGE (the single bump
           # site): EVERY input to this step is pinned — the action by SHA
           # (…de8ad967), the container image by digest (…sha256:781a2bda…), and
