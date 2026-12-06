@@ -1,5 +1,5 @@
 import { requireAlternativesScope } from "./citation-alternatives";
-import { requireCitationGrammar } from "./citation-grammar";
+import { declaredAddresses, guardCitationGrammar } from "./citation-grammar";
 import { requireCitationIdentity, resolveIdentity } from "./citation-identity";
 import type { ChunkRefLike, CitationGrammar, CitationIdentity } from "./harness-types";
 
@@ -37,10 +37,11 @@ export function citationAddressRecall(
   citationOf: (chunkId: string) => string | undefined,
   options: { grammar?: CitationGrammar; alternatives?: readonly string[] } = {},
 ): number {
-  const { grammar, alternatives = [] } = options;
+  const { grammar: injected, alternatives = [] } = options;
   // Guarded before the empty-required return, so a miswired grammar or a set on a
-  // multi-requirement row fails typed.
-  if (grammar !== undefined) requireCitationGrammar(grammar);
+  // multi-requirement row fails typed. The guarded grammar carries the shape check
+  // on the naming declaration, so it is the one the comparison must use.
+  const grammar = guardCitationGrammar(injected);
   requireAlternativesScope(requiredCitations, alternatives);
   if (requiredCitations.length === 0) return 1;
   const retrievedAddresses = retrievedAddressSet(retrieved, citationOf, grammar);
@@ -74,11 +75,18 @@ export function identitySatisfiedCitationAddressRecall(input: {
   grammar?: CitationGrammar;
   alternatives?: readonly string[];
 }): number {
-  const { requiredCitations, retrieved, citationOf, identity, grammar, alternatives = [] } = input;
+  const {
+    requiredCitations,
+    retrieved,
+    citationOf,
+    identity,
+    grammar: injected,
+    alternatives = [],
+  } = input;
   // Every guard runs before the empty-required return: a malformed resolver or a
   // set the row cannot bound is a loud failure even on a question whose citations
   // are trivially satisfied.
-  if (grammar !== undefined) requireCitationGrammar(grammar);
+  const grammar = guardCitationGrammar(injected);
   requireCitationIdentity(identity);
   requireAlternativesScope(requiredCitations, alternatives);
   if (requiredCitations.length === 0) return 1;
@@ -131,13 +139,17 @@ function namesEveryRetrieved(
 
 /** The comparison-form addresses one label names through the injected grammar;
  * `null` is "declared, and unenumerable", which names nothing. With no grammar
- * the label itself is the one address. */
+ * the label itself is the one address. The declaration is validated here — the
+ * engine's one call of `addressesNamedBy` — so every caller is covered, and both
+ * members are called as methods so a class-instance grammar keeps its state. */
 export function comparedAddressesOf(
   label: string,
   grammar?: CitationGrammar,
 ): readonly string[] | null {
   if (grammar === undefined) return [label];
-  const declared = grammar.addressesNamedBy(label);
+  const declared = declaredAddresses(label, grammar.addressesNamedBy(label));
   if (declared === null) return null;
-  return (declared.length > 0 ? declared : [label]).map(grammar.normalizeLabel);
+  return (declared.length > 0 ? declared : [label]).map((address) =>
+    grammar.normalizeLabel(address),
+  );
 }

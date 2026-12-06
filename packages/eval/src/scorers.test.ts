@@ -19,9 +19,13 @@ import type {
   TraceEventLike,
 } from "./harness-types";
 import { CitationAlternativesScopeError, requireAlternativesScope } from "./index";
-import { CitationGrammarError } from "./citation-grammar";
+import {
+  CitationGrammarError,
+  declaredAddresses,
+  requireCitationGrammar,
+} from "./citation-grammar";
 import { CitationIdentityError } from "./citation-identity";
-import { identitySatisfiedCitationAddressRecall } from "./scorers-address";
+import { comparedAddressesOf, identitySatisfiedCitationAddressRecall } from "./scorers-address";
 
 const question: GoldenQuestion = {
   id: "gs-test-1",
@@ -204,6 +208,123 @@ describe("citationAddressRecall", () => {
     // Guarded before the empty-required short-circuit, so no question escapes it.
     expect(() => call([])).toThrow(CitationGrammarError);
   });
+
+  it("refuses a declaration that returns undefined, as a typed error", () => {
+    // A `.mjs` injector whose arrow lost its `return` passes a presence check and
+    // then crashes the comparison with a bare TypeError; the guard must name the
+    // shape it was handed instead.
+    const missingReturn = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: () => undefined as unknown as readonly string[],
+    };
+    const call = () =>
+      citationAddressRecall(["SRC. Alpha no. 1"], [{ id: "c1" }], () => "SRC. Alpha no. 1", {
+        grammar: missingReturn,
+      });
+    expect(call).toThrow(CitationGrammarError);
+    expect(call).toThrow(/addressesNamedBy/);
+    expect(call).toThrow(/undefined/);
+  });
+
+  it("refuses a declaration that returns a bare string, as a typed error", () => {
+    // The other JS slip: returning the label itself instead of the addresses it
+    // names. A string is not a list, so it must not reach the comparison.
+    const bareString = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: (label: string) => label as unknown as readonly string[],
+    };
+    const call = () =>
+      citationAddressRecall(["SRC. Alpha no. 1"], [{ id: "c1" }], () => "SRC. Alpha no. 1", {
+        grammar: bareString,
+      });
+    try {
+      call();
+      expect.unreachable("the engine scored with a malformed declaration");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_naming");
+      expect((error as Error).message).toContain("a bare string");
+      expect((error as Error).message).toContain("SRC. Alpha no. 1");
+    }
+  });
+
+  it("refuses a declaration whose array carries a non-string element, naming it", () => {
+    // The declared type is `string[]`, so the comparison's first `normalizeLabel`
+    // call would crash on an element that is not a string; the guard must name the
+    // element instead of failing inside the comparison.
+    const nonStringElement = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: () => [undefined] as unknown as readonly string[],
+    };
+    const call = () =>
+      citationAddressRecall(["SRC. Alpha no. 1"], [{ id: "c1" }], () => "SRC. Alpha no. 1", {
+        grammar: nonStringElement,
+      });
+    try {
+      call();
+      expect.unreachable("the engine compared a non-string address");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_naming");
+      expect((error as Error).message).toContain("element 0");
+      expect((error as Error).message).toContain("`undefined`");
+      expect((error as Error).message).toContain("SRC. Alpha no. 1");
+    }
+  });
+});
+
+describe("citation grammar declaration", () => {
+  it("passes the grammar through unchanged, so prototype members and `this` survive", () => {
+    class ClassGrammar {
+      constructor(private readonly extra: string) {}
+      normalizeLabel(label: string): string {
+        return label.trim();
+      }
+      labelsInText(text: string): string[] {
+        return [text];
+      }
+      addressesNamedBy(label: string): readonly string[] {
+        return [this.normalizeLabel(label), this.extra];
+      }
+    }
+    const instance = new ClassGrammar("extra");
+    expect(requireCitationGrammar(instance)).toBe(instance);
+  });
+
+  it("accepts the contract's two states and refuses every other return", () => {
+    expect(declaredAddresses("QS. 1:2", null)).toBeNull();
+    expect(declaredAddresses("QS. 1:2", [])).toEqual([]);
+    expect(declaredAddresses("QS. 1:2", ["QS. 1:2"])).toEqual(["QS. 1:2"]);
+    const refused: readonly (readonly [unknown, string])[] = [
+      [undefined, "`undefined`"],
+      ["QS. 1:2", "a bare string"],
+      [[undefined], "`undefined`"],
+      [[42], "a value of type number"],
+      [[null], "`null`"],
+    ];
+    for (const [returned, named] of refused) {
+      const call = () => declaredAddresses("QS. 1:2", returned);
+      expect(call).toThrow(CitationGrammarError);
+      expect(call).toThrow(/citation_grammar_invalid_naming|addressesNamedBy/);
+      expect(call).toThrow(/QS\. 1:2/);
+      expect(call).toThrow(named);
+    }
+  });
+
+  it("validates the declaration at the comparison, whatever grammar reaches it", () => {
+    // Coverage is structural: `comparedAddressesOf` is the engine's one call of the
+    // member, so a caller that skipped the presence guard cannot reach a bare
+    // TypeError either.
+    const unguarded = {
+      normalizeLabel: (label: string) => label,
+      labelsInText: () => [],
+      addressesNamedBy: () => undefined,
+    } as unknown as CitationGrammar;
+    expect(() => comparedAddressesOf("QS. 1:2", unguarded)).toThrow(CitationGrammarError);
+  });
 });
 
 describe("citationValidity", () => {
@@ -234,6 +355,26 @@ describe("citationValidity", () => {
     // No list-valued citation form in this double: declared as identity, not omitted.
     addressesNamedBy: (label: string): readonly string[] => [label],
   };
+
+  it("scores through a class-instance grammar, prototype members intact", () => {
+    // The seam's type is structural, so a class instance is a valid grammar; its
+    // members live on the prototype, and the engine must pass it through as it is.
+    class ClassGrammar {
+      constructor(private readonly delegate: CitationGrammar) {}
+      normalizeLabel(label: string): string {
+        return this.delegate.normalizeLabel(label);
+      }
+      labelsInText(text: string): string[] {
+        return this.delegate.labelsInText(text);
+      }
+      addressesNamedBy(label: string): readonly string[] {
+        return [this.normalizeLabel(label)];
+      }
+    }
+    expect(
+      citationValidity(["QS. 1:2"], "… QS 1:2 …", { grammar: new ClassGrammar(grammar) }),
+    ).toBe(1);
+  });
 
   it("matches a marker-spelling variant the raw substring check misses", () => {
     // A marker variant (dotted `Q.S.` or dot-less `QS `) must match the fixture's spelling.
@@ -442,6 +583,23 @@ describe("citationValidity", () => {
         expect((error as CitationGrammarError).kind).toBe("citation_grammar_missing_naming");
         expect((error as Error).message).toContain("addressesNamedBy");
         expect((error as Error).name).toBe("CitationGrammarError");
+      }
+    });
+
+    it("throws a typed error when the declaration returns the wrong shape, on every evidence path", () => {
+      // The member is present, so a presence-only guard lets this through and the
+      // comparison raises a bare TypeError instead.
+      const malformedDeclaration = (): CitationGrammar => ({
+        ...rangeGrammar,
+        addressesNamedBy: () => undefined as unknown as readonly string[],
+      });
+      for (const evidence of [{ frame: rangeFrame }, { events }, {}]) {
+        expect(() =>
+          citationValidity(["QS. 2:255"], answer, {
+            ...evidence,
+            grammar: malformedDeclaration(),
+          }),
+        ).toThrow(CitationGrammarError);
       }
     });
 

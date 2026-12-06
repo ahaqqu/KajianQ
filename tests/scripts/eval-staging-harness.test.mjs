@@ -18,7 +18,10 @@ import {
 } from "../../packages/kajianq-domain/src/index";
 import { citationValidity } from "../../packages/eval/src/scorers";
 import { scoreQuestion } from "../../packages/eval/src/harness";
-import { requireCitationGrammar } from "../../packages/eval/src/citation-grammar";
+import {
+  CitationGrammarError,
+  requireCitationGrammar,
+} from "../../packages/eval/src/citation-grammar";
 
 /**
  * The shared staging bootstrap: `eval:run` and `eval:smoke` both build their
@@ -73,6 +76,22 @@ describe("CITATION_GRAMMAR (shared staging harness)", () => {
     const { addressesNamedBy: omitted, ...withoutDeclaration } = CITATION_GRAMMAR;
     expect(omitted).toBeTypeOf("function");
     expect(() => requireCitationGrammar(withoutDeclaration)).toThrow(/addressesNamedBy/);
+  });
+
+  it("refuses the composition root's declaration when it answers the wrong shape", () => {
+    // The two slips the `.mjs` injector can make while the member stays present: a
+    // dropped `return` and returning the label itself. Both must fail as the
+    // engine's typed error, not as a bare TypeError from inside the comparison.
+    for (const malformed of [
+      { ...CITATION_GRAMMAR, addressesNamedBy: () => undefined },
+      { ...CITATION_GRAMMAR, addressesNamedBy: (label) => label },
+    ]) {
+      expect(() =>
+        citationValidity(["QS. 2:255"], "Dalilnya QS. 2:255-256 tentang hal ini.", {
+          grammar: malformed,
+        }),
+      ).toThrow(CitationGrammarError);
+    }
   });
 
   it("names a range's whole address list through the real domain declaration", () => {

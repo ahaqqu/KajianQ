@@ -1,5 +1,5 @@
 import { requireAlternativesScope } from "./citation-alternatives";
-import { requireCitationGrammar } from "./citation-grammar";
+import { guardCitationGrammar } from "./citation-grammar";
 import type {
   ChunkRefLike,
   CitationFrameLike,
@@ -74,10 +74,10 @@ export function citationLabelsPresent(input: {
   identity?: CitationIdentity;
   alternatives?: readonly string[];
 }): string[] {
-  const { required, answerText, frame, events, grammar, identity, alternatives = [] } = input;
+  const { required, answerText, frame, events, identity, alternatives = [] } = input;
   // An unwired grammar fails loudly at the engine's grammar entry, and so does a
   // set that the row cannot bound to one requirement.
-  if (grammar !== undefined) requireCitationGrammar(grammar);
+  const grammar = guardCitationGrammar(input.grammar);
   if (identity !== undefined) requireCitationIdentity(identity);
   requireAlternativesScope(required, alternatives);
   const evidence = citationEvidenceLabels({ frame, events });
@@ -218,7 +218,7 @@ export function citationValidity(
   // Every guard runs before the empty-required early return, so an unwired
   // grammar, a malformed identity resolver or a set the row cannot bound fails
   // loudly even on a question whose citations are trivially satisfied.
-  if (evidence?.grammar !== undefined) requireCitationGrammar(evidence.grammar);
+  const grammar = guardCitationGrammar(evidence?.grammar);
   if (evidence?.identity !== undefined) requireCitationIdentity(evidence.identity);
   requireAlternativesScope(requiredCitations, evidence?.alternatives ?? []);
   if (requiredCitations.length === 0) return 1;
@@ -227,7 +227,7 @@ export function citationValidity(
     answerText,
     ...(evidence?.frame !== undefined ? { frame: evidence.frame } : {}),
     ...(evidence?.events !== undefined ? { events: evidence.events } : {}),
-    ...(evidence?.grammar !== undefined ? { grammar: evidence.grammar } : {}),
+    ...(grammar !== undefined ? { grammar } : {}),
     ...(evidence?.identity !== undefined ? { identity: evidence.identity } : {}),
     ...(evidence?.alternatives !== undefined ? { alternatives: evidence.alternatives } : {}),
   }).length;

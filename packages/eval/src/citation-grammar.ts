@@ -14,7 +14,7 @@ import type { CitationGrammar } from "./harness-types";
  * an object literal, so deleting one property there compiles, passes every
  * test, and silently restores the defect. The engine therefore refuses to score
  * with a grammar that cannot answer what a label names — loudly, at the
- * grammar-consuming entry, instead of falling back to a comparison the injected
+ * comparison that asks it, instead of falling back to a comparison the injected
  * grammar never agreed to.
  *
  * A grammar with no list-valued citation form declares that honestly as
@@ -22,20 +22,32 @@ import type { CitationGrammar } from "./harness-types";
  * injector is always obliged to say what a label names.
  */
 
-/** Thrown when an injected grammar arrives without its naming declaration. */
+/** The ways an injected grammar can fail its naming declaration: the member is
+ * absent, or it returns a state the contract does not allow. */
+export type CitationGrammarErrorKind =
+  | "citation_grammar_missing_naming"
+  | "citation_grammar_invalid_naming";
+
+/** Thrown when an injected grammar cannot say what a label names. */
 export class CitationGrammarError extends Error {
-  readonly kind = "citation_grammar_missing_naming";
-  constructor(msg: string) {
+  readonly kind: CitationGrammarErrorKind;
+  constructor(msg: string, kind: CitationGrammarErrorKind = "citation_grammar_missing_naming") {
     super(msg);
     this.name = "CitationGrammarError";
+    this.kind = kind;
   }
 }
 
 /**
- * Pass a grammar through if the scorer can ask it what a label names, or throw
- * a {@link CitationGrammarError} naming the missing member. Called at the top
- * of the engine's grammar-consuming entries, so no scoring path can reach a
- * silent string-only comparison.
+ * Pass a grammar through if it carries the naming declaration, or throw a
+ * {@link CitationGrammarError} naming the missing member. The declaration must
+ * be a function; what it returns is validated per call by
+ * {@link declaredAddresses}, because the answer is a function of the label and
+ * cannot be observed without one.
+ *
+ * The grammar is returned unchanged, never copied: an implementation may be a
+ * class instance whose members live on its prototype and whose `addressesNamedBy`
+ * reads its own state.
  */
 export function requireCitationGrammar(grammar: CitationGrammar): CitationGrammar {
   if (typeof grammar.addressesNamedBy !== "function") {
@@ -46,4 +58,54 @@ export function requireCitationGrammar(grammar: CitationGrammar): CitationGramma
     );
   }
   return grammar;
+}
+
+/**
+ * The addresses one `addressesNamedBy` answer declares, or a
+ * {@link CitationGrammarError} naming the label and what came back instead. The
+ * accepted states are the contract's: `null` for a declared list the grammar
+ * cannot enumerate, or an array whose every element is a string address (`[]`
+ * when the label names none). Called at the engine's one comparison that asks a
+ * label, so every grammar-consuming entry is covered and a non-string element
+ * cannot reach `normalizeLabel` as a bare `TypeError`.
+ */
+export function declaredAddresses(label: string, returned: unknown): readonly string[] | null {
+  if (returned === null) return null;
+  if (Array.isArray(returned)) {
+    const offending = returned.findIndex((address) => typeof address !== "string");
+    if (offending === -1) return returned;
+    throw new CitationGrammarError(
+      `injected citation grammar's \`addressesNamedBy\` returned an array whose element ` +
+        `${offending} is ${describeReturn(returned[offending])} for \`${label}\`: every element ` +
+        "must be a string address, so a list it cannot enumerate must be `null`.",
+      "citation_grammar_invalid_naming",
+    );
+  }
+  throw new CitationGrammarError(
+    `injected citation grammar's \`addressesNamedBy\` returned ${describeReturn(returned)} ` +
+      `for \`${label}\`: it must return every address the label names as a \`string[]\` ` +
+      "(`[]` when it names none), or `null` when a declared list cannot be enumerated. " +
+      "A missing `return` answers `undefined`; a bare string is the label, not its list.",
+    "citation_grammar_invalid_naming",
+  );
+}
+
+/** The rejected value, in the words that tell the injector which slip it made.
+ * Only a rejected value reaches this, so no accepted state is described here. */
+function describeReturn(value: unknown): string {
+  if (value === undefined) return "`undefined`";
+  if (value === null) return "`null`";
+  if (typeof value === "string") return "a bare string";
+  return `a value of type ${typeof value}`;
+}
+
+/**
+ * {@link requireCitationGrammar} for the optional seam: `undefined` passes
+ * through as the documented no-grammar degradation, and an injected grammar is
+ * checked for the naming declaration. The grammar is returned unchanged.
+ */
+export function guardCitationGrammar(
+  grammar: CitationGrammar | undefined,
+): CitationGrammar | undefined {
+  return grammar === undefined ? undefined : requireCitationGrammar(grammar);
 }
