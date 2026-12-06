@@ -114,9 +114,9 @@ export function citationLabelsOf(chunk: Chunk): string[] {
  * weaker than its glued twin at exactly the address ADR-0049 names as the
  * refusal case.
  *
- * No rule here can ground a citation the gate refused. `null` means nothing
- * retrieved grounds the span; every returned label is in `known` by
- * construction, so a caller can look each one up directly.
+ * No rule here can ground a label the retrieved set does not carry. `null`
+ * means nothing retrieved grounds the span; every returned label is in `known`
+ * by construction, so a caller can look each one up directly.
  */
 export function groundingLabelsFor(
   candidate: string,
