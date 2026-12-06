@@ -1,7 +1,10 @@
 import {
+  AdminModelConfigSchema,
   AdminSessionSchema,
   AdminTraceListSchema,
   AdminTraceDetailSchema,
+  type AdminModelConfig,
+  type AdminModelConfigUpdate,
   type AdminSession,
   type AdminTraceDetail,
   type AdminTraceList,
@@ -24,14 +27,31 @@ export class AdminClientError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The server's operator-readable refusal, when it sent one. Never content. */
+    readonly detail?: string,
   ) {
     super(message);
     this.name = "AdminClientError";
   }
 }
 
+/** Read the refusal body a failed admin write may carry: a code plus an
+ * operator-readable message naming roles and catalog keys, never content. */
+async function refusalMessage(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "message" in body) {
+      const message = (body as { message?: unknown }).message;
+      if (typeof message === "string" && message !== "") return message;
+    }
+  } catch {
+    // A body that is not JSON is no message; the caller's generic copy covers it.
+  }
+  return undefined;
+}
+
 type RequestOptions = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   csrf?: string;
   signal?: AbortSignal | undefined;
@@ -50,9 +70,14 @@ async function adminRequest(path: `/${string}`, options: RequestOptions = {}): P
   };
   const response = await fetch(`${ADMIN_BASE}${path}`, init);
   if (!response.ok) {
-    // The server answers every miss with the same 401 body; the status is all the
-    // UI needs to show "signed out" rather than a reason that would narrow a guess.
-    throw new AdminClientError(response.status, `admin request failed: ${response.status}`);
+    // The server answers every auth miss with the same 401 body; the status is all the
+    // UI needs to show "signed out" rather than a reason that would narrow a guess. A
+    // refused write may carry a message, which is the operator's only explanation.
+    throw new AdminClientError(
+      response.status,
+      `admin request failed: ${response.status}`,
+      await refusalMessage(response),
+    );
   }
   return response;
 }
@@ -124,4 +149,36 @@ export async function fetchAdminTrace(id: string, signal?: AbortSignal): Promise
  * caller can hand it to an anchor (the browser owns the download). */
 export function adminRawTraceUrl(id: string): string {
   return `${ADMIN_BASE}/traces/${encodeURIComponent(id)}/raw`;
+}
+
+/** Every serving role's effective chain, each role's catalog default, and the catalog
+ * the pickers choose from. A read; nothing here writes. */
+export async function fetchAdminModelConfig(signal?: AbortSignal): Promise<AdminModelConfig> {
+  const response = await adminRequest("/model-config", { signal });
+  return parseBody(response, AdminModelConfigSchema);
+}
+
+/** Replace the deployment's serving assignment. The response is the new effective
+ * config, so the caller re-renders from the server's answer rather than its draft. */
+export async function saveAdminModelConfig(
+  csrfToken: string,
+  update: AdminModelConfigUpdate,
+): Promise<AdminModelConfig> {
+  const response = await adminRequest("/model-config", {
+    method: "PUT",
+    body: update,
+    csrf: csrfToken,
+  });
+  return parseBody(response, AdminModelConfigSchema);
+}
+
+/** Reset every role to the catalog default. The DELETE still carries an empty JSON
+ * object, which is the admin write boundary's one media type. */
+export async function resetAdminModelConfig(csrfToken: string): Promise<AdminModelConfig> {
+  const response = await adminRequest("/model-config", {
+    method: "DELETE",
+    body: {},
+    csrf: csrfToken,
+  });
+  return parseBody(response, AdminModelConfigSchema);
 }

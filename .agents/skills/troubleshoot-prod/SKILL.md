@@ -91,10 +91,11 @@ Two config facts shape the read:
   embedding space is locked to it — so an embedder failure alone 500s every real
   question while content-free declines still answer. A dead embedder explains a
   "chat is broken" report faster than any other single vendor.
-- `PROVIDER_PROFILE` may offer an alternate serving profile, but check it
-  actually replaces the broken role before recommending the switch — a profile
-  that moves the chat roles while the embedder stays put changes nothing for a
-  retrieval-path failure.
+- Which vendor a role serves is deployment state, not an environment value: the
+  admin surface's Models tab shows the effective chain per role (ADR-0070). Check
+  that switching a role actually replaces the broken one — moving the chat roles
+  does nothing for a retrieval-path failure, because the embedder's model is
+  fixed by the corpus.
 
 ## Escalate with evidence
 
@@ -125,7 +126,7 @@ Hand the owner the commands, not the conclusion:
 ## Local repro
 
 `bun run apps/api/src/boot.ts` serves `127.0.0.1:8787`, configured from the
-environment (`DATABASE_URL`, the vendor keys, `PROVIDER_PROFILE`). Before
+environment (`DATABASE_URL`, `OLLAMA_API_KEY`, `GOOGLE_EMBEDDING_API_KEY`). Before
 blaming code for a local wiring failure, verify the environment actually
 provides what the boot log says is missing: a stale or empty `DATABASE_URL`
 reproduces as `chat_not_configured` or a store that hangs, which reads like a

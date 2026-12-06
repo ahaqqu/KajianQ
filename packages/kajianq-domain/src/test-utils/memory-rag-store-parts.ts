@@ -11,6 +11,7 @@ export { memoryAuthMethods } from "./memory-rag-store-auth";
 export { memoryChatMethods } from "./memory-rag-store-chat";
 export { memoryCorpusDeletionMethods } from "./memory-rag-store-corpus-delete";
 export { memoryModelConfigMethods } from "./memory-rag-store-model-config";
+export { memoryModelRoleMethods, type MemoryModelRoleState } from "./memory-rag-store-model-roles";
 export {
   memoryNarratorMethods,
   type MemoryNarratorMethods,

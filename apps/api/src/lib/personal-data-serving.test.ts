@@ -23,15 +23,14 @@ import { CHAT_SERVING_ROLES } from "./chat-wiring";
  *      never a silent route to the free tier; the test walks the real `models.json`, so
  *      such an edit fails HERE. The `decision` role is in scope (it sends personal data).
  *
- * The `cheap` chain's keyed free-tier tail — the filter's wired trap case — retired with
- * the direct-Gemini rows (ADR-0069): no serving chain holds a free-tier candidate anymore,
- * so the invariant holds structurally and the filter's own logic is pinned by its synthetic
- * unit tests. A `freeTier: false` row with `personalDataAllowed: false` would still be
- * disallowed (the rule keys on personal data, not price), and an unkeyed candidate is not
- * a violation. Every profile the config declares is walked the same way, plus the identity
- * `default` profile, and the walk judges every chain position — so no profile can
- * reintroduce a free-tier candidate anywhere in a serving chain or drop a serving role's
- * paid candidate.
+ * The catalog is the baseline an empty assignment serves, so every walk below judges
+ * the roles' declared chains. An operator's assignment can only pick catalog entries,
+ * and the save path re-checks this rule for the chain it is asked to store — that half
+ * is pinned by the admin route suite, which knows a request's shape.
+ *
+ * The walk judges every chain position: a free-tier candidate must not appear even as a
+ * fallback, and every serving role needs a deployment-keyed, personal-data-allowed
+ * candidate at some position.
  */
 
 type VendorRow = { freeTier: boolean; personalDataAllowed: boolean };
@@ -44,41 +43,29 @@ const MODELS = JSON.parse(
 ) as {
   vendors: Record<string, VendorRow & { apiKeyEnv: string }>;
   roles: Record<string, { chain: string[] }>;
-  profiles?: Record<string, Record<string, string[]>>;
 };
 
 const SERVING_ROLES = CHAT_SERVING_ROLES;
 
-/** Every profile the guard must judge: the identity profile plus each declared override set. */
-const PROFILES = [...new Set(["default", ...Object.keys(MODELS.profiles ?? {})])];
-
 /**
  * The env-name set every serving role is keyed with in a fully-configured deployment:
- * `OPENROUTER_API_KEY` (the aggregator row carrying chat, embeddings and the decision
- * seam, ADR-0069) is an owner-provisioned precondition without which the serving roles
- * fail with a typed error.
+ * `OLLAMA_API_KEY` carries the chat roles and the decision seam, and
+ * `GOOGLE_EMBEDDING_API_KEY` carries the embedder. Both are owner-provisioned
+ * preconditions without which the role fails with a typed error.
  */
-const DEPLOYED_KEYS = new Set([
-  "OPENROUTER_API_KEY",
-  "DASHSCOPE_API_KEY",
-  // The switchable chat vendor's key: optional in the default profile, but a profile that
-  // routes a serving role to this row must still carry a paid, personal-data-allowed
-  // candidate when the key is bound (ADR-0059).
-  "OLLAMA_API_KEY",
-]);
+const DEPLOYED_KEYS = new Set(["OLLAMA_API_KEY", "GOOGLE_EMBEDDING_API_KEY"]);
 
 const config = loadProviderConfig();
 
-/** A role's chain as the file declares it under a profile: the override when there is one. */
-function fileChain(profile: string, role: string): string[] {
-  return MODELS.profiles?.[profile]?.[role] ?? MODELS.roles[role]?.chain ?? [];
+/** The vendor key of a candidate key (`vendor:model`). */
+function vendorOf(candidate: string): string {
+  return candidate.slice(0, candidate.indexOf(":"));
 }
 
 /** The keyed, personal-data-allowed candidates in a chain. */
-function allowedCandidates(chain: string[]): string[] {
+function allowedCandidates(chain: readonly string[]): string[] {
   return chain.filter((key) => {
-    const vendor = key.slice(0, key.indexOf(":"));
-    const row = MODELS.vendors[vendor];
+    const row = MODELS.vendors[vendorOf(key)];
     return row !== undefined && DEPLOYED_KEYS.has(row.apiKeyEnv) && row.personalDataAllowed;
   });
 }
@@ -100,18 +87,17 @@ describe("serving personal-data precondition (ADR-0043 gap, #181)", () => {
     // test above reads the file directly; both must describe the same roles.
     for (const role of SERVING_ROLES) {
       expect(config.roles[role], role).toBeDefined();
+      expect(config.roles[role]?.chain, role).toEqual(MODELS.roles[role]?.chain);
     }
   });
 
   it("no free-tier candidate is wired anywhere in a serving role's chain (defense in depth)", () => {
-    // Defense in depth, at every chain position: since ADR-0069 no serving chain may
-    // hold a free-tier candidate at all — head or tail — so the walk judges the whole
-    // chain, not only the head the personal-data filter would try first.
+    // At every chain position: a serving chain may not hold a free-tier candidate at
+    // all — head or tail — so the walk judges the whole chain, not only the head the
+    // personal-data filter would try first.
     for (const role of SERVING_ROLES) {
-      const chain = MODELS.roles[role]?.chain ?? [];
-      for (const candidate of chain) {
-        const vendor = candidate.slice(0, candidate.indexOf(":"));
-        const row = MODELS.vendors[vendor];
+      for (const candidate of MODELS.roles[role]?.chain ?? []) {
+        const row = MODELS.vendors[vendorOf(candidate)];
         expect(
           { role, candidate, freeTier: row?.freeTier ?? false },
           `${role} chain candidate ${candidate}`,
@@ -119,92 +105,27 @@ describe("serving personal-data precondition (ADR-0043 gap, #181)", () => {
       }
     }
   });
-});
 
-describe("serving personal-data precondition — every declared profile (ADR-0059)", () => {
-  it("declares the switchable profile this change ships", () => {
-    expect(Object.keys(MODELS.profiles ?? {})).toContain("ollama");
-  });
-
-  it("registers the new vendor row as paid, personal-data-allowed and deployment-keyed", () => {
-    const row = MODELS.vendors["ollama-cloud"];
-    expect(row, "ollama-cloud is missing from models.json").toBeDefined();
-    expect(row!.freeTier).toBe(false);
-    expect(row!.personalDataAllowed).toBe(true);
-    // A row this guard judges must be one a configured deployment can key — otherwise
-    // the walk below would pass by filtering the candidate out, not by clearing it.
-    expect(DEPLOYED_KEYS.has(row!.apiKeyEnv)).toBe(true);
-  });
-
-  it("keeps every chat serving role on a keyed personal-data-allowed candidate under every profile", () => {
-    // `ProfilesSchema` accepts any name, so the walk is generic rather than pinned to
-    // the profiles that exist today: a new profile that re-heads a serving role on a
-    // free-tier or unkeyed vendor must fail this guard, and the failure names the
-    // profile and role.
+  it("every vendor a serving chain names is paid, personal-data-allowed and deployment-keyed", () => {
+    // A row the guard cannot judge (an unkeyed vendor is skipped by the walk above)
+    // must not slip into a serving chain: the walk would then pass by filtering the
+    // candidate out, not by clearing it.
     const failures: string[] = [];
-    for (const profile of PROFILES) {
-      const parsed = loadProviderConfig(profile);
-      for (const role of SERVING_ROLES) {
-        const chain = parsed.roles[role]?.chain ?? [];
-        if (allowedCandidates(chain).length === 0) {
-          failures.push(`profile "${profile}" role "${role}" (chain: ${chain.join(", ")})`);
-        }
-      }
-    }
-    expect(failures).toEqual([]);
-  });
-
-  it("keeps every serving role's chain free of a free-tier vendor under every profile", () => {
-    // Defense in depth, at every chain position: since ADR-0069 no serving chain may
-    // hold a free-tier candidate at all, under any profile.
-    const failures: string[] = [];
-    for (const profile of PROFILES) {
-      const parsed = loadProviderConfig(profile);
-      for (const role of SERVING_ROLES) {
-        for (const candidate of parsed.roles[role]?.chain ?? []) {
-          const row = MODELS.vendors[candidate.slice(0, candidate.indexOf(":"))];
-          if (row?.freeTier === true) {
-            failures.push(`profile "${profile}" role "${role}" candidate ${candidate}`);
-          }
-        }
-      }
-    }
-    expect(failures).toEqual([]);
-  });
-
-  it("overrides exactly the four serving roles and keeps the cheap challenger tail", () => {
-    // The profile is a chain-set switch, not a vendor-only rewrite: the roles it does
-    // not name must stay exactly the base chains, and the cheap challenger must stay
-    // in the cheap chain as the fallback after the switched head.
-    expect(Object.keys(MODELS.profiles?.["ollama"] ?? {}).sort()).toEqual([
-      "cheap",
-      "generator",
-      "reviewer",
-      "reviewer-live",
-    ]);
-    const parsed = loadProviderConfig("ollama");
     for (const role of SERVING_ROLES) {
-      if (role === "cheap" || role === "generator" || role === "reviewer") continue;
-      expect(parsed.roles[role]?.chain, role).toEqual(MODELS.roles[role]?.chain);
-    }
-    const cheap = parsed.roles.cheap?.chain ?? [];
-    const headVendor = cheap[0]!.slice(0, cheap[0]!.indexOf(":"));
-    const tailVendor = cheap.at(-1)!.slice(0, cheap.at(-1)!.indexOf(":"));
-    expect(MODELS.vendors[headVendor]?.personalDataAllowed).toBe(true);
-    expect(MODELS.vendors[tailVendor]?.freeTier).toBe(false);
-    expect(MODELS.vendors[tailVendor]?.personalDataAllowed).toBe(true);
-  });
-
-  it("the wiring parses every profile into the same chains the file declares", () => {
-    // `loadProviderConfig(profile)` is what `createProvidersFromEnv` resolves against;
-    // the file walk above and the parsed config must not describe different chains.
-    for (const profile of PROFILES) {
-      const parsed = loadProviderConfig(profile);
-      for (const role of SERVING_ROLES) {
-        expect(parsed.roles[role]?.chain, `profile "${profile}" role "${role}"`).toEqual(
-          fileChain(profile, role),
-        );
+      for (const candidate of MODELS.roles[role]?.chain ?? []) {
+        const vendor = vendorOf(candidate);
+        const row = MODELS.vendors[vendor];
+        if (row === undefined) {
+          failures.push(`${role}: unknown vendor ${vendor}`);
+          continue;
+        }
+        if (row.freeTier) failures.push(`${role}: ${vendor} is free-tier`);
+        if (!row.personalDataAllowed) failures.push(`${role}: ${vendor} disallows personal data`);
+        if (!DEPLOYED_KEYS.has(row.apiKeyEnv)) {
+          failures.push(`${role}: ${vendor} is keyed by ${row.apiKeyEnv}, not a deployment key`);
+        }
       }
     }
+    expect(failures).toEqual([]);
   });
 });

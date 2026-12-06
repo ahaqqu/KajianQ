@@ -1392,6 +1392,9 @@ describe("admin detail: the chat panel's derivation, every provider call", () =>
       // The mirror read is a resolved value for the identity bridge too: the drift gate
       // runs before the trace read this case is about, and it must see a current mirror.
       listModelConfigs: () => store.allModelConfigs(),
+      // The effective config derives from the store's assignment; under the identity
+      // bridge this must be the resolved rows, not the unread Effect.
+      listModelRoleAssignments: () => store.allModelRoleAssignments(),
     });
     currentRunStore = (async (effect: unknown) => effect) as typeof runStoreEffect;
     try {

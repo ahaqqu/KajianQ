@@ -22,7 +22,7 @@ export type BootSequenceInput = {
   /** The boot-time mirror sync: it reports store faults itself; a throw is still bounded. */
   sync: (env: Record<string, string | undefined>) => Promise<unknown>;
   /** Bind the listener. Called once, after the sync settles or its deadline expires. */
-  serve: () => BootHandle;
+  serve: () => BootHandle | Promise<BootHandle>;
   logger: Logger;
   timeoutMs?: number | undefined;
 };

@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import type { ApiEnv } from "../env";
 import { ADMIN_API_PREFIX } from "../lib/admin-paths";
 import { adminListRoutes } from "./admin-list";
+import { adminModelConfigRoutes } from "./admin-model-config";
 import { adminSessionRoutes } from "./admin-session";
 import { adminTraceRoutes } from "./admin-trace";
 import { authRoutes } from "./auth";
@@ -32,6 +33,7 @@ export function registerRoutes(api: Hono<ApiEnv>): void {
   api.route("/", feedbackRoutes);
   api.route(ADMIN_API_PREFIX, adminSessionRoutes);
   api.route(ADMIN_API_PREFIX, adminListRoutes);
+  api.route(ADMIN_API_PREFIX, adminModelConfigRoutes);
   api.route(ADMIN_API_PREFIX, adminTraceRoutes);
   registerDocRoutes(api);
 

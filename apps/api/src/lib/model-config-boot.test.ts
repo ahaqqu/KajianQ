@@ -98,7 +98,12 @@ describe("the boot-time model-config sync", () => {
       return runStoreEffect(effect as Parameters<typeof runStoreEffect>[0]);
     }) as typeof runStoreEffect;
     const { lines, logger } = capture();
-    const result = await syncModelConfigMirror({}, { createStore: () => store, runStore, logger });
+    // The config is passed explicitly: this case is about the mirror's post-write
+    // state, so the first bridge call must be the sync write, not an assignment read.
+    const result = await syncModelConfigMirror(
+      {},
+      { config: loadProviderConfig(), createStore: () => store, runStore, logger },
+    );
     expect(result.ok).toBe(false);
     expect(result.drift?.unexpected).toHaveLength(1);
     expect(result.drift?.missing.length).toBeGreaterThan(0);

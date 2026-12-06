@@ -4,9 +4,9 @@ import type { SubProcessor } from "./privacy-notice-types";
 /**
  * The sub-processor register the `/about` notice renders: the Art. 30 record's register (§8) in
  * data format, and nothing else. ADR-0043 decision 3 records the rule those rows enforce. Each
- * row carries a status so the notice is never false: netcup is
- * `current` as the production host, the vendors the move narrows are `transition`, and a row
- * with no serving role says so. A further cutover is a status edit, not a copy rewrite.
+ * row carries a status so the notice is never false: a vendor the deployment serves through is
+ * `current`, a retired one is `no-serving-role` and says so, and a further migration is a status
+ * edit, not a copy rewrite.
  *
  * The Tier and Verdict columns are compliance fields, not cost notes: a tier change re-opens
  * the row's verdict, and `models.json`'s `freeTier`/`personalDataAllowed` is this table's
@@ -79,8 +79,8 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     name: "Google (Gemini API)",
     status: "no-serving-role",
     role: {
-      id: "LLM: kandidat cadangan pada peran murah dan embedding untuk panggilan non-pribadi — dipensiunkan oleh migrasi agregator (ADR-0069); tidak ada lalu lintas lagi.",
-      en: "LLM: fallback candidate on the cheap role and embeddings for non-personal calls — retired at the aggregator migration (ADR-0069); no traffic routes here anymore.",
+      id: "LLM: kandidat cadangan pada peran murah dan embedding untuk panggilan non-pribadi — dipensiunkan pada migrasi agregator; tidak ada lalu lintas lagi. Baris berbayar di bawahnya kembali menjadi jalur embedder (ADR-0070).",
+      en: "LLM: fallback candidate on the cheap role and embeddings for non-personal calls — retired at the aggregator migration; no traffic routes here anymore. The paid sibling below is the embedder's serving row again (ADR-0070).",
     },
     personalData: {
       id: "Tidak ada lagi — sebelumnya: konten prompt/embedding dari panggilan non-pribadi (ingest, tagging) saja.",
@@ -96,20 +96,20 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
   {
     id: "gemini-paid",
     name: "Google (Gemini API, paid)",
-    status: "no-serving-role",
+    status: "current",
     role: {
-      id: "LLM: peran embedder — meng-embed sub-kueri pengguna saat pencarian — dipensiunkan oleh migrasi agregator (ADR-0069); embedder kini melayani lewat baris OpenRouter pada id model yang sama.",
-      en: "LLM: the embedder role — embedded the user's sub-queries at retrieval time — retired at the aggregator migration (ADR-0069); the embedder now serves through the OpenRouter row on the same model id.",
+      id: "LLM: peran embedder — meng-embed sub-kueri pengguna saat pencarian — langsung ke penyedia pada id model dan dimensi keluaran yang sama dengan korpus, sehingga tidak perlu embed ulang (ADR-0070).",
+      en: "LLM: the embedder role — embeds the user's sub-queries at retrieval time — served directly, on the same model id and output dimensions the corpus was embedded with, so no re-embed (ADR-0070).",
     },
     personalData: {
-      id: "Tidak ada lagi — sebelumnya: sub-kueri pengguna yang di-embed oleh retriever saat melayani.",
-      en: "None anymore — previously: the user's sub-queries, embedded by the serving retriever.",
+      id: "Sub-kueri pengguna yang di-embed oleh retriever saat melayani.",
+      en: "The user's sub-queries, embedded by the serving retriever.",
     },
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Baris dipertahankan untuk riwayat register: vendor memproses data pribadi (sub-kueri) sampai migrasi agregator; ruang embedding tidak berubah.",
-      en: "The row is kept for the register's history: the vendor processed personal data (the sub-queries) until the aggregator migration; the embedding space is unchanged.",
+      id: "Ketentuan berbayar/standar; baris ini membawa API dan id model yang sama dengan korpus, jadi ruang embedding tidak berubah.",
+      en: "Paid/standard terms; the row carries the same API and model id the corpus was embedded with, so the embedding space is unchanged.",
     },
   },
   {
@@ -117,8 +117,8 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     name: "DeepSeek",
     status: "no-serving-role",
     role: {
-      id: "LLM: generator dan reviewer (tinjauan sesama-vendor diterima keputusan pemilik, ADR-0044 keputusan 7) — dipensiunkan oleh migrasi agregator (ADR-0069); id model yang sama kini melayani lewat baris OpenRouter.",
-      en: "LLM: the generator and the reviewer (same-vendor review accepted by owner decision, ADR-0044 decision 7) — retired at the aggregator migration (ADR-0069); the same model id now serves through the OpenRouter row.",
+      id: "LLM: generator dan reviewer (tinjauan sesama-vendor diterima keputusan pemilik, ADR-0044 keputusan 7) — dipensiunkan pada migrasi agregator; id model yang sama melayani lewat baris agregator sampai migrasi ke Ollama Cloud dan Google langsung (ADR-0070).",
+      en: "LLM: the generator and the reviewer (same-vendor review accepted by owner decision, ADR-0044 decision 7) — retired at the aggregator migration; the same model id served through the aggregator row until the migration to Ollama Cloud and direct Google (ADR-0070).",
     },
     personalData: {
       id: "Tidak ada lagi — sebelumnya: pertanyaan obrolan + konteks (kedua tahap).",
@@ -134,24 +134,22 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
   {
     id: "openrouter",
     name: "OpenRouter",
-    status: "current",
+    status: "no-serving-role",
     role: {
-      // The serving aggregator (ADR-0069): one paid, DPA-covered row carries every
-      // chat serving role, the embedder, and the decision seam (schema-constrained
-      // structured output). The direct Gemini, DeepSeek and TypeSafe rows remain
-      // as the struck-through history rows.
-      id: "LLM: peran generator, reviewer, dan murah (router); embedding peran embedder saat pencarian; model keputusan untuk pratinjau sitasi dan pemingkatan ulang hasil pencarian.",
-      en: "LLM: the generator, reviewer and cheap (router) roles; the embedder role's embeddings at retrieval time; the decision model behind the citation pre-gate and the retrieval rerank.",
+      // Retired at the migration to Ollama Cloud and direct Google (ADR-0070). The row
+      // stays for the register's history, like the other retired vendors above it.
+      id: "Dipensiunkan pada migrasi ke Ollama Cloud dan Google langsung (ADR-0070); tidak ada lalu lintas lagi.",
+      en: "Retired at the migration to Ollama Cloud and direct Google (ADR-0070); no traffic routes here anymore.",
     },
     personalData: {
-      id: "Pertanyaan obrolan + konteks yang tersusun; sub-kueri pengguna yang di-embed; klaim dari jawaban dan petikan bukti saat pratinjau sitasi berjalan.",
-      en: "Chat question + assembled context; the user's embedded sub-queries; claim spans and cited passages while the citation screen runs.",
+      id: "Tidak ada lagi — sebelumnya: pertanyaan obrolan + konteks, sub-kueri yang di-embed, dan klaim/petikan saat pratinjau sitasi berjalan.",
+      en: "None anymore — previously: the chat question + context, the embedded sub-queries, and claim spans/cited passages while the citation screen ran.",
     },
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Ketentuan berbayar (kredit prabayar) dengan DPA OpenRouter yang dipublikasikan (GDPR/CCPA) — diterima pemilik pada 2026-11-14 (catatan bertanggal ada di register Art. 30). Nol-retensi diaktifkan pada akun (pelatihan dinonaktifkan). OpenRouter bertindak sebagai agregator dan meneruskan panggilan ke penyedia model hulu di bawah rantai sub-prosesornya sendiri.",
-      en: "Paid terms (prepaid credits) under OpenRouter's published DPA (GDPR/CCPA) — accepted by the owner on 2026-11-14 (the dated record lives in the Art. 30 register). Zero-retention is enabled on the account (training opted out). OpenRouter acts as an aggregator and forwards calls to upstream model providers under its own sub-processor chain.",
+      id: "Baris dipertahankan untuk riwayat register: peran-perannya pindah ke baris Ollama Cloud (obrolan dan seam keputusan) dan baris Google berbayar (embedder).",
+      en: "The row is kept for the register's history: its roles moved to the Ollama Cloud row (chat and the decision seam) and the paid Google row (embedder).",
     },
   },
   {
@@ -159,21 +157,20 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     name: "Ollama",
     status: "current",
     role: {
-      // The switchable row: selected only by the `ollama` provider profile. The default
-      // chains (and the rollback) head the same roles through OpenRouter, so the row
-      // states the condition rather than claiming unconditional traffic.
-      id: "LLM: vendor obrolan yang dapat dipilih — rantai generator, reviewer, reviewer-live, dan murah saat profil penyedia `ollama` dipilih; profil default (dan rollback) melayani peran yang sama melalui OpenRouter.",
-      en: "LLM: the switchable chat vendor — the generator, reviewer, reviewer-live and cheap chains when the `ollama` provider profile is selected; the default profile (and the rollback) serves those roles through OpenRouter.",
+      // The serving chat row (ADR-0070): the catalog default for every chat role and the
+      // decision seam. The operator may point a role at another reviewed catalog entry.
+      id: "LLM: vendor obrolan yang melayani (ADR-0070) — peran generator, reviewer, reviewer-live, dan murah (router), serta model keputusan untuk pratinjau sitasi dan pemingkatan ulang hasil pencarian.",
+      en: "LLM: the serving chat vendor (ADR-0070) — the generator, reviewer, reviewer-live and cheap (router) roles, plus the decision model behind the citation pre-gate and the retrieval rerank.",
     },
     personalData: {
-      id: "Pertanyaan obrolan + konteks yang tersusun; sub-kueri pengguna saat peran murah dilayani.",
-      en: "Chat question + assembled context; the user's sub-queries when the cheap role is served.",
+      id: "Pertanyaan obrolan + konteks yang tersusun; pertanyaan dengan jendela giliran sebelumnya saat peran murah melayani; klaim dari jawaban dan petikan bukti saat pratinjau sitasi berjalan.",
+      en: "Chat question + assembled context; the question with a bounded window of prior turns when the cheap role serves it; claim spans and cited passages while the citation screen runs.",
     },
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Ketentuan nol-retensi, tidak pernah dicatat, dan tidak untuk pelatihan — **tidak ada DPA yang ditandatangani di berkas**. Pemilik menerima basis itu (ADR-0059); ini bukan klaim DPA. Hanya aktif bila profil `ollama` dipilih.",
-      en: "Zero-retention, never-logged, never-trained terms — **no signed DPA is on file**. The owner accepted that basis (ADR-0059); this is not a DPA claim. Only active when the `ollama` profile is selected.",
+      id: "Ketentuan nol-retensi, tidak pernah dicatat, dan tidak untuk pelatihan — **tidak ada DPA yang ditandatangani di berkas**. Pemilik menerima basis itu (ADR-0070); ini bukan klaim DPA. Vendor ini adalah bawaan katalog untuk setiap peran obrolan; operator hanya dapat memilih entri katalog lain yang berbayar dan mengizinkan data pribadi.",
+      en: "Zero-retention, never-logged, never-trained terms — **no signed DPA is on file**. The owner accepted that basis (ADR-0070); this is not a DPA claim. It is the catalog default for every chat role; the operator may choose another catalog entry only if it is paid and permits personal data.",
     },
   },
   {
@@ -181,23 +178,27 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     name: "Alibaba (Qwen / DashScope)",
     status: "no-serving-role",
     role: {
-      id: "LLM: terjemahan saat ingest; kandidat generator yang terkatalog (kuncinya belum disediakan).",
-      en: "LLM: ingestion translation; catalogued generator challenger (key not provisioned).",
+      id: "Dipensiunkan saat katalog dipersempit (ADR-0070): tidak ada jalur kode yang memanggilnya dan tidak ada kunci yang disediakan.",
+      en: "Retired with the catalog narrowing (ADR-0070): no code path called it and no key was provisioned.",
     },
     personalData: {
-      id: "Teks korpus saja dalam praktiknya.",
-      en: "Corpus text only in practice.",
+      id: "Tidak ada — tidak ada lalu lintas yang lewat sini.",
+      en: "None — no traffic routed here.",
     },
     tier: "paid",
     verdict: "permitted",
+    note: {
+      id: "Baris dipertahankan untuk riwayat register.",
+      en: "The row is kept for the register's history.",
+    },
   },
   {
     id: "typesafe",
     name: "TypeSafe AI",
     status: "no-serving-role",
     role: {
-      id: "Model keputusan: pratinjau sitasi (pre-gate) sebelum reviewer LLM (adopsi ADR-0042) — dipensiunkan oleh migrasi agregator (ADR-0069); seam keputusan kini melayani wire pertanyaan bertipe milik baris OpenRouter.",
-      en: "Decision model: the citation pre-gate ahead of the LLM reviewer (ADR-0042 adoption) — retired at the aggregator migration (ADR-0069); the decision seam now serves on the OpenRouter row's typed-questions wire.",
+      id: "Model keputusan: pratinjau sitasi (pre-gate) sebelum reviewer LLM (adopsi ADR-0042) — dipensiunkan pada migrasi agregator; seam keputusan kini melayani wire pertanyaan bertipe milik baris Ollama Cloud (ADR-0070).",
+      en: "Decision model: the citation pre-gate ahead of the LLM reviewer (ADR-0042 adoption) — retired at the aggregator migration; the decision seam now serves on the Ollama Cloud row's typed-questions wire (ADR-0070).",
     },
     personalData: {
       id: "Tidak ada lagi — sebelumnya: klaim dari jawaban yang disusun dan petikan bukti yang dikutipnya, satu panggilan batch per jawaban.",
@@ -206,17 +207,17 @@ export const SUB_PROCESSORS: readonly SubProcessor[] = [
     tier: "paid",
     verdict: "permitted",
     note: {
-      id: "Baris dipertahankan untuk riwayat register: perjanjian pemrosesan (Art. 28(3)) vendor dikonfirmasi pemilik pada 2026-09-27; vendor pensiun pada migrasi agregator (ADR-0069).",
-      en: "The row is kept for the register's history: the vendor's Art. 28(3) processing agreement was confirmed by the owner on 2026-09-27; the vendor retired at the aggregator migration (ADR-0069).",
+      id: "Baris dipertahankan untuk riwayat register: perjanjian pemrosesan (Art. 28(3)) vendor dikonfirmasi pemilik pada 2026-09-27; vendor pensiun pada migrasi agregator.",
+      en: "The row is kept for the register's history: the vendor's Art. 28(3) processing agreement was confirmed by the owner on 2026-09-27; the vendor retired at the aggregator migration.",
     },
   },
 ];
 
 /** The register rule the notice states above the table (ADR-0043 decision 3, with
- * the recorded exception of ADR-0059). */
+ * the recorded exception of ADR-0070). */
 export const REGISTER_RULE: Localized = {
-  id: "Aturan register: data pribadi tidak pernah lewat tingkat gratis sebuah vendor — ketentuan tingkat gratis dapat mengizinkan masukannya dipakai di luar penyediaan layanan. Sebuah vendor membawa data pribadi pada ketentuan berbayar dengan perjanjian pemrosesan, kecuali satu pengecualian yang tercatat: Ollama Cloud pada ketentuan nol-retensi/tanpa-pelatihan, tanpa DPA di berkas, yang diterima pemilik (ADR-0059). Kolom tingkat dan putusan di bawah adalah kolom kepatuhan, bukan catatan biaya.",
-  en: "The register's rule: personal data never rides a vendor's free tier — a free tier's terms may permit using the input beyond providing the service. A vendor carries personal data on paid terms under a processing agreement, except for one recorded exception: Ollama Cloud on its zero-retention/no-training terms, with no DPA on file, accepted by the owner (ADR-0059). The tier and verdict columns below are compliance fields, not cost notes.",
+  id: "Aturan register: data pribadi tidak pernah lewat tingkat gratis sebuah vendor — ketentuan tingkat gratis dapat mengizinkan masukannya dipakai di luar penyediaan layanan. Sebuah vendor membawa data pribadi pada ketentuan berbayar dengan perjanjian pemrosesan, kecuali satu pengecualian yang tercatat: Ollama Cloud pada ketentuan nol-retensi/tanpa-pelatihan, tanpa DPA di berkas, yang diterima pemilik (ADR-0070). Kolom tingkat dan putusan di bawah adalah kolom kepatuhan, bukan catatan biaya.",
+  en: "The register's rule: personal data never rides a vendor's free tier — a free tier's terms may permit using the input beyond providing the service. A vendor carries personal data on paid terms under a processing agreement, except for one recorded exception: Ollama Cloud on its zero-retention/no-training terms, with no DPA on file, accepted by the owner (ADR-0070). The tier and verdict columns below are compliance fields, not cost notes.",
 };
 
 /** Where the register stands, stated rather than implied. */

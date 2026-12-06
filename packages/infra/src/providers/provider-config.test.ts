@@ -35,10 +35,9 @@ describe("provider config", () => {
     // committed bench report covers. A re-bench can add challengers to the
     // bench-only role without silently changing what serves.
     expect(serving).toHaveLength(1);
-    // The serving candidate must speak the decisions wire's typed-questions
-    // protocol (ADR-0042's adoption over the aggregator's decisions transport)
-    // and price inputs.
-    expect(serving[0]?.vendorConfig.protocol).toBe("decisions");
+    // The serving candidate must speak a typed-questions protocol and price its
+    // inputs: the vendor's own System One wire here, never the chat surface.
+    expect(serving[0]?.vendorConfig.protocol).toBe("systemone");
     expect(serving[0]?.modelConfig.capabilities).toContain("decide");
     expect(serving[0]?.modelConfig.priceMicroUsdPerMTok.in).toBeGreaterThan(0);
     // Serving is adopted FROM the benched set — never a candidate the gate did

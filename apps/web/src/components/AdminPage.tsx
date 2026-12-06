@@ -2,10 +2,16 @@ import { useEffect, useState } from "react";
 import { fetchAdminSession, logOut } from "../lib/admin-client";
 import { t, useLocale } from "../lib/i18n";
 import { useAdminTraceParam } from "../lib/admin-deep-link";
-import { AdminLogin, AdminTraceDetail, AdminTraceSearch } from "./admin/admin-parts";
+import {
+  AdminLogin,
+  AdminModelConfig,
+  AdminTraceDetail,
+  AdminTraceSearch,
+} from "./admin/admin-parts";
 
 /**
- * The admin Trace browser: sign in, search answers, open one.
+ * The admin surface: sign in, then either browse answers and their traces or choose
+ * which provider and model each LLM role serves with.
  *
  * Its own chrome, deliberately not the public shell — the public header carries the
  * product's navigation and must not advertise this surface, so the two layouts stay
@@ -37,6 +43,7 @@ export function AdminPage() {
   const locale = useLocale();
   const [session, setSession] = useState<AdminSessionState>({ kind: "probing" });
   const [traceId, selectTrace] = useAdminTraceParam();
+  const [tab, setTab] = useState<"traces" | "models">("traces");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,6 +66,28 @@ export function AdminPage() {
             <h1 className="font-serif text-2xl font-semibold">{t(locale, "adminTitle")}</h1>
           </div>
           <div className="flex items-center gap-3 text-sm">
+            {session.kind === "signed-in" && (
+              <nav className="flex items-center gap-1" aria-label={t(locale, "adminTitle")}>
+                <button
+                  type="button"
+                  data-testid="admin-tab-traces"
+                  aria-pressed={tab === "traces"}
+                  className={`rounded-lg border px-3 py-1.5 ${tab === "traces" ? "border-rule" : "border-transparent text-muted-foreground"}`}
+                  onClick={() => setTab("traces")}
+                >
+                  {t(locale, "adminTabTraces")}
+                </button>
+                <button
+                  type="button"
+                  data-testid="admin-tab-models"
+                  aria-pressed={tab === "models"}
+                  className={`rounded-lg border px-3 py-1.5 ${tab === "models" ? "border-rule" : "border-transparent text-muted-foreground"}`}
+                  onClick={() => setTab("models")}
+                >
+                  {t(locale, "adminTabModels")}
+                </button>
+              </nav>
+            )}
             <span className="text-muted-foreground">{t(locale, "adminReadOnlyNote")}</span>
             {session.kind === "signed-in" && (
               <button
@@ -125,7 +154,11 @@ export function AdminPage() {
           />
         )}
 
-        {session.kind === "signed-in" && (
+        {session.kind === "signed-in" && tab === "models" && (
+          <AdminModelConfig locale={locale} csrfToken={session.csrfToken} />
+        )}
+
+        {session.kind === "signed-in" && tab === "traces" && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <AdminTraceSearch locale={locale} selectedId={traceId} onSelect={selectTrace} />
             <section aria-live="polite">

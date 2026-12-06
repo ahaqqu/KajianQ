@@ -160,6 +160,12 @@ function fakeStore() {
     listModelConfigs() {
       return Effect.succeed([]);
     },
+    listModelRoleAssignments() {
+      return Effect.succeed([]);
+    },
+    replaceModelRoleAssignments() {
+      return Effect.succeed(undefined);
+    },
     // The graph reads are not part of ingestion's surface either: this fake only
     // has to satisfy the seam, and the memory store covers what they answer.
     findNarratorsByName() {

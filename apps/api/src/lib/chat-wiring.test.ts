@@ -95,7 +95,11 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
   });
 
   it("wires the configured cap into the pipeline and states it absent when unset", () => {
-    const keyed = { DATABASE_URL: "postgres://x", OPENROUTER_API_KEY: "k" };
+    const keyed = {
+      DATABASE_URL: "postgres://x",
+      OLLAMA_API_KEY: "k",
+      GOOGLE_EMBEDDING_API_KEY: "k",
+    };
     expect(
       buildChatWiring({ ...keyed, SCOPE_EXPANSION_CAP: "7" }).pipeline.retrieval,
     ).toMatchObject({
@@ -110,7 +114,8 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
     expect(() =>
       buildChatWiring({
         DATABASE_URL: "postgres://x",
-        OPENROUTER_API_KEY: "k",
+        OLLAMA_API_KEY: "k",
+        GOOGLE_EMBEDDING_API_KEY: "k",
         SCOPE_EXPANSION_CAP: "nope",
       }),
     ).toThrow(/SCOPE_EXPANSION_CAP/);
@@ -133,7 +138,11 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
   });
 
   it("wires the configured neighbourhood window into the pipeline and states it absent when unset", () => {
-    const keyed = { DATABASE_URL: "postgres://x", OPENROUTER_API_KEY: "k" };
+    const keyed = {
+      DATABASE_URL: "postgres://x",
+      OLLAMA_API_KEY: "k",
+      GOOGLE_EMBEDDING_API_KEY: "k",
+    };
     expect(
       buildChatWiring({
         ...keyed,
@@ -157,7 +166,11 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
     for (const bad of ["-1", "abc", "1.5", "12x"]) {
       expect(() => parseLabelLookupCap(bad)).toThrow(/LABEL_LOOKUP_CAP/);
     }
-    const keyed = { DATABASE_URL: "postgres://x", OPENROUTER_API_KEY: "k" };
+    const keyed = {
+      DATABASE_URL: "postgres://x",
+      OLLAMA_API_KEY: "k",
+      GOOGLE_EMBEDDING_API_KEY: "k",
+    };
     expect(buildChatWiring({ ...keyed, LABEL_LOOKUP_CAP: "5" }).pipeline.retrieval).toMatchObject({
       labelLookupCap: 5,
     });
@@ -179,7 +192,11 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
     // cannot be parsed back.
     expect(() => parseCallerPriorityK(String(CALLER_PRIORITY_K + 1))).toThrow(ChatConfigError);
     expect(() => parseCallerPriorityK(String(CALLER_PRIORITY_K + 1))).toThrow(/CALLER_PRIORITY_K/);
-    const keyed = { DATABASE_URL: "postgres://x", OPENROUTER_API_KEY: "k" };
+    const keyed = {
+      DATABASE_URL: "postgres://x",
+      OLLAMA_API_KEY: "k",
+      GOOGLE_EMBEDDING_API_KEY: "k",
+    };
     expect(buildChatWiring({ ...keyed, CALLER_PRIORITY_K: "2" }).pipeline.retrieval).toMatchObject({
       callerPriorityK: 2,
     });
@@ -207,7 +224,11 @@ describe("parseScopeExpansionCap — ADR-0045's budget knob", () => {
     for (const bad of ["-1", "abc", "1.5", "12x"]) {
       expect(() => parseChainEvidenceChainCap(bad)).toThrow(/CHAIN_EVIDENCE_CHAIN_CAP/);
     }
-    const keyed = { DATABASE_URL: "postgres://x", OPENROUTER_API_KEY: "k" };
+    const keyed = {
+      DATABASE_URL: "postgres://x",
+      OLLAMA_API_KEY: "k",
+      GOOGLE_EMBEDDING_API_KEY: "k",
+    };
     expect(
       buildChatWiring({ ...keyed, CHAIN_EVIDENCE_CHAIN_CAP: "2" }).pipeline.retrieval,
     ).toMatchObject({ chainEvidenceChainCap: 2 });
@@ -318,7 +339,8 @@ describe("createProvidersFromEnv", () => {
     expect(createProvidersFromEnv({}).decider).toBeNull();
     const keyed = createProvidersFromEnv({ [decisionKeyEnv as string]: "test-key" });
     expect(keyed.decider).not.toBeNull();
-    expect(keyed.decider?.modelId).toBe(config.roles.decision?.chain[0]?.split(":")[1]);
+    const decisionKey = config.roles.decision?.chain[0] ?? "";
+    expect(keyed.decider?.modelId).toBe(decisionKey.slice(decisionKey.indexOf(":") + 1));
     // The serving chain is resolved with `personalData: true` (ADR-0043); the
     // shipped decision vendor allows personal data, so nothing is excluded.
     expect(keyed.ineligibleKeys).toEqual([]);

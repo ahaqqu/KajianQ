@@ -198,6 +198,15 @@ Then("the public home page offers no link to the admin surface", async ({ page }
 });
 
 When("I sign in with the admin password", async ({ page }) => {
+  // The login meter is per client IP and five a minute (ADR-0064). The admin features
+  // sign in more often than one operator would, and Playwright runs files in parallel
+  // workers, so each sign-in presents a fresh forwarded address: on this host the
+  // harness stands in for the proxy that would set it. The meter's own behaviour is
+  // covered by the middleware unit tests.
+  const octet = () => 1 + Math.floor(Math.random() * 254);
+  await page.context().setExtraHTTPHeaders({
+    "CF-Connecting-IP": `10.${octet()}.${octet()}.${octet()}`,
+  });
   await page.getByTestId("admin-password").fill(PASSWORD);
   await page.getByTestId("admin-sign-in").click();
   // The list is the proof the session cookie was accepted.
@@ -281,6 +290,7 @@ Then(
       "/v1/admin/traces",
       `/v1/admin/traces/${RULING_TRACE}`,
       `/v1/admin/traces/${RULING_TRACE}/raw`,
+      "/v1/admin/model-config",
     ];
     for (const path of reads) {
       const refused = await request.get(path);

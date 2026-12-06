@@ -2,12 +2,14 @@ import { newRouter } from "../lib/guard";
 import {
   answerFramesFor,
   authGuard,
-  buildChatWiring,
+  buildChatWiringForStore,
+  buildStoreWiring,
   chunkFetcher,
   narratorFetcher,
   sseFrame,
   traceRefused,
   wiringOr503,
+  wiringOr503Async,
   type ChatWiring,
 } from "../lib/chat-wiring";
 import { CHAT_OPENAPI_DESCRIPTION, parseChatRequest } from "../lib/chat-openapi";
@@ -19,7 +21,6 @@ type ChatEnv = import("../env").ApiEnv["Bindings"] & Record<string, string | und
 
 /** How many prior turns of a session ride the prompt (follow-up context). */
 const HISTORY_LIMIT = 10;
-
 /**
  * POST /v1/chat: the guarded, SSE-streamed chat surface. Validates the
  * body, resolves auth, creates the session, persists the user message, loads
@@ -55,14 +56,11 @@ export const chatRoutes = newRouter().post("/v1/chat", CHAT_OPENAPI_DESCRIPTION,
     route: "chat",
     correlationId: c.get("correlationId"),
   });
-  let wiring: ChatWiring;
-  {
-    // The shared wiring→503 posture (chat-wiring.ts), not a per-route copy: the
-    // direct `wiringOr503` form, same as the auth route.
-    const resolved = wiringOr503(() => buildChatWiring(env), logger, "chat_not_configured");
-    if ("response" in resolved) return resolved.response;
-    wiring = resolved.wiring;
-  }
+  // The store-only wiring first: it is what authentication reads, and it touches no
+  // provider. The provider roles are resolved only AFTER the request authenticates, so
+  // an anonymous request never reaches the model assignment.
+  const storeWiring = wiringOr503(() => buildStoreWiring(env), logger, "chat_not_configured");
+  if ("response" in storeWiring) return storeWiring.response;
 
   const bodyParse = await parseChatRequest(c.req.raw, logger);
   // The rejection carries its own status (400 invalid_json/invalid_encoding/
@@ -71,10 +69,24 @@ export const chatRoutes = newRouter().post("/v1/chat", CHAT_OPENAPI_DESCRIPTION,
   if (!bodyParse.success) return c.json({ error: bodyParse.error }, bodyParse.status);
   const req = bodyParse.output;
 
-  const store = wiring.fullStore;
+  const store = storeWiring.wiring.fullStore;
   const unauthorized = await authGuard(c, store);
   if (unauthorized !== undefined) return unauthorized;
   const { userId } = c.get("authed");
+
+  // Now resolve the provider roles: the shared wiring→503 posture, and the async form
+  // reads the deployment's model assignment from the store, so an admin save applies to
+  // the very next request without a restart.
+  let wiring: ChatWiring;
+  {
+    const resolved = await wiringOr503Async(
+      () => buildChatWiringForStore(env, store),
+      logger,
+      "chat_not_configured",
+    );
+    if ("response" in resolved) return resolved.response;
+    wiring = resolved.wiring;
+  }
 
   // Session + user message, via the store seam (promise-shaped bridge).
   // An explicitly supplied sessionId appends to that session (validated to

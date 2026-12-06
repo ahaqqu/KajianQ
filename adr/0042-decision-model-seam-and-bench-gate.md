@@ -31,7 +31,7 @@ by hand (never in CI's spend path), the bench-only candidate role stays
 bench-only, and a re-bench that stops passing withdraws the adoption. That
 state is config: `benchAdoption` on the serving role, named by the boot
 posture report — `provisional` = the head ships pending the committed report
-(ADR-0069 ships it so), `committed` = a committed report passed for this head.
+(the current serving head ships it so), `committed` = a committed report passed for this head.
 
 ## Why
 

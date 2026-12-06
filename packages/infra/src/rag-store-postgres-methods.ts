@@ -1,7 +1,10 @@
 import type { SqlRunner } from "./rag-store-postgres-errors";
 import { postgresModelConfigMethods } from "./rag-store-postgres-model-config";
-import { postgresNarratorMethods } from "./rag-store-postgres-narrator";
-import { postgresNarratorWriteMethods } from "./rag-store-postgres-narrator-write";
+import { postgresModelRoleMethods } from "./rag-store-postgres-model-roles";
+import {
+  postgresNarratorMethods,
+  postgresNarratorWriteMethods,
+} from "./rag-store-postgres-narrator";
 import { postgresStoreMethods } from "./rag-store-postgres-parts";
 
 /**
@@ -14,6 +17,7 @@ export function postgresMethods(sql: SqlRunner) {
   return {
     ...postgresStoreMethods(sql),
     ...postgresModelConfigMethods(sql),
+    ...postgresModelRoleMethods(sql),
     ...postgresNarratorMethods(sql),
     ...postgresNarratorWriteMethods(sql),
   };
