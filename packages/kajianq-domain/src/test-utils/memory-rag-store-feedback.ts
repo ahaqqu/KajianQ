@@ -55,7 +55,10 @@ export function memoryFeedbackMethods(
         // (user, answer, element); a repeat updates rating/free text in place and
         // keeps the original row id, and it reopens the report — the queue state
         // resets with the decision that belonged to it, so a pending row never
-        // carries a reviewed_at or a review_reason.
+        // carries a reviewed_at or a review_reason. The adapter also stamps
+        // created_at = now(), which is what moves a reopened report to the front
+        // of the queue and back into the window count; the double advances it
+        // too, or a test that relies on reopen ordering pins the wrong behaviour.
         const key = (row: FeedbackInsert) =>
           `${row.userId}|${row.messageId}|${row.anchorType}|${row.anchorId ?? ""}|${row.category ?? ""}`;
         for (const [id, row] of state.feedback) {
@@ -65,6 +68,7 @@ export function memoryFeedbackMethods(
               rating: input.rating,
               freeText: input.freeText,
               status: input.status ?? FEEDBACK_INITIAL_STATUS,
+              createdAt: Date.now(),
               reviewedAt: null,
               reviewReason: null,
             });

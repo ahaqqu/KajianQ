@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Effect } from "effect";
 import { createMemoryRagStore } from "./memory-rag-store";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * The stand-in's feedback-target read resolves the two ids the feedback route
@@ -18,6 +22,9 @@ import { createMemoryRagStore } from "./memory-rag-store";
 
 const TRACE_MESSAGE_ID = "7b1a712f-3990-46ce-9964-4eb344a867c5";
 const TRACE_ROW_ID = "trace-row-1";
+/** Two instants far enough apart that a re-stamped `created_at` is visible. */
+const FIRST_REPORT_MS = 1_700_000_000_000;
+const REOPENED_REPORT_MS = FIRST_REPORT_MS + 60_000;
 
 /** One assistant answer: a trace plus the chat row that points at it. */
 async function storeWithOneAnswer() {
@@ -43,6 +50,8 @@ async function storeWithOneAnswer() {
 describe("memory RagStore feedback upsert reopens a decided report", () => {
   it("clears the decision when the same element is reported again", async () => {
     const store = createMemoryRagStore();
+    const clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(FIRST_REPORT_MS);
     const input = {
       messageId: TRACE_MESSAGE_ID,
       userId: "user-1",
@@ -58,9 +67,13 @@ describe("memory RagStore feedback upsert reopens a decided report", () => {
     );
     const decided = await Effect.runPromise(store.getAdminFeedback(id));
     expect(decided?.status).toBe("rejected");
+    expect(decided?.createdAt).toBe(FIRST_REPORT_MS);
 
     // The same (user, answer, element) is reported again: the row keeps its id and
-    // resurfaces for the next sweep, with no verdict left on it.
+    // resurfaces for the next sweep, with no verdict left on it. The adapter also
+    // re-stamps created_at, so the report returns to the front of the queue and
+    // into the window count rather than keeping its original age.
+    clock.mockReturnValue(REOPENED_REPORT_MS);
     const again = await Effect.runPromise(
       store.insertFeedback({ ...input, freeText: "reported again" }),
     );
@@ -70,6 +83,7 @@ describe("memory RagStore feedback upsert reopens a decided report", () => {
     expect(reopened?.reviewedAt).toBeNull();
     expect(reopened?.reviewReason).toBeNull();
     expect(reopened?.freeText).toBe("reported again");
+    expect(reopened?.createdAt).toBe(REOPENED_REPORT_MS);
   });
 });
 
