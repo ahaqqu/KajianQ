@@ -136,8 +136,8 @@ export function routeFilters(input: SourceRoutingInput): KajianQFilters {
  *
  * An empty category selection is returned as it is: an unfiltered search already
  * covers every part, so a role can add to a selection but never turn "every source"
- * into a filter. First-implied order (category row, then each part, then the lens
- * rule) keeps two equal readings identical.
+ * into a filter. First-implied order (category row, then each part's role)
+ * keeps two equal readings identical.
  */
 export function sourceTypesOf(input: SourceRoutingInput): readonly RoutableSource[] {
   const category = input.category ?? "general";

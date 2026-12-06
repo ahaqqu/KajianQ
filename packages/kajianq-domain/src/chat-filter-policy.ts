@@ -17,10 +17,10 @@ import { sahihFilterExpansion } from "./sahihayn";
  *    `Record<keyof KajianQFilters, …>`: adding a dimension to the filter type
  *    without naming the metadata key — or the relation clause — it binds to is a
  *    typecheck failure, and a test pins each metadata key to the keys ingestion
- *    writes and each relation dimension to the seam's chain-row columns. Otherwise a route can
- *    decide "search the Quran, for the yusr lens" and the search runs over the
- *    whole corpus with no error, no trace entry, and no gate that notices — the
- *    failure this invariant forbids.
+ *    writes and each relation dimension to the seam's chain-row columns.
+ *    Otherwise a route's filter can never reach the store and the search runs
+ *    over the whole corpus with no error, no trace entry, and no gate that
+ *    notices — the failure this invariant forbids.
  * 2. **A key the store cannot express.** The store seam takes string values,
  *    string sets, or a set with the derived case a value carries
  *    ({@link MetadataFilterMatch}, `RagStore.similaritySearch`). Anything else —

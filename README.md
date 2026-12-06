@@ -13,16 +13,16 @@ Islamic-domain knowledge lives in its own clearly separated layer.
 
 ## The moat — what makes KajianQ different
 
-| Feature         | Typical market         | KajianQ                                                                           |
-| --------------- | ---------------------- | --------------------------------------------------------------------------------- |
-| Sources         | Quran + Bukhari/Muslim | + pre-600 H kitab (Mudawwanah, Al-Umm, Ihya, Tabari, …)                           |
-| Corpus language | Modern translations    | Original Arabic + clearly labeled machine translation                             |
-| Chat language   | English/Arabic-first   | **Indonesian-first** + English                                                    |
-| Citations       | Partial                | Strict: `QS. Surah:Ayah` · `HR. Book no. (Grade)` · `Kitab, Author, Vol:Page:Bab` |
-| Madzhab         | Opaque                 | Filterable & comparable; Syafi'i-weighted with transparent gaps                   |
-| Reasoning       | Naive RAG              | Principle-aware: general maxims retrieved alongside rulings                       |
-| Transparency    | Black box              | Full user-facing Trace of how each answer was built                               |
-| Data quality    | Raw import             | Cleaned, translated, and validated before it ships                                |
+| Feature         | Typical market         | KajianQ                                                                            |
+| --------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| Sources         | Quran + Bukhari/Muslim | + pre-600 H kitab (Mudawwanah, Al-Umm, Ihya, Tabari, …)                            |
+| Corpus language | Modern translations    | Original Arabic + clearly labeled machine translation                              |
+| Chat language   | English/Arabic-first   | **Indonesian-first** + English                                                     |
+| Citations       | Partial                | Strict: `QS. Surah:Ayah` · `HR. Book no. (Grade)` · `Kitab, Author, Vol:Page:Bab`  |
+| Madzhab         | Opaque                 | Never a school filter; differences shown only where a retrieved source states them |
+| Reasoning       | Naive RAG              | Usul-derived authority order, and a refusal when the evidence is insufficient      |
+| Transparency    | Black box              | Full user-facing Trace of how each answer was built                                |
+| Data quality    | Raw import             | Cleaned, translated, and validated before it ships                                 |
 
 ## Principles
 
@@ -75,13 +75,14 @@ Islamic-domain knowledge lives in its own clearly separated layer.
 
 Behind the scenes, every question passes through five steps:
 
-1. **Understand** — the Smart Router reads the question: the topic, whether a
-   general principle or a specific ruling is needed, and any madzhab context.
+1. **Understand** — the Smart Router reads the question: the topic, what kind
+   of answer it needs, and any madzhab context.
 2. **Retrieve** — the question is expanded into a few focused sub-queries and
    the corpus is searched in Arabic and Indonesian, matching both meaning and
    exact wording.
-3. **Assemble** — the most relevant passages are gathered in authority order:
-   Principles first as a lens, then Quran, hadith, and kitab.
+3. **Assemble** — the most relevant passages are gathered in presentation
+   order: Quran → Tafsir → Hadith → Kitab, with any source the order does not
+   name last.
 4. **Generate** — the answer is written in your language, with the Arabic
    original shown for every quoted passage and strict citations.
 5. **Review** — citations are checked automatically, weak (dhaif) hadith is
@@ -168,8 +169,8 @@ configuration, decided per pipeline stage.
 
 **Corpus processing:** later, LLMs will ingest and process the corpus itself —
 cleaning and structuring raw sources, translating classical Arabic into
-Indonesian (always labeled, with the Arabic shown), tagging principles, and
-preparing it for retrieval — while the raw texts are preserved untouched.
+Indonesian (always labeled, with the Arabic shown), and preparing it for
+retrieval — while the raw texts are preserved untouched.
 
 ## License
 

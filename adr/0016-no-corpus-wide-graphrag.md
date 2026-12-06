@@ -8,7 +8,7 @@ A future proposal clears a four-part gate: a documented question class the curre
 
 ## Why
 
-The community architecture builds an entity graph over a corpus the system has not read, for corpus-scale sensemaking. This corpus is read: its important structure — kitab, author, volume, page, chapter, matn and commentary, isnad, grade, madzhab — is bibliographic and scholarly and already machine-actionable as metadata. The trust model is citation-first, and an inferred layer is hard to cite and expensive to validate; and the knowledge layers the product needs are small, bounded and authoritative. Choosing inferred structure anyway trades verifiable structure for inferred structure and pays in validation cost, the opposite direction of the trust objective.
+The community architecture builds an entity graph over a corpus the system has not read, for corpus-scale sensemaking. This corpus is read: its important structure — kitab, author, volume, page, chapter, matn and commentary, isnad, grade — is bibliographic and scholarly and already machine-actionable as metadata. The trust model is citation-first, and an inferred layer is hard to cite and expensive to validate; and the knowledge layers the product needs are small, bounded and authoritative. Choosing inferred structure anyway trades verifiable structure for inferred structure and pays in validation cost, the opposite direction of the trust objective.
 
 Rejected: adopting it for the full corpus; deferring the question with no rule, because it recurs per ticket and drifts by default.
 
