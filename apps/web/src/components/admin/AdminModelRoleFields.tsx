@@ -111,7 +111,6 @@ export function AdminModelRoleFields({
                   ))}
                 </select>
               </label>
-
               <label className="flex flex-col gap-1 text-xs">
                 <span className="text-muted-foreground">{t(locale, "adminModelModelLabel")}</span>
                 <select
@@ -142,7 +141,6 @@ export function AdminModelRoleFields({
                     ))}
                 </select>
               </label>
-
               {vendor !== undefined && !vendor.keyPresent && (
                 <span
                   data-testid={`admin-model-key-missing-${role.role}-${index}`}
@@ -151,7 +149,20 @@ export function AdminModelRoleFields({
                   {t(locale, "adminModelsKeyMissingHint")} {vendor.keyEnv}
                 </span>
               )}
-
+              {index === 0 ? (
+                <span className="text-xs text-muted-foreground">
+                  {t(locale, "adminModelsPrimary")}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid={`admin-model-remove-${role.role}-${index}`}
+                  className="rounded-lg border border-rule px-2 py-1 text-xs"
+                  onClick={() => onRemove(index)}
+                >
+                  {t(locale, "adminModelRemove")}
+                </button>
+              )}
               <div className="flex w-full flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
@@ -181,22 +192,7 @@ export function AdminModelRoleFields({
                       : `${t(locale, "adminModelsTestFailed")} ${fresh.error ?? ""}`}
                   </span>
                 )}
-              </div>
-
-              {index === 0 ? (
-                <span className="text-xs text-muted-foreground">
-                  {t(locale, "adminModelsPrimary")}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  data-testid={`admin-model-remove-${role.role}-${index}`}
-                  className="rounded-lg border border-rule px-2 py-1 text-xs"
-                  onClick={() => onRemove(index)}
-                >
-                  {t(locale, "adminModelRemove")}
-                </button>
-              )}
+              </div>{" "}
             </li>
           );
         })}
