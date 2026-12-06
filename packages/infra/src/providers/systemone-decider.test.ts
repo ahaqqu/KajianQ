@@ -35,7 +35,11 @@ const spec: DecisionSpec = {
   state: "the state under judgment",
   personalData: false,
   questions: {
-    supported: { type: "noul", instructions: "Does the state mention judgment?" },
+    supported: {
+      type: "noul",
+      instructions: "Does the state mention judgment?",
+      criteria: { true: "It states a judgment", false: "It does not" },
+    },
     pick: {
       type: "choice",
       instructions: "Which kind of text is the state?",
@@ -106,6 +110,9 @@ describe("systemone decider — the wire carries the seam's question types", () 
     expect(captured.body?.["state"]).toBe("the state under judgment");
     expect(captured.body?.["model"]).toBe("clef:27b");
     const questions = captured.body?.["questions"] as Record<string, Record<string, unknown>>;
+    // A noul question's criteria are dropped on this wire, so the instruction is the
+    // only carrier a noul rule has here. Pinned with criteria on the input, so a
+    // future `wireQuestion` change that starts forwarding them is visible.
     expect(questions.supported).toEqual({
       type: "noul",
       instructions: "Does the state mention judgment?",
