@@ -402,11 +402,13 @@ describe("citation grammar declaration", () => {
 });
 
 /**
- * The single-read property, operationally: every consumer that compares labels normalizes
- * each label it consults once, and never twice inside one consumer. A counting grammar
- * records what the engine hands the member, so a second read — in whatever syntactic form
- * it is written — shows up as a second call on the same label. A static scan cannot see
- * every form that reads a member; a call count cannot miss one on a path the suite drives.
+ * The single-read property, operationally, on the paths these rows drive: each consumer
+ * that compares labels normalizes every label it consults once, and never twice inside one
+ * consumer. A counting grammar records what the engine hands the member, so a second read —
+ * in whatever syntactic form it is written — shows up as a second call on the same label; a
+ * static scan is always one form behind. The reported identity block and the independent
+ * probes sit outside this block: their single read is structural, and these rows do not
+ * count it.
  */
 describe("citation grammar — one normalization per label", () => {
   /** A grammar that answers the label it was handed, recording every call. */
