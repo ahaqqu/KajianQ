@@ -23,9 +23,15 @@ updates:
           - "patch"
     ignore:
       # `vite-plus` bundles `vitest`, and `@vitest/coverage-v8` must carry the
-      # matching version or `vite-plus` refuses to start. Bump both in the same
-      # commit; never let Dependabot move the coverage provider on its own.
+      # matching version or `vite-plus` refuses to start. They are one toolchain
+      # pair: move both by hand, in the same commit, never one alone — a
+      # `vite-plus`-only bump arrives red on that guard, and the provider's
+      # correct version is only knowable from the `vite-plus` that bundles it.
+      # This bare form also covers security updates for the two dev
+      # dependencies; advisories still surface through OSV-Scanner over
+      # `bun.lock` on every push to `main` and nightly.
       - dependency-name: "@vitest/coverage-v8"
+      - dependency-name: "vite-plus"
 
   - package-ecosystem: "github-actions"
     directory: "/"
