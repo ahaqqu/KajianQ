@@ -1,7 +1,7 @@
 /**
  * eval-cli.mjs — the CLI glue shared by `eval-run.mjs` and `eval-smoke.mjs`: the
  * validated config load, the budget banner, the fixture load, the exit policy and
- * the smoke's refusal-delivery gate, with the run summary rendered by
+ * the refusal-delivery gate, with the run summary rendered by
  * `eval-summary.mjs`. One copy, so the commands cannot drift into opposite failure
  * semantics.
  */
@@ -60,16 +60,16 @@ export { expansionLines, failureLines, printSummary, skipLines } from "./eval-su
 const REFUSAL_COVERAGE = "refusal coverage";
 
 /**
- * The smoke's refusal-delivery verdict, composed once: the engine's coverage over
- * the run's persisted rows, the evidence line the summary prints, and the exit
- * policy's `missingCoverage` names.
+ * The refusal-delivery verdict both entry points apply, composed once: the
+ * engine's coverage over the run's persisted rows, the evidence line the summary
+ * prints, and the exit policy's `missingCoverage` names.
  *
  * The dimension exists because a trap question's acceptance (a refusal OR a
  * grounded answer) cannot carry it: the same row is green on either branch, so a
- * sample that grounded every question would pass every question with the refusal
+ * run that grounded every question would pass every question with the refusal
  * path never exercised. Reading the delivery instead — the persisted `refusal`
  * event's trigger, never the answer text — makes a green run one that necessarily
- * delivered a refusal, and a sample that delivered none red even though every
+ * delivered a refusal, and a run that delivered none red even though every
  * question it asked passed. `lines` and `missingCoverage` are one derivation, so a
  * green summary line and a red verdict cannot describe the same run.
  */

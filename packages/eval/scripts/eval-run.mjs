@@ -31,7 +31,9 @@
  * v0 content-bar assertion, the golden-set banner line, and the ledger-backed
  * cost figure in the summary.
  * Its exit semantics are the shared policy too: non-zero when any question
- * failed, was skipped, or was never measured.
+ * failed, was skipped, or was never measured, and when the run did not carry a
+ * required run-level dimension — the delivered refusal, which no question's
+ * verdict expresses.
  */
 import * as evalpkg from "@app/eval";
 import { createStagingHarness } from "./staging-harness.mjs";
@@ -41,6 +43,7 @@ import {
   loadConfig,
   loadFixture,
   printSummary,
+  refusalDeliveryGate,
 } from "./eval-cli.mjs";
 
 const config = loadConfig("eval:run", process.env);
@@ -87,13 +90,22 @@ printSummary("eval:run", {
   questions: fixture.questions,
 });
 
+// The refusal dimension, read from what the pipeline persisted: the `refusal`
+// event's trigger is the only record that separates a delivered refusal from
+// refusal-shaped prose, so the answer text is never consulted here. A trap
+// question accepted on a grounded answer is not this dimension — the delivery is.
+const refusalDelivery = refusalDeliveryGate(r);
+console.log(refusalDelivery.lines.join("\n"));
+
 // The shared exit policy: any failed, skipped, or unmeasured question reddens
-// this run, so the release gate's green is a script-readable verdict rather
-// than a summary the operator must choose to read. `questionCount` is the
-// fixture count the third clause compares recorded outcomes against — a
-// budget-aborted run records fewer.
+// this run, and so does a run-level dimension the run did not carry — so the
+// release gate's green is a script-readable verdict rather than a summary the
+// operator must choose to read. `questionCount` is the fixture count the third
+// clause compares recorded outcomes against — a budget-aborted run records
+// fewer.
 exitWithPolicy("eval:run", {
   runId: r.runId,
   questionCount: fixture.questions.length,
   result: r,
+  missingCoverage: refusalDelivery.missingCoverage,
 });
