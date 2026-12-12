@@ -29,6 +29,14 @@ jobs:
         # the PWA build toolchain) and the date after which the scanner reports it
         # again. This step stays blocking for everything else, so a new advisory
         # cannot ride the ignore: only that id is filtered, and only until then.
+        #
+        # Reach: the scan matches advisories to the lockfile by package name and
+        # version, so it sees only advisories OSV has attributed to the package
+        # with an evaluable version range. A GIT-range-only advisory — a CVE OSV
+        # has not attributed to a package, before GitHub publishes its GHSA — is
+        # invisible here, and no scanner flag widens the match. A clean scan is
+        # therefore not clearance for the dependency set. `bun audit` reads the
+        # same GHSA-backed feed and covers none of this gap.
         run: |
           curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.0.1/osv-scanner_linux_amd64 \
             -o /tmp/osv-scanner
