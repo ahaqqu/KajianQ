@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { Budget, BudgetExceededError, budgetCapFromEnv } from "./budget";
 import {
@@ -397,6 +400,29 @@ describe("citation grammar declaration", () => {
       });
     expect(() => comparedAddressesOf("QS. 1:2", missingReturn)).toThrow(CitationGrammarError);
     expect(recall).toThrow(CitationGrammarError);
+  });
+
+  it("names the member in no runtime module but the contract and the guard", () => {
+    // A call-pattern grep cannot prove the single-read property: a member passed as a
+    // callback (`labels.map(grammar.normalizeLabel)`), destructured, or reached by bracket
+    // names no call site, and the `this` annotation does not catch that form either. This
+    // scan keys on the NAME in the package's runtime modules, so it sees every read shape.
+    // The two files allowed to carry it are the type that declares it and the guard that
+    // reads it; any other hit is a read that bypasses the guard, and must go through
+    // `normalizedLabel` instead.
+    const allowed = ["citation-grammar.ts", "harness-types.ts"];
+    const srcDir = fileURLToPath(new URL(".", import.meta.url));
+    const namedOutsideTheGuard = readdirSync(srcDir)
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .filter((name) => !allowed.includes(name))
+      .flatMap((name) =>
+        readFileSync(join(srcDir, name), "utf8")
+          .split(/\r?\n/)
+          .flatMap((line, index) =>
+            line.includes("normalizeLabel") ? [`${name}:${index + 1}`] : [],
+          ),
+      );
+    expect(namedOutsideTheGuard).toEqual([]);
   });
 });
 
