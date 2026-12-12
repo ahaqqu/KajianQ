@@ -22,18 +22,20 @@ export {
   ChatSessionIdSchema,
   isChatSessionId,
   isStorableText,
+  type ChatError,
+  type ChatMeta,
+  type ChatRequest,
+} from "./chat";
+export {
   ChatCitationSchema,
   ChatCitationsFrameSchema,
   ChatSessionMessageSchema,
   ChatSessionMessagesSchema,
-  type ChatError,
-  type ChatMeta,
-  type ChatRequest,
   type ChatCitation,
   type ChatCitationsFrame,
   type ChatSessionMessage,
   type ChatSessionMessages,
-} from "./chat";
+} from "./chat-frames";
 export {
   ChatChainNarratorSchema,
   ChatChainSchema,
