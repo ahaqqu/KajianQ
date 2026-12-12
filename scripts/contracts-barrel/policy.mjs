@@ -74,11 +74,19 @@ export { refusedEntries };
  */
 export const INTERNAL_MODULES = {
   "packages/contracts/src/trace-product-rules.ts":
-    "composed into the TraceEvent union in ./trace-events.ts — a reader parses that union and branches on `kind`, never on a variant module",
+    "composed into the TraceEvent union through ./trace-answer — a reader parses that union and branches on `kind`, never on a variant module",
   "packages/contracts/src/trace-source-routing.ts":
-    "composed into the TraceEvent union in ./trace-events.ts and spread into the chat trace frame in ./chat-trace.ts — both publish the fields inline, so no consumer parses these schemas by name",
+    "composed into the TraceEvent union through ./trace-router and spread into the chat trace frame in ./chat-trace.ts — both publish the fields inline, so no consumer parses these schemas by name",
+  "packages/contracts/src/trace-router.ts":
+    "composed into the TraceEvent union in ./trace-events — a reader parses that union and branches on `kind`, never on a variant module",
   "packages/contracts/src/trace-retriever.ts":
-    "composed into the TraceEvent union in ./trace-events.ts — a reader parses that union and branches on `kind`, never on a variant module",
+    "composed into the TraceEvent union in ./trace-events; it composes the stage's retrieval and evidence variants — a reader parses that union and branches on `kind`, never on a variant module",
+  "packages/contracts/src/trace-retrieval.ts":
+    "composed into the TraceEvent union through ./trace-retriever — a reader parses that union and branches on `kind`, never on a variant module",
+  "packages/contracts/src/trace-evidence.ts":
+    "composed into the TraceEvent union through ./trace-retriever, and the barrel publishes only its chain-row types — a reader parses that union and branches on `kind`, never on a variant module",
+  "packages/contracts/src/trace-answer.ts":
+    "composed into the TraceEvent union in ./trace-events — a reader parses that union and branches on `kind`, never on a variant module",
 };
 
 /** One module's runtime namespace, refused rather than read as empty when it throws. */

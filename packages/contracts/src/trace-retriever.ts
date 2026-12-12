@@ -1,22 +1,18 @@
 import * as v from "valibot";
-import {
-  CALLER_PRIORITY_K,
-  CHAIN_EVIDENCE_TRACE_LIMIT,
-  CostRecordSchema,
-  SEARCH_HITS_TRACE_LIMIT,
-} from "./trace-primitives";
+import { evidenceEventSchemas } from "./trace-evidence";
+import { CALLER_PRIORITY_K, CostRecordSchema, SEARCH_HITS_TRACE_LIMIT } from "./trace-primitives";
+import { retrievalEventSchemas } from "./trace-retrieval";
 
 /**
- * The retriever's trace variants that do not fit in the union's own file: the
- * raw per-search hit list (`search_hits`), the caller's guaranteed leading hits
- * (`caller_priority`), and the decision-model reorder (`rerank`) of the fused
- * candidates.
+ * The retriever stage's per-search records: one raw record per sub-query ×
+ * embedding-track search (`search_hits`) and the caller's own query's leading rows,
+ * which the run guarantees past fusion (`caller_priority`). The stage's other
+ * variants are composed beside it: the fused set and its expansions in
+ * `./trace-retrieval`, the citation-evidence reads in `./trace-evidence`.
  *
- * Owner module, composed verbatim into the closed {@link TraceEventSchema}
- * union: `kind` stays the only discriminator and no reader branches on a
- * module (the split `trace-product-rules` takes, for the same 300-line cap).
+ * `retrieverEventSchemas` is the tuple `./trace-events` composes into the closed
+ * union: `kind` stays the only discriminator, and no reader branches on a module.
  */
-
 /**
  * The `search_hits` trace event variant: one record per sub-query × embedding-
  * track search, carrying the raw list that search returned — distinct from the
@@ -44,7 +40,7 @@ import {
  * nothing" is a result, and the record must not read the same as a search that
  * never ran.
  */
-export const searchHitsEventSchema = v.object({
+const searchHitsEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("search_hits"),
   detail: v.pipe(
@@ -98,7 +94,7 @@ export const searchHitsEventSchema = v.object({
  * field is where a break in it shows. The arm reads no store: the caller's own
  * searches already produced this list.
  */
-export const callerPriorityEventSchema = v.object({
+const callerPriorityEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("caller_priority"),
   detail: v.pipe(
@@ -123,175 +119,9 @@ export const callerPriorityEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-/**
- * The `rerank` trace event variant: a decision-model reorder of the retrieval
- * candidates, recorded before the assembler lays the context out (ADR-0042's
- * seam applied to retrieval).
- *
- * **What the event means.** The retriever's fused candidates were offered to
- * the decision model as one `Choice` question; `outcome: "applied"` means the
- * returned distribution reordered them, and `outcome: "preserved"` means the
- * fused order stands unchanged. Preserved is the fail-open verdict for every
- * way the rerank can go wrong — a vendor failure or thrown defect, an
- * unreadable answer, an answer inconsistent with its own distribution, and a
- * candidate list too short to rank — so a trace carrying it says the reorder
- * did not happen, not that it was judged unnecessary. Its `reason` names the
- * rule that fired. Both outcomes are first-class content; the call's spend
- * rides on the sibling `llm_call` event, exactly as the reviewer pre-gate's
- * does.
- *
- * **Reading it.** `items` is in REQUEST order — the fused order the model saw —
- * so `index` is the candidate's rank before and `rankAfter` its rank within the
- * fused block after. A caller-labelled chunk (one carrying `origin`) is never
- * reordered and keeps its position, so on a list where arms are interleaved a
- * fused candidate's list position can differ from `rankAfter`. `fusedScore` is
- * the RRF score retrieval gave it; `rerankScore` is the decision model's
- * per-candidate probability. Both are recorded so a tuning pass can read the
- * reorder from the trace alone, without re-running a vendor that may have
- * changed. `rerankScore` is absent on a preserved event: an unusable answer is
- * not partially trusted.
- */
-export const rerankEventSchema = v.object({
-  stage: v.literal("retriever"),
-  kind: v.literal("rerank"),
-  detail: v.object({
-    /** Caller-supplied label for this pass (e.g. "rerank"). */
-    purpose: v.optional(v.pipe(v.string(), v.minLength(1))),
-    /** `applied` = the distribution reordered the candidates; `preserved` =
-     * the fused order stands (fail-open). */
-    outcome: v.picklist(["applied", "preserved"]),
-    /**
-     * Why the fused order was preserved — absent on an applied outcome, like
-     * the decision event's escalation reason. Closed, generic vocabulary, one
-     * value per rule: fewer than two candidates to rank (`too_few_candidates`
-     * — the items say whether there were none or one), a typed vendor failure
-     * (`vendor_failure`), a thrown defect (`thrown`), a missing or non-Choice
-     * answer (`non_choice`), a candidate probability absent or outside 0..1
-     * (`missing_probability`), a choice that is not a candidate key
-     * (`choice_outside_options`), a choice past the offered range
-     * (`out_of_range_choice`), or a choice that is not a positive maximum of
-     * its own distribution (`choice_not_argmax`).
-     */
-    reason: v.optional(
-      v.picklist([
-        "too_few_candidates",
-        "vendor_failure",
-        "thrown",
-        "non_choice",
-        "missing_probability",
-        "choice_outside_options",
-        "out_of_range_choice",
-        "choice_not_argmax",
-      ]),
-    ),
-    /** Per-candidate provenance, in request (fused) order. */
-    items: v.array(
-      v.object({
-        /** The candidate's position in the request — its fused rank, 0-based. */
-        index: v.pipe(v.number(), v.integer(), v.minValue(0)),
-        /** The candidate's identity in the request (the retrieved chunk id). */
-        key: v.pipe(v.string(), v.minLength(1)),
-        /** The RRF score the candidate entered the rerank with. */
-        fusedScore: v.optional(v.number()),
-        /** The decision model's probability for this candidate, 0..1. */
-        rerankScore: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(1))),
-        /** The candidate's rank within the fused block after an applied
-         * reorder, 0-based; absent when the fused order was preserved. A
-         * labelled chunk is not part of this block, so the position in the
-         * returned list can differ where arms are interleaved. */
-        rankAfter: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
-      }),
-    ),
-  }),
-  cost: v.optional(CostRecordSchema),
-  at: v.pipe(v.number(), v.integer()),
-});
-
-/**
- * The `chain_evidence` trace event variant: the transmission rows retrieval read
- * for the children it put in context, recorded beside the `retrieval` event.
- *
- * **Why it exists.** A chunk's own metadata carries at most one flattened
- * classification, while the source classifies each transmission separately, so
- * the same passage can be sound through one chain and weak through another. A
- * citation that presented only the flattened value would be a claim the store
- * never made, and a trace that showed none of the rows could not tell "this
- * evidence has no chain" from "nobody looked". This event is that record: which children were
- * consulted, how many rows each holds, and every row's ordered narrator sequence
- * with its classification and attribution.
- *
- * **Neutrality is structural.** `chains` is stored order (the seam's insertion
- * sequence), never a classification ranking, and it is the FULL list the read
- * returned for the child — a reader must be able to present every row, so a
- * producer may not sort it, dedupe it, or drop the weaker ones. The event is
- * written even when no row exists (`consulted` counts the children read,
- * `children` stays empty): "the evidence carries no transmission row" is a
- * result, and it must not read the same as a run that never read.
- *
- * A grade never travels alone: `grade` and `grader` are present or absent
- * together, mirroring the schema's attribution constraint, so a reader can never
- * render an unattributed classification.
- */
-
-/** One transmission row: the ordered sequence, its classification and the grader. */
-export const chainEvidenceRowSchema = v.pipe(
-  v.object({
-    /** The ordered narrator sequence, exactly as stored — order is the chain. */
-    narratorIds: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)),
-    /** The row's classification, or absent when no verdict exists. */
-    grade: v.optional(v.pipe(v.string(), v.minLength(1))),
-    /** The grader whose verdict `grade` is. Present exactly when `grade` is. */
-    grader: v.optional(v.pipe(v.string(), v.minLength(1))),
-    /** The source's own address for the row, when it has one. */
-    sourceRef: v.optional(v.pipe(v.string(), v.minLength(1))),
-  }),
-  v.check(
-    (row) => (row.grade === undefined) === (row.grader === undefined),
-    "a chain row carries its grade and grader together",
-  ),
-);
-
-export type ChainEvidenceRow = v.InferOutput<typeof chainEvidenceRowSchema>;
-
-/** One consulted child and the rows the read returned for it. */
-export const chainEvidenceChildSchema = v.object({
-  childId: v.pipe(v.string(), v.minLength(1)),
-  /** In stored order, never re-ranked by classification. */
-  chains: v.pipe(v.array(chainEvidenceRowSchema), v.maxLength(CHAIN_EVIDENCE_TRACE_LIMIT)),
-  /**
-   * True when the child holds more rows than the bound carried. The list is then
-   * a prefix, and a consumer that renders only it must say so rather than present
-   * a partial transmission as the whole.
-   */
-  moreMayExist: v.optional(v.boolean()),
-});
-
-export type ChainEvidenceChild = v.InferOutput<typeof chainEvidenceChildSchema>;
-
-export const chainEvidenceDetailSchema = v.object({
-  /** How many retrieved children the read covered, whether or not each had a row. */
-  consulted: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  /** The per-child bound the run applied. */
-  perChildCap: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  /** The children that hold at least one row, in retrieval order. */
-  children: v.array(chainEvidenceChildSchema),
-  /** Chain-bearing children the read did NOT cover, in retrieval order: mark them
-   * unread instead of rendering a flattened grade. Absent means all were read. */
-  notConsulted: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
-  /**
-   * Narrator ids a chain named that the catalogue does not hold, in first-seen
-   * order. Reported rather than dropped: an unknown narrator is a resolution gap,
-   * and a citation that rendered the chain without it would hide one.
-   */
-  missingNarratorIds: v.array(v.pipe(v.string(), v.minLength(1))),
-});
-
-export type ChainEvidenceDetail = v.InferOutput<typeof chainEvidenceDetailSchema>;
-
-export const chainEvidenceEventSchema = v.object({
-  stage: v.literal("retriever"),
-  kind: v.literal("chain_evidence"),
-  detail: chainEvidenceDetailSchema,
-  cost: v.optional(CostRecordSchema),
-  at: v.pipe(v.number(), v.integer()),
-});
+export const retrieverEventSchemas = [
+  searchHitsEventSchema,
+  callerPriorityEventSchema,
+  ...retrievalEventSchemas,
+  ...evidenceEventSchemas,
+] as const;

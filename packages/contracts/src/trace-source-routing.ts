@@ -20,9 +20,9 @@ import { CostRecordSchema } from "./trace-primitives";
  * play" is a decision, and it must not read the same as a trace that recorded
  * none.
  *
- * Owner module, composed verbatim into the closed {@link TraceEventSchema}
- * union: `kind` stays the only discriminator and no reader branches on a
- * module (the split `trace-product-rules` takes, for the same 300-line cap).
+ * Owner module, composed into the closed {@link TraceEventSchema} union through
+ * `./trace-router`: `kind` stays the only discriminator and no reader branches on
+ * a module.
  */
 /** The variant's `detail` payload, composed into {@link sourceRoutingEventSchema}. */
 export const sourceRoutingDetailSchema = v.object({

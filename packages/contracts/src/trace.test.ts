@@ -4,6 +4,7 @@ import * as v from "valibot";
 import {
   CALLER_PRIORITY_K,
   SEARCH_HITS_TRACE_LIMIT,
+  TraceEventSchema,
   TraceSchema,
   parseTrace,
   totalCostMicroUsd,
@@ -261,6 +262,20 @@ describe("trace contract", () => {
       "rerank",
       "refusal",
     ]);
+  });
+
+  // `v.variant` tries the options in order and stops at the first that parses, so two
+  // options sharing a `kind` fail no parse: a payload the earlier one rejects can be
+  // accepted by the later one, and which variant a record becomes depends on tuple
+  // order. The union is composed from several modules, so one module can grow a kind
+  // another already declares without seeing it; uniqueness is asserted on the
+  // composed set, not on any one module's tuple.
+  it("declares each event kind exactly once", () => {
+    const kinds = TraceEventSchema.options.map((option) => option.entries.kind.literal);
+    const duplicates = kinds.filter((kind, index) => kinds.indexOf(kind) !== index);
+    expect(duplicates, `duplicate event kind(s): ${[...new Set(duplicates)].join(", ")}`).toEqual(
+      [],
+    );
   });
 
   // The variant is lossless: any list of rule ids the domain pack reports survives

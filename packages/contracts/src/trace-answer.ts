@@ -1,0 +1,108 @@
+import * as v from "valibot";
+import { DecisionDetailSchema } from "./trace-decision";
+import { CostRecordSchema, StageSchema } from "./trace-primitives";
+import { productRulesEventSchema } from "./trace-product-rules";
+
+/**
+ * The answer path's trace variants: the context the assembler laid out
+ * (`assembly`), every provider call (`llm_call`), the reviewer gate (`review` and
+ * the `decision` screen's verdict), the deterministic product rules
+ * (`product_rules`, whose contract `./trace-product-rules` owns), and the refusal
+ * a run delivered (`refusal`).
+ *
+ * `answerEventSchemas` is the tuple `./trace-events` composes into the closed
+ * union: `kind` stays the only discriminator, and no reader branches on a module.
+ */
+const assemblyEventSchema = v.object({
+  stage: v.literal("assembler"),
+  kind: v.literal("assembly"),
+  detail: v.object({
+    turnCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    chunkCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
+  cost: v.optional(CostRecordSchema),
+  /** The stage's wall-clock duration, measured by the runner; a stage with no
+   * boundary event carries it in `cost.latencyMs`. */
+  durationMs: v.optional(v.pipe(v.number(), v.minValue(0))),
+  at: v.pipe(v.number(), v.integer()),
+});
+
+const llmCallEventSchema = v.object({
+  stage: StageSchema,
+  kind: v.literal("llm_call"),
+  detail: v.optional(
+    v.object({
+      /** Caller-supplied label (e.g. "intent", "translate", "generate"). */
+      purpose: v.optional(v.string()),
+      /** The citation labels a directed second reading was pointed at. Present
+       * only on that reading, so a refusal can be segmented by whether its
+       * second reading named the addressed evidence or repeated the plain one. */
+      addressed: v.optional(v.array(v.string())),
+    }),
+  ),
+  cost: v.optional(CostRecordSchema),
+  at: v.pipe(v.number(), v.integer()),
+});
+
+const reviewEventSchema = v.object({
+  stage: v.literal("reviewer"),
+  kind: v.literal("review"),
+  detail: v.object({
+    verdict: v.pipe(v.string(), v.minLength(1)),
+    /** The retrieved citation labels the answer actually cited — the
+     * deterministic gate's *pass* case. A set: order is not a contract. */
+    grounded: v.optional(v.array(v.string())),
+    /** True when the reviewer's reply carried no readable verdict:
+     * distinguishes "passed" from "output unusable". */
+    verdictParseFailed: v.optional(v.boolean()),
+  }),
+  cost: v.optional(CostRecordSchema),
+  at: v.pipe(v.number(), v.integer()),
+});
+
+const decisionEventSchema = v.object({
+  /**
+   * A decision-model call's verdict: the shape every stage that asks a
+   * `Decider` to screen its fast path records. The call's spend rides on a
+   * sibling `llm_call` event; the detail's fields are `DecisionDetailSchema`'s.
+   */
+  stage: StageSchema,
+  kind: v.literal("decision"),
+  detail: DecisionDetailSchema,
+  cost: v.optional(CostRecordSchema),
+  at: v.pipe(v.number(), v.integer()),
+});
+
+const refusalEventSchema = v.object({
+  /**
+   * The answer slot the DELIVERED text occupies, not the stage that wrote the
+   * record: a `refusal` event is a delivery fact — the run settled on delivering
+   * a refusal — so a run that answers before ever entering its generator records
+   * `generator`, the slot that text replaces. A record naming a stage the run did
+   * not enter is that slot standing in, not a wiring defect. The event does not
+   * say the draft was replaced: a run whose own model wrote the refusal delivers
+   * that draft — the pure refusal unchanged, the hybrid with the product rules'
+   * copy appended — and every mode that replaces the text delivers product copy in
+   * its place. `detail.trigger` names the mode; a `refusal` with no sibling
+   * `llm_call` and no `cost` is an answer no model was asked for.
+   */
+  stage: StageSchema,
+  kind: v.literal("refusal"),
+  detail: v.optional(
+    v.object({
+      trigger: v.optional(v.string()),
+    }),
+  ),
+  reason: v.pipe(v.string(), v.minLength(1)),
+  cost: v.optional(CostRecordSchema),
+  at: v.pipe(v.number(), v.integer()),
+});
+
+export const answerEventSchemas = [
+  assemblyEventSchema,
+  llmCallEventSchema,
+  reviewEventSchema,
+  decisionEventSchema,
+  productRulesEventSchema,
+  refusalEventSchema,
+] as const;

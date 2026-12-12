@@ -2,22 +2,22 @@ import * as v from "valibot";
 import { TraceEventSchema } from "./trace-events";
 import { StageSchema } from "./trace-primitives";
 
-// Re-exported so the package's public trace surface is one import path however
-// the agentic size cap distributes the files: `index.ts`, the adapter, the web
-// client and the eval harness import from here. Each name has exactly ONE owner
-// module — the cost shape included, which lives in `./trace-primitives` and
-// nowhere else (no second spelling of it is a valid layout).
+// Re-exported so the package's public trace surface is one import path:
+// `index.ts`, the adapter, the web client and the eval harness import from here.
+// Each name has exactly ONE owner module — the cost shape and the event vocabulary
+// included, which live in `./trace-primitives` and nowhere else (no second spelling
+// is a valid layout), and the decision detail, which `./trace-decision` owns.
 export {
   CALLER_PRIORITY_K,
   ChunkRefSchema,
   CostRecordSchema,
-  DecisionDetailSchema,
   SEARCH_HITS_TRACE_LIMIT,
   StageSchema,
   type ChunkRef,
   type CostRecord,
   type Stage,
 } from "./trace-primitives";
+export { DecisionDetailSchema } from "./trace-decision";
 export { TraceEventSchema, type TraceEvent, type TraceEventKind } from "./trace-events";
 
 /**
