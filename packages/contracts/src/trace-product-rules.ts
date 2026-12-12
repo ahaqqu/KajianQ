@@ -4,11 +4,10 @@ import { CostRecordSchema } from "./trace-primitives";
 /**
  * The `product_rules` trace event variant (ADR-0007 typed detail).
  *
- * It is composed into the union in `./trace-events.ts` verbatim, exactly like
- * the inline variants around it, so `kind` remains the union's one
- * discriminator. The cost shape it carries is `./trace-primitives.ts`'s
- * `CostRecordSchema` — the contract's one owner of that shape; a variant
- * imports it from there and never restates it.
+ * It is composed into the union through `./trace-answer`, which owns the answer
+ * path's variants, so `kind` remains the union's one discriminator. The cost shape
+ * it carries is `./trace-primitives`'s `CostRecordSchema` — the contract's one
+ * owner of that shape; a variant imports it from there and never restates it.
  *
  * **What the event means.** The deterministic product rules ran: the rules a
  * domain pack applies to a passed draft after the reviewer gate. This contract

@@ -175,7 +175,7 @@ export {
   type ChainEvidenceChild,
   type ChainEvidenceDetail,
   type ChainEvidenceRow,
-} from "./trace-retriever";
+} from "./trace-evidence";
 export { CHAIN_EVIDENCE_TRACE_LIMIT, DECISION_ESCALATION_REASONS } from "./trace-primitives";
 export { describeIssue, issuePath, type ValidationIssue } from "./issue-path";
 export {
