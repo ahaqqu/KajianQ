@@ -1,0 +1,26 @@
+{
+  "note": "A workflow that ran and succeeded recently — the quiet case, where both the rejection check and the staleness check must stay silent.",
+  "now": "2026-12-12T12:00:00Z",
+  "staleAfterDays": 30,
+  "workflows": [
+    {
+      "file": ".github/workflows/dependabot-auto-merge.yml",
+      "events": ["pull_request_target"],
+      "state": "active",
+      "latestRun": {
+        "id": 48970997367,
+        "conclusion": "success",
+        "status": "completed",
+        "created_at": "2026-12-12T09:00:00Z",
+        "html_url": "https://github.com/ahaqqu/KajianQ/actions/runs/48970997367"
+      },
+      "lastSuccess": {
+        "id": 48970997367,
+        "conclusion": "success",
+        "status": "completed",
+        "created_at": "2026-12-12T09:00:00Z",
+        "html_url": "https://github.com/ahaqqu/KajianQ/actions/runs/48970997367"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "note": "GitHub switched this workflow off after a period without runs while its newest run is a rejection: the state is not an operator decision, so the verdict must fail and name the state.",
+  "now": "2026-12-12T12:00:00Z",
+  "staleAfterDays": 30,
+  "workflows": [
+    {
+      "file": ".github/workflows/dependabot-auto-merge.yml",
+      "events": ["pull_request_target"],
+      "state": "disabled_inactivity",
+      "latestRun": {
+        "id": 47678392075,
+        "conclusion": "startup_failure",
+        "status": "completed",
+        "created_at": "2026-12-06T17:19:17Z",
+        "html_url": "https://github.com/ahaqqu/KajianQ/actions/runs/47678392075"
+      },
+      "lastSuccess": null
+    }
+  ]
+}

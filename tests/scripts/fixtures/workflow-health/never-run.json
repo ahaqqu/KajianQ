@@ -1,0 +1,14 @@
+{
+  "note": "A workflow that has never run — a new one is not broken, so no rejection and no window applies.",
+  "now": "2026-12-12T12:00:00Z",
+  "staleAfterDays": 30,
+  "workflows": [
+    {
+      "file": ".github/workflows/dependabot-auto-merge.yml",
+      "events": ["pull_request_target"],
+      "state": "active",
+      "latestRun": null,
+      "lastSuccess": null
+    }
+  ]
+}
