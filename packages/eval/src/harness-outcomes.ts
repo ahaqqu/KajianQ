@@ -219,8 +219,8 @@ export function answerCitationLabels(input: {
     evidence ??
     (input.grammar === undefined ? undefined : input.grammar.labelsInText(input.answerText));
   if (labels === undefined) return undefined;
-  const normalize = input.grammar?.normalizeLabel;
-  return [...new Set(labels.map((label) => (normalize === undefined ? label : normalize(label))))];
+  const normalize = (label: string): string => input.grammar?.normalizeLabel(label) ?? label;
+  return [...new Set(labels.map(normalize))];
 }
 
 /**

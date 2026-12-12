@@ -112,6 +112,30 @@ describe("answerStats — size and count from one answer", () => {
     ).toBe(1);
   });
 
+  it("counts a class-instance grammar's citations, invoking `normalizeLabel` as a method", () => {
+    // A class instance keeps `normalizeLabel` on its prototype, so the member has to
+    // be called through the grammar to keep `this`; reading it into a bare function
+    // reference and calling that throws a plain `TypeError` instead of counting.
+    class ClassGrammar implements CitationGrammar {
+      constructor(private readonly delegate: CitationGrammar) {}
+      normalizeLabel(label: string): string {
+        return this.delegate.normalizeLabel(label);
+      }
+      labelsInText(text: string): string[] {
+        return this.delegate.labelsInText(text);
+      }
+      addressesNamedBy(label: string): readonly string[] {
+        return [this.normalizeLabel(label)];
+      }
+    }
+    const stats = answerStats({
+      answerText: "the answer cites L-1 and l-1",
+      frame: frame("L-1", " l-1 "),
+      grammar: new ClassGrammar(GRAMMAR),
+    });
+    expect(stats.citationCount).toBe(1);
+  });
+
   it("omits the count — never records a zero — when no source could count citations", () => {
     const stats = answerStats({ answerText: "the answer cites label-1", events: [] });
     expect(stats.answerChars).toBe(24);
