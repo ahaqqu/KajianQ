@@ -327,11 +327,11 @@ describe("citation grammar declaration", () => {
     expect(() => comparedAddressesOf("QS. 1:2", unguarded)).toThrow(CitationGrammarError);
   });
 
-  it("accepts a normalized label and refuses every form that cannot tell two apart", () => {
+  it("accepts a normalized label and refuses every value that is not a string", () => {
     // The declared return is `string`, but the injectors are `.mjs` composition
-    // roots, where the type does not hold. The engine keys a `Set` on this form, so
-    // a non-string makes `has()` answer true for every requirement and an empty form
-    // makes every label the same key — both fabricate a citation match.
+    // roots, where the type does not hold. The engine keys a `Set` on this form, so a
+    // value that is not a string makes `has()` answer true for every requirement —
+    // the match fabrication the guard exists to stop.
     const grammar = (returned: unknown): CitationGrammar =>
       ({
         normalizeLabel: () => returned,
@@ -339,10 +339,11 @@ describe("citation grammar declaration", () => {
         addressesNamedBy: () => [],
       }) as unknown as CitationGrammar;
     expect(normalizedLabel(grammar("QS. 1:2"), " QS. 1:2 ")).toBe("QS. 1:2");
+    // A string is a string: the empty form is the comparison's to interpret.
+    expect(normalizedLabel(grammar(""), "QS. 1:2")).toBe("");
     const refused: readonly (readonly [unknown, string])[] = [
       [undefined, "`undefined`"],
       [null, "`null`"],
-      ["", "an empty string"],
       [42, "a value of type number"],
       [true, "a value of type boolean"],
       [{}, "a value of type object"],
@@ -355,6 +356,29 @@ describe("citation grammar declaration", () => {
       expect(call).toThrow(/QS\. 1:2/);
       expect(call).toThrow(named);
     }
+  });
+
+  it("treats an empty form as naming nothing, so it can never match a requirement", () => {
+    // The other route to the same fabrication: every label reduces to `""`, one
+    // shared `Set` key, `has("")` true for everything. An empty form is a legal
+    // string, so it is read as "names no address" instead of being compared.
+    const empty = {
+      normalizeLabel: () => "",
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    expect(comparedAddressesOf("QS. 1:2", empty)).toBeNull();
+    expect(
+      citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
+        frame: { citations: [{ label: "HR. Bukhari no. 1" }] },
+        grammar: empty,
+      }),
+    ).toBe(0);
+    expect(
+      citationAddressRecall(["QS. 9:99"], [{ id: "c1" }], () => "HR. Bukhari no. 1", {
+        grammar: empty,
+      }),
+    ).toBe(0);
   });
 
   it("guards the normalization at the engine's one read, so every scorer is covered", () => {

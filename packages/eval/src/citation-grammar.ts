@@ -96,7 +96,6 @@ export function declaredAddresses(label: string, returned: unknown): readonly st
 function describeReturn(value: unknown): string {
   if (value === undefined) return "`undefined`";
   if (value === null) return "`null`";
-  if (value === "") return "an empty string";
   if (typeof value === "string") return "a bare string";
   return `a value of type ${typeof value}`;
 }
@@ -106,23 +105,25 @@ function describeReturn(value: unknown): string {
  * {@link CitationGrammarError} naming the label and what came back instead.
  *
  * The engine keys a `Set` on this form — the comparison of a required citation
- * against the answer's evidence — so any value that cannot tell two labels apart
- * makes `has()` answer true for every requirement: `Set.has(undefined)` and
- * `Set.has("")` both do. The declared return is `string`, but the production
- * injectors are `.mjs` composition roots, where the type is not enforced, so the
- * contract is checked here at the engine's one read of the member — which is what
- * covers every scorer that compares labels.
+ * against the answer's evidence — so a value that is not a string makes `has()`
+ * answer true for every requirement, which is why the declared return is checked
+ * here at the engine's one read of the member rather than trusted. The production
+ * injectors are `.mjs` composition roots, where a declared type holds nothing.
+ *
+ * An empty string is a string and is returned as-is; the comparison gives it its
+ * meaning (see `comparedAddressesOf`), because "names nothing" is a fact about the
+ * label, not a contract violation.
  *
  * The member is called through the grammar, so a class instance keeps its `this`.
  */
 export function normalizedLabel(grammar: CitationGrammar, label: string): string {
   const returned: unknown = grammar.normalizeLabel(label);
-  if (typeof returned === "string" && returned !== "") return returned;
+  if (typeof returned === "string") return returned;
   throw new CitationGrammarError(
     `injected citation grammar's \`normalizeLabel\` returned ${describeReturn(returned)} ` +
-      `for \`${label}\`: it must return the label's normalized form as a non-empty string. ` +
-      "A missing `return` answers `undefined`, and a form that is empty or not a string " +
-      "makes every label compare equal to every other.",
+      `for \`${label}\`: it must return the label's normalized form as a string. ` +
+      "The engine keys its citation comparison on this value, so anything else makes every " +
+      "label compare equal to every other. A missing `return` answers `undefined`.",
     "citation_grammar_invalid_normalization",
   );
 }

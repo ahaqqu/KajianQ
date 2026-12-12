@@ -165,7 +165,7 @@ describe("answerStats — size and count from one answer", () => {
  * collapses onto one key and the figure describes a normalization the grammar never
  * performed.
  */
-describe("answerStats — a normalization that cannot tell two labels apart is refused", () => {
+describe("answerStats — a non-string normalization is refused, never counted", () => {
   const broken = (returned: unknown): CitationGrammar =>
     ({
       normalizeLabel: () => returned,
@@ -173,7 +173,7 @@ describe("answerStats — a normalization that cannot tell two labels apart is r
       addressesNamedBy: () => [],
     }) as unknown as CitationGrammar;
 
-  it("refuses a nullish normalization instead of collapsing every label to one count", () => {
+  it("refuses a nullish normalization instead of absorbing it into a label count", () => {
     const call = () =>
       answerStats({ answerText: "", frame: frame("L-1", "L-2"), grammar: broken(undefined) });
     try {
@@ -187,11 +187,12 @@ describe("answerStats — a normalization that cannot tell two labels apart is r
     }
   });
 
-  it("refuses an empty normalization, which would make every label the same key", () => {
+  it("refuses a number-valued normalization, naming the value it was handed", () => {
+    // The slip a `.mjs` injector makes by returning the match index instead of the match.
     const call = () =>
-      answerCitationLabels({ answerText: "", frame: frame("L-1"), grammar: broken("") });
+      answerCitationLabels({ answerText: "", frame: frame("L-1"), grammar: broken(42) });
     expect(call).toThrow(CitationGrammarError);
-    expect(call).toThrow(/an empty string/);
+    expect(call).toThrow(/a value of type number/);
   });
 });
 
