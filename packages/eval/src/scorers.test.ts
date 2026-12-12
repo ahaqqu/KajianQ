@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import * as nodeModule from "node:module";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { Budget, BudgetExceededError, budgetCapFromEnv } from "./budget";
@@ -402,27 +403,82 @@ describe("citation grammar declaration", () => {
     expect(recall).toThrow(CitationGrammarError);
   });
 
-  it("names the member in no runtime module but the contract and the guard", () => {
-    // A call-pattern grep cannot prove the single-read property: a member passed as a
-    // callback (`labels.map(grammar.normalizeLabel)`), destructured, or reached by bracket
-    // names no call site, and the `this` annotation does not catch that form either. This
-    // scan keys on the NAME in the package's runtime modules, so it sees every read shape.
-    // The two files allowed to carry it are the type that declares it and the guard that
-    // reads it; any other hit is a read that bypasses the guard, and must go through
-    // `normalizedLabel` instead.
-    const allowed = ["citation-grammar.ts", "harness-types.ts"];
+  it("reads the member once, inside the guard", () => {
+    // A call-pattern grep cannot establish the single-read property: a member passed as a
+    // callback (`labels.map(grammar.normalizeLabel)`), destructured or reached by bracket
+    // names no call site, and the `this` annotation does not catch those forms either.
+    // This scan keys on the reference SHAPES over every runtime module of the package,
+    // recursively. Type syntax is erased and whole-line comments are dropped first, so a
+    // type mention or a doc comment is not a reference. A trailing comment that spells a
+    // reference, or a module the type stripper refuses (scanned raw), can still trip it:
+    // the scan cannot miss a read, it can only be stricter than one.
+    const referenceShapes = [
+      /\.\s*normalizeLabel\b/,
+      /\[\s*["'`]normalizeLabel["'`]\s*\]/,
+      /[,{]\s*normalizeLabel\s*[,}:]/,
+    ];
+    const declaration = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/;
     const srcDir = fileURLToPath(new URL(".", import.meta.url));
-    const namedOutsideTheGuard = readdirSync(srcDir)
-      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-      .filter((name) => !allowed.includes(name))
-      .flatMap((name) =>
-        readFileSync(join(srcDir, name), "utf8")
-          .split(/\r?\n/)
-          .flatMap((line, index) =>
-            line.includes("normalizeLabel") ? [`${name}:${index + 1}`] : [],
-          ),
-      );
-    expect(namedOutsideTheGuard).toEqual([]);
+
+    const runtimeModules = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return runtimeModules(path);
+        return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
+      });
+
+    // The type stripper is the noise filter, not the detector: where the runtime cannot
+    // provide one — or refuses a file — the source is scanned as written, which can only be
+    // stricter than the erasure.
+    const stripTypes = (
+      nodeModule as unknown as { stripTypeScriptTypes?: (source: string) => string }
+    ).stripTypeScriptTypes;
+    const runtimeText = (file: string): string => {
+      const source = readFileSync(file, "utf8");
+      if (stripTypes === undefined) return source;
+      try {
+        return stripTypes(source);
+      } catch {
+        return source;
+      }
+    };
+
+    const files = runtimeModules(srcDir);
+    // A scan that read no files would pass by having found nothing; pin the set instead.
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.map((file) => relative(srcDir, file))).toEqual(
+      expect.arrayContaining(["citation-grammar.ts", "harness-types.ts", "scorers.ts"]),
+    );
+
+    const references = files.flatMap((file) => {
+      const source = readFileSync(file, "utf8").split("\n");
+      return runtimeText(file)
+        .split("\n")
+        .map((runtime, index) => ({ runtime, index }))
+        .filter(
+          ({ runtime }) =>
+            !/^\s*(\/\/|\*|\/\*)/.test(runtime) &&
+            referenceShapes.some((shape) => shape.test(runtime)),
+        )
+        .map(({ index }) => ({
+          file: relative(srcDir, file),
+          line: index + 1,
+          // The runtime text erases types in place, so its lines are the source's lines;
+          // report the line as written, which is what a reader can act on.
+          text: (source[index] ?? "").trim(),
+        }));
+    });
+    expect(references.map(({ file, line, text }) => `${file}:${line}: ${text.trim()}`)).toEqual([
+      expect.stringMatching(/^citation-grammar\.ts:\d+: /),
+    ]);
+
+    const [reference = { file: "", line: 0 }] = references;
+    const enclosing = runtimeText(join(srcDir, "citation-grammar.ts"))
+      .split("\n")
+      .slice(0, reference.line)
+      .flatMap((text) => declaration.exec(text)?.[1] ?? [])
+      .at(-1);
+    expect(enclosing).toBe("normalizedLabel");
   });
 });
 
