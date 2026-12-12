@@ -29,7 +29,8 @@ export type CitationGrammarErrorKind =
   | "citation_grammar_invalid_naming"
   | "citation_grammar_invalid_normalization";
 
-/** Thrown when an injected grammar cannot say what a label names. */
+/** Thrown when an injected grammar breaks a declaration of its own: it cannot say
+ * what a label names, or it does not answer a label with a normalized string. */
 export class CitationGrammarError extends Error {
   readonly kind: CitationGrammarErrorKind;
   constructor(msg: string, kind: CitationGrammarErrorKind = "citation_grammar_missing_naming") {

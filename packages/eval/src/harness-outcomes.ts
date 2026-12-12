@@ -180,8 +180,8 @@ export function skippedOutcome(question: GoldenQuestion, err: unknown): EvalResu
  * answer carrying no citation is a measured 0, while an unsplittable text with no
  * evidence source is unmeasured.
  *
- * The dedup key is the grammar's normalized form, so a form the grammar cannot state
- * as a non-empty string is refused rather than counted.
+ * The dedup key is the grammar's normalized form, so a grammar that answers a label
+ * with something that is not a string is refused rather than counted.
  */
 export function answerCitationLabels(input: {
   answerText: string;
