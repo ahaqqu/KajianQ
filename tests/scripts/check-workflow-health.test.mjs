@@ -9,12 +9,14 @@ import {
   HealthRefusal,
   POLICY_BLOCKABLE_EVENTS,
   REPO_ROOT,
+  createActionsClient,
   formatOutcome,
   judgeWorkflow,
   parseEvents,
-  readStaleAfterDays,
+  readStaleWindows,
   verify,
   watchedWorkflows,
+  windowDaysFor,
 } from "../../scripts/check-workflow-health.mjs";
 
 /**
@@ -41,6 +43,8 @@ const FIXTURE_NAMES = [
   "healthy",
   "never-run",
   "disabled",
+  "disabled-inactivity",
+  "deleted",
   "stale",
   "skipped-after-rejections",
 ];
@@ -51,6 +55,28 @@ const fixtures = Object.fromEntries(
   ]),
 );
 const tempDirs = [];
+
+/** Bun is the only YAML parser here; the unit runner has none, so the real files are
+ * read through the runtime that executes the script. The watched set drives the stub
+ * below, so a newly watched workflow needs no fixture edit. */
+const probe = execFileSync(
+  "bun",
+  [
+    "-e",
+    `
+    import { readFileSync } from "node:fs";
+    const { REPO_ROOT, parseEvents, watchedWorkflows } = await import(${JSON.stringify(SCRIPT_URL)});
+    const health = ${JSON.stringify(HEALTH_WORKFLOW)};
+    console.log(JSON.stringify({
+      watched: watchedWorkflows(REPO_ROOT),
+      triggers: parseEvents(readFileSync(REPO_ROOT + "/" + health, "utf8"), health),
+    }));
+    `,
+  ],
+  { cwd: REPO_ROOT, encoding: "utf8" },
+);
+const parsed = JSON.parse(probe);
+const WATCHED_FILES = parsed.watched.map((workflow) => workflow.file);
 
 afterEach(() => {
   while (tempDirs.length > 0) rmSync(tempDirs.pop(), { recursive: true, force: true });
@@ -82,7 +108,12 @@ function judgeFixture(fixture) {
     watched: fixture.workflows.map(({ file, events }) => ({ file, events })),
     client: clientFromFixture(fixture),
     now: Date.parse(fixture.now),
-    staleAfterDays: fixture.staleAfterDays,
+    windows: new Map(
+      fixture.workflows.map((workflow) => [
+        workflow.file,
+        workflow.staleAfterDays ?? fixture.staleAfterDays,
+      ]),
+    ),
   });
 }
 
@@ -100,14 +131,23 @@ function workflowTree(files) {
 const jsonParser = (text) => JSON.parse(text);
 
 /** One API response set built from a fixture, with its timestamps rebased onto the
- * current clock so a fixture written on one date stays "13 days ago" on any date. */
-function fixtureApi(fixture, { failRuns = false } = {}) {
-  const byBasename = new Map(
-    fixture.workflows.map((workflow) => [workflow.file.split("/").pop(), workflow]),
-  );
+ * current clock so a fixture written on one date keeps the same age on any date. The
+ * workflow list comes from the watched set the tree derives, never from the fixture:
+ * a watched workflow a fixture does not model is served as active and never-run, so
+ * adding one does not fail these tests with a GitHub-blaming 404. */
+function fixtureApi(
+  fixture,
+  { failRuns = false, rawBody = null, unlisted = false, malformedRuns = null } = {},
+) {
+  const byFile = new Map(fixture.workflows.map((workflow) => [workflow.file, workflow]));
+  const workflowFor = (file) =>
+    byFile.get(file) ?? { file, events: [], state: "active", latestRun: null, lastSuccess: null };
   const offset = Date.now() - Date.parse(fixture.now);
-  const shift = (run) =>
-    run && { ...run, created_at: new Date(Date.parse(run.created_at) + offset).toISOString() };
+  const rebase = (run) => {
+    if (!run || typeof run !== "object") return run;
+    const at = Date.parse(run.created_at);
+    return Number.isFinite(at) ? { ...run, created_at: new Date(at + offset).toISOString() } : run;
+  };
   return (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     const parts = url.pathname.split("/").filter(Boolean);
@@ -115,26 +155,47 @@ function fixtureApi(fixture, { failRuns = false } = {}) {
       response.writeHead(status, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
     };
+    const sendRaw = (status, body, contentType = "text/html") => {
+      response.writeHead(status, { "content-type": contentType });
+      response.end(body);
+    };
     if (parts.length === 5 && parts[3] === "actions" && parts[4] === "workflows") {
+      if (rawBody !== null) return sendRaw(200, rawBody);
+      const files = unlisted
+        ? WATCHED_FILES.filter((file) => file !== WATCHED_FILE)
+        : WATCHED_FILES;
       return send(200, {
-        total_count: fixture.workflows.length,
-        workflows: fixture.workflows.map((workflow, index) => ({
+        total_count: files.length,
+        workflows: files.map((file, index) => ({
           id: index + 1,
-          path: workflow.file,
-          state: workflow.state,
+          path: file,
+          state: workflowFor(file).state,
         })),
       });
     }
     if (parts.length === 7 && parts[6] === "runs") {
       if (failRuns) return send(500, { message: "injected failure" });
-      const workflow = byBasename.get(parts[5]);
-      if (!workflow) return send(404, { message: "Not Found" });
+      if (rawBody !== null) return sendRaw(200, rawBody);
+      if (malformedRuns === "null") return send(200, { workflow_runs: [null] });
+      if (malformedRuns === "empty-object") return send(200, { workflow_runs: [{}] });
+      const file = WATCHED_FILES.find((candidate) => candidate.split("/").pop() === parts[5]);
+      if (!file) return send(404, { message: "Not Found" });
+      const workflow = workflowFor(file);
       const successOnly = url.searchParams.get("status") === "success";
-      const run = shift(successOnly ? workflow.lastSuccess : workflow.latestRun);
+      const run = rebase(successOnly ? workflow.lastSuccess : workflow.latestRun);
       return send(200, { total_count: run ? 1 : 0, workflow_runs: run ? [run] : [] });
     }
     send(404, { message: `unexpected path ${url.pathname}` });
   };
+}
+
+/** The window declaration the CLI reads, built from the same derived watched set so
+ * each fixture only models the state and cadence its test asserts. */
+function windowsSpec(fixture) {
+  return WATCHED_FILES.map((file) => {
+    const workflow = fixture.workflows.find((candidate) => candidate.file === file);
+    return `${file}=${workflow?.staleAfterDays ?? fixture.staleAfterDays}`;
+  }).join("\n");
 }
 
 async function withApiServer(handler, run) {
@@ -147,6 +208,15 @@ async function withApiServer(handler, run) {
   }
 }
 
+/** A port nothing is listening on, so the connection is refused rather than slow. */
+async function closedPortUrl() {
+  const server = createServer(() => {});
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  const { port } = server.address();
+  await new Promise((closed) => server.close(closed));
+  return `http://127.0.0.1:${port}`;
+}
+
 /** The real CLI in a child process: argument-free, driven by the environment the
  * workflow sets. `bun` is the runtime the script shebangs and CI installs. */
 function runCli(fixture, apiUrl, env = {}) {
@@ -157,7 +227,7 @@ function runCli(fixture, apiUrl, env = {}) {
         GITHUB_REPOSITORY: "ahaqqu/KajianQ",
         GITHUB_API_URL: apiUrl,
         GH_TOKEN: "fixture-token",
-        STALE_AFTER_DAYS: String(fixture.staleAfterDays),
+        STALE_AFTER_DAYS: windowsSpec(fixture),
         ...env,
       },
     });
@@ -179,6 +249,8 @@ describe("every fixture produces its intended verdict", () => {
     ["healthy", "ok", true],
     ["never-run", "never-run", true],
     ["disabled", "disabled", true],
+    ["disabled-inactivity", "disabled-inactivity", false],
+    ["deleted", "deleted", false],
     ["stale", "stale", false],
     ["skipped-after-rejections", "ok", true],
   ];
@@ -202,11 +274,30 @@ describe("every fixture produces its intended verdict", () => {
 
   it("lets a deliberate state supersede a rejection", async () => {
     // The fixture's newest run IS a startup_failure; only the state differs from the
-    // failing one, so a disabled decision is what keeps it quiet.
+    // failing one, so an operator's own stop is what keeps it quiet.
     const { outcomes } = await judgeFixture(fixtures.disabled);
     expect(outcomes[0].verdict).toBe("disabled");
-    expect(outcomes[0].headline).toContain("disabled_inactivity");
+    expect(outcomes[0].headline).toContain("disabled_manually");
+    expect(outcomes[0].headline).toContain("operator");
   });
+
+  it.each([
+    ["disabled-inactivity", "disabled_inactivity", /GitHub switches a workflow off/],
+    ["deleted", "deleted", /no longer exists/],
+  ])(
+    "fails and names %s as a state GitHub applied, not a deliberate stop",
+    async (name, state, meaning) => {
+      const { outcomes, failures } = await judgeFixture(fixtures[name]);
+      const text = formatOutcome(outcomes[0]);
+      expect(outcomes[0].ok).toBe(false);
+      expect(text).toMatch(/^FAIL — /);
+      expect(text).toContain(state);
+      expect(text).toMatch(meaning);
+      expect(text).toContain("next:");
+      expect(text).not.toContain("deliberate");
+      expect(failures).toHaveLength(1);
+    },
+  );
 });
 
 describe("only the newest run decides, so resolved history stays quiet", () => {
@@ -255,19 +346,72 @@ describe("the failure a maintainer reads", () => {
   });
 });
 
-describe("the window is a policy value, not a default", () => {
-  it("accepts a positive whole number of days", () => {
-    expect(readStaleAfterDays("30")).toBe(30);
-    expect(readStaleAfterDays(7)).toBe(7);
+describe("each watched workflow is judged by a window of its own", () => {
+  const MONTHLY = ".github/workflows/monthly.yml";
+
+  it("reads one <workflow path>=<days> entry per watched workflow", () => {
+    const windows = readStaleWindows([`${WATCHED_FILE}=30`, `${MONTHLY}=60`].join("\n"));
+    expect(windows.get(WATCHED_FILE)).toBe(30);
+    expect(windows.get(MONTHLY)).toBe(60);
   });
 
-  it("refuses a missing window", () => {
-    expect(() => readStaleAfterDays(undefined)).toThrow(/STALE_AFTER_DAYS is not set/);
-    expect(() => readStaleAfterDays("  ")).toThrow(/STALE_AFTER_DAYS is not set/);
+  it("refuses a missing declaration", () => {
+    expect(() => readStaleWindows(undefined)).toThrow(/STALE_AFTER_DAYS is not set/);
+    expect(() => readStaleWindows("  ")).toThrow(/STALE_AFTER_DAYS is not set/);
   });
 
-  it.each(["0", "-1", "1.5", "thirty"])("refuses %s", (value) => {
-    expect(() => readStaleAfterDays(value)).toThrow(/not a positive whole number/);
+  it.each([
+    "30",
+    "=30",
+    `${WATCHED_FILE}=`,
+    `${WATCHED_FILE}=0`,
+    `${WATCHED_FILE}=1.5`,
+    `${WATCHED_FILE}=thirty`,
+  ])("refuses the entry %j", (entry) => {
+    expect(() => readStaleWindows(entry)).toThrow(/STALE_AFTER_DAYS/);
+  });
+
+  it("refuses two windows for one workflow", () => {
+    expect(() => readStaleWindows(`${WATCHED_FILE}=30\n${WATCHED_FILE}=60`)).toThrow(
+      /more than once/,
+    );
+  });
+
+  it("refuses a watched workflow with no stated window, naming it", () => {
+    const windows = readStaleWindows(".github/workflows/other.yml=30");
+    expect(() => windowDaysFor(WATCHED_FILE, windows)).toThrow(
+      `${WATCHED_FILE} has no staleness window`,
+    );
+  });
+
+  it("judges a monthly workflow by its own window, not a weekly one's", async () => {
+    const now = Date.parse("2026-12-12T00:00:00Z");
+    const DAY = 24 * 60 * 60 * 1000;
+    const lastSuccess = { id: 2, created_at: new Date(now - 45 * DAY).toISOString() };
+    const client = {
+      async state() {
+        return "active";
+      },
+      async latestRun() {
+        return { id: 1, conclusion: "skipped" };
+      },
+      async latestSuccess() {
+        return lastSuccess;
+      },
+    };
+    const { outcomes } = await verify({
+      watched: [
+        { file: WATCHED_FILE, events: ["pull_request_target"] },
+        { file: MONTHLY, events: ["pull_request_target"] },
+      ],
+      client,
+      now,
+      windows: new Map([
+        [WATCHED_FILE, 30],
+        [MONTHLY, 60],
+      ]),
+    });
+    expect(outcomes.map((result) => result.verdict)).toEqual(["stale", "ok"]);
   });
 
   it("counts a success exactly at the window edge as inside it", () => {
@@ -308,6 +452,19 @@ describe("an unreadable fact is a refusal, not a verdict", () => {
         staleAfterDays: 30,
       }),
     ).toThrow(/no workflow state/);
+  });
+
+  it("refuses a workflow state it does not know instead of reading it as health", () => {
+    expect(() =>
+      judgeWorkflow({
+        path: WATCHED_FILE,
+        state: "paused",
+        latestRun: null,
+        lastSuccess: null,
+        now: Date.parse("2026-12-12T00:00:00Z"),
+        staleAfterDays: 30,
+      }),
+    ).toThrow(/workflow state "paused".*cannot classify/);
   });
 });
 
@@ -360,6 +517,16 @@ describe("the watched set is derived from triggers, not a file list", () => {
     );
   });
 
+  it("refuses a workflow document that is not a mapping", () => {
+    expect(() => parseEvents("[]", "fixture.yml", jsonParser)).toThrow(/is not a mapping/);
+  });
+
+  it("refuses an event list entry that is not an event name", () => {
+    expect(() =>
+      parseEvents(JSON.stringify({ on: ["push", 3] }), "fixture.yml", jsonParser),
+    ).toThrow(/on\[1\] is not an event name/);
+  });
+
   it("refuses to watch nothing rather than report a vacuous OK", () => {
     const root = workflowTree({ "ci.yml": JSON.stringify({ on: { push: {} } }) });
     expect(() => watchedWorkflows(root, jsonParser)).toThrow(/vacuous OK/);
@@ -373,26 +540,6 @@ describe("the watched set is derived from triggers, not a file list", () => {
 });
 
 describe("the repository's own tree", () => {
-  /** Bun is the only YAML parser here; the unit runner has none, so the real files
-   * are read through the runtime that executes the script. */
-  const probe = execFileSync(
-    "bun",
-    [
-      "-e",
-      `
-      import { readFileSync } from "node:fs";
-      const { REPO_ROOT, parseEvents, watchedWorkflows } = await import(${JSON.stringify(SCRIPT_URL)});
-      const health = ${JSON.stringify(HEALTH_WORKFLOW)};
-      console.log(JSON.stringify({
-        watched: watchedWorkflows(REPO_ROOT),
-        triggers: parseEvents(readFileSync(REPO_ROOT + "/" + health, "utf8"), health),
-      }));
-      `,
-    ],
-    { cwd: REPO_ROOT, encoding: "utf8" },
-  );
-  const parsed = JSON.parse(probe);
-
   it("watches the workflow that declares pull_request_target, and nothing else", () => {
     expect(parsed.watched.map((workflow) => workflow.file)).toContain(WATCHED_FILE);
     for (const workflow of parsed.watched) {
@@ -405,9 +552,11 @@ describe("the repository's own tree", () => {
     expect([...parsed.triggers].sort()).toEqual(["schedule", "workflow_dispatch"]);
   });
 
-  it("states its window once, as a named value, and runs the observer", () => {
+  it("states a window for every watched workflow, and runs the observer", () => {
     const text = readFileSync(join(REPO_ROOT, HEALTH_WORKFLOW), "utf8");
-    expect(text).toContain('STALE_AFTER_DAYS: "30"');
+    for (const file of WATCHED_FILES) {
+      expect(text, `state a staleness window for ${file}`).toContain(`${file}=`);
+    }
     expect(text).toContain("bun scripts/check-workflow-health.mjs");
     expect(text).not.toMatch(/^\s{2}pull_request(_target)?:/m);
   });
@@ -422,7 +571,7 @@ describe("the CLI end to end, over HTTP, against fixtures", () => {
     expect(run.stderr).toContain("48970662304");
     expect(run.stderr).toContain("startup_failure");
     expect(run.stderr).toContain("next:");
-    expect(run.stderr).toContain("1 of 1 watched workflow(s) is not healthy");
+    expect(run.stderr).toContain(`1 of ${WATCHED_FILES.length} watched workflow(s) is not healthy`);
   });
 
   it("exits zero and leaves the heartbeat when the workflows are healthy", async () => {
@@ -430,16 +579,45 @@ describe("the CLI end to end, over HTTP, against fixtures", () => {
     const run = await withApiServer(fixtureApi(fixture), (apiUrl) => runCli(fixture, apiUrl));
     expect(run.status).toBe(0);
     expect(run.stdout).toContain(`OK — ${WATCHED_FILE}`);
-    expect(run.stdout).toContain("workflow-health: 1 watched workflow(s) healthy");
+    expect(run.stdout).toContain(
+      `workflow-health: ${WATCHED_FILES.length} watched workflow(s) healthy`,
+    );
     expect(run.stderr).toBe("");
   });
 
-  it("stays quiet and green for a deliberately disabled workflow", async () => {
+  it("stays quiet and green for a workflow an operator stopped", async () => {
     const fixture = fixtures.disabled;
     const run = await withApiServer(fixtureApi(fixture), (apiUrl) => runCli(fixture, apiUrl));
     expect(run.status).toBe(0);
-    expect(run.stdout).toContain("disabled_inactivity");
+    expect(run.stdout).toContain("disabled_manually");
     expect(run.stderr).toBe("");
+  });
+
+  it("exits non-zero when GitHub switched the workflow off for inactivity", async () => {
+    const fixture = fixtures["disabled-inactivity"];
+    const run = await withApiServer(fixtureApi(fixture), (apiUrl) => runCli(fixture, apiUrl));
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("disabled_inactivity");
+    expect(run.stderr).toContain("GitHub switches a workflow off");
+    expect(run.stderr).toContain("next:");
+  });
+
+  it("exits non-zero when the watched workflow was deleted", async () => {
+    const fixture = fixtures.deleted;
+    const run = await withApiServer(fixtureApi(fixture), (apiUrl) => runCli(fixture, apiUrl));
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("deleted");
+    expect(run.stderr).toContain("no longer exists");
+  });
+
+  it("refuses a watched workflow with no stated window", async () => {
+    const fixture = fixtures.healthy;
+    const run = await runCli(fixture, "http://127.0.0.1:9", {
+      STALE_AFTER_DAYS: ".github/workflows/some-other.yml=30",
+    });
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain(`${WATCHED_FILE} has no staleness window`);
+    expect(run.stdout).not.toContain("healthy");
   });
 
   it("exits non-zero when the last success has aged past the window", async () => {
@@ -460,6 +638,56 @@ describe("the CLI end to end, over HTTP, against fixtures", () => {
     expect(run.stdout).not.toContain("healthy");
   });
 
+  it("fails closed when a 200 body is not JSON", async () => {
+    const fixture = fixtures.healthy;
+    const run = await withApiServer(
+      fixtureApi(fixture, { rawBody: "<!doctype html><p>not a run list</p>" }),
+      (apiUrl) => runCli(fixture, apiUrl),
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("returned a body that is not JSON");
+    expect(run.stdout).not.toContain("healthy");
+  });
+
+  it("fails closed when the API does not list the watched workflow", async () => {
+    const fixture = fixtures.healthy;
+    const run = await withApiServer(fixtureApi(fixture, { unlisted: true }), (apiUrl) =>
+      runCli(fixture, apiUrl),
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain(`GitHub does not list ${WATCHED_FILE}`);
+    expect(run.stdout).not.toContain("healthy");
+  });
+
+  it("fails closed when the workflow list has no workflows array", async () => {
+    const fixture = fixtures.healthy;
+    const run = await withApiServer(
+      fixtureApi(fixture, { rawBody: JSON.stringify({ message: "no workflows here" }) }),
+      (apiUrl) => runCli(fixture, apiUrl),
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("returned no workflows array");
+    expect(run.stdout).not.toContain("healthy");
+  });
+
+  it("fails closed when the API cannot be reached", async () => {
+    const fixture = fixtures.healthy;
+    const run = await runCli(fixture, await closedPortUrl());
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("cannot reach");
+    expect(run.stdout).not.toContain("healthy");
+  });
+
+  it("fails closed when a run element cannot be read", async () => {
+    const fixture = fixtures.healthy;
+    const run = await withApiServer(fixtureApi(fixture, { malformedRuns: "null" }), (apiUrl) =>
+      runCli(fixture, apiUrl),
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain("workflow_runs[0] that is null");
+    expect(run.stdout).not.toContain("healthy");
+  });
+
   it("refuses to run without the inputs it needs to judge", async () => {
     const fixture = fixtures.healthy;
     const noToken = await runCli(fixture, "http://127.0.0.1:9", {
@@ -476,5 +704,38 @@ describe("the CLI end to end, over HTTP, against fixtures", () => {
     const noRepo = await runCli(fixture, "http://127.0.0.1:9", { GITHUB_REPOSITORY: "" });
     expect(noRepo.status).not.toBe(0);
     expect(noRepo.stderr).toContain("GITHUB_REPOSITORY is not set");
+  });
+});
+
+describe("the actions adapter refuses a run element it cannot read", () => {
+  const clientFor = (workflowRuns) =>
+    createActionsClient({
+      repository: "ahaqqu/KajianQ",
+      token: "fixture-token",
+      apiUrl: "https://api.example.test",
+      fetchImpl: async (url) => ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          String(url).includes("/workflows?")
+            ? { workflows: [{ path: WATCHED_FILE, state: "active" }] }
+            : { workflow_runs: workflowRuns },
+      }),
+    });
+
+  it.each([
+    ["a null element", [null], /workflow_runs\[0\] that is null/],
+    ["an empty object", [{}], /workflow_runs\[0\] that has no positive integer id/],
+    [
+      "a run with neither status nor conclusion",
+      [{ id: 7 }],
+      /has neither a non-empty status nor a non-empty conclusion/,
+    ],
+  ])("refuses %s", async (_label, workflowRuns, message) => {
+    await expect(clientFor(workflowRuns).latestRun(WATCHED_FILE)).rejects.toThrow(message);
+  });
+
+  it("keeps an empty run array meaning the workflow never ran", async () => {
+    await expect(clientFor([]).latestRun(WATCHED_FILE)).resolves.toBeNull();
   });
 });

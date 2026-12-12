@@ -1,12 +1,12 @@
 {
-  "note": "Deliberately disabled while its newest run is a rejection: the stop is the operator's decision, so the verdict must stay quiet rather than judge the runs.",
+  "note": "An operator stopped this workflow, and its newest run is a rejection: the stop is the operator's decision, so the verdict must stay quiet rather than judge the runs.",
   "now": "2026-12-12T12:00:00Z",
   "staleAfterDays": 30,
   "workflows": [
     {
       "file": ".github/workflows/dependabot-auto-merge.yml",
       "events": ["pull_request_target"],
-      "state": "disabled_inactivity",
+      "state": "disabled_manually",
       "latestRun": {
         "id": 47678392075,
         "conclusion": "startup_failure",

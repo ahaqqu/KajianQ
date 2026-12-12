@@ -24,16 +24,20 @@
  * WHAT FAILS THE RUN
  *   - the newest run concluded `startup_failure`, naming the workflow, the run id
  *     and its page, because GitHub exposes no reason this API can read;
+ *   - the workflow's state is one GitHub applies without an operator —
+ *     `disabled_inactivity` (switched off after a period without runs) or `deleted`
+ *     (the file no longer exists). The capability is gone either way, and an
+ *     automatic disable reading as a decision is exactly the quiet death this
+ *     observer exists for;
  *   - the workflow has succeeded before but its most recent success is older than
- *     `STALE_AFTER_DAYS` — the window is the calling workflow's policy value, not
- *     a default invented here, so it is stated where a maintainer changes it.
+ *     the window declared for that workflow in `STALE_AFTER_DAYS`, one entry per
+ *     watched workflow, so no workflow is judged by another's cadence.
  *
  * WHAT IS DELIBERATELY QUIET
  *   - a workflow that has never run: there is nothing to judge and a new one is
  *     not broken;
- *   - a workflow whose state is not `active` (`disabled_inactivity`,
- *     `disabled_manually`, ...): a deliberate stop is not a failure, and an alert
- *     that fires on the intended state gets muted;
+ *   - a workflow whose state is `disabled_manually`: that one records an operator
+ *     decision, and an alert that fires on the intended state gets muted;
  *   - a `startup_failure` that is no longer the newest run: a later run means the
  *     trigger is being accepted again, so history must not alert forever about a
  *     condition already resolved.
@@ -41,9 +45,11 @@
  * FAIL CLOSED
  *   An unreadable input fails the run instead of reporting health: an unparsable
  *   workflow, a workflow with no readable `on:` block, a workflow the API does not
- *   list, a non-2xx or non-JSON API response, a rejected `STALE_AFTER_DAYS`, and a
- *   missing repository or token. A watcher that treats a failed read as a pass is
- *   the defect it exists to catch.
+ *   list, a non-2xx or non-JSON API response, a run element that is not an object
+ *   carrying an id and a status or conclusion, a workflow state this observer cannot
+ *   classify, a watched workflow with no stated window, a rejected
+ *   `STALE_AFTER_DAYS` value, and a missing repository or token. A watcher that
+ *   treats a failed read as a pass is the defect it exists to catch.
  *
  * WHAT IT DOES NOT COVER
  *   - a startup failure on a workflow whose events a policy cannot block: an
@@ -55,8 +61,9 @@
  *     this observer is not needed for.
  *
  * Run: `bun scripts/check-workflow-health.mjs` with `GITHUB_REPOSITORY`, a token in
- * `GH_TOKEN` (or `GITHUB_TOKEN`), `STALE_AFTER_DAYS` and optionally
- * `GITHUB_API_URL`. It reads the checked-out workflows and writes nothing.
+ * `GH_TOKEN` (or `GITHUB_TOKEN`), `STALE_AFTER_DAYS` as one `<workflow path>=<days>`
+ * entry per watched workflow, and optionally `GITHUB_API_URL`. It reads the
+ * checked-out workflows and writes nothing.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -76,7 +83,45 @@ export const POLICY_BLOCKABLE_EVENTS = ["pull_request_target"];
 
 const STARTUP_FAILURE = "startup_failure";
 const ACTIVE_STATE = "active";
+const MANUAL_STOP_STATE = "disabled_manually";
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The states GitHub applies to a workflow without an operator asking, with the
+ * meaning a maintainer needs. They fail the run: the capability is gone whether or
+ * not anyone chose it, and `disabled_inactivity` is the quiet death this observer
+ * exists for.
+ */
+const GITHUB_APPLIED_STATES = new Map([
+  [
+    "disabled_inactivity",
+    {
+      verdict: "disabled-inactivity",
+      meaning:
+        "GitHub switches a workflow off after a period with no runs, so this one stopped " +
+        "without an operator deciding to stop it",
+      next:
+        "re-enable the workflow in Actions and give its trigger a reason to run; if the " +
+        "capability is no longer wanted, retire the workflow rather than letting the alert speak for it",
+    },
+  ],
+  [
+    "deleted",
+    {
+      verdict: "deleted",
+      meaning: "the workflow file no longer exists, so the capability it carried is gone",
+      next:
+        "restore the workflow file if the capability is still wanted, then enable it in Actions; " +
+        "if it was retired, keep it retired and remove the trigger that put it in the watched set",
+    },
+  ],
+]);
+
+/**
+ * The verdicts a healthy run may report. `ok` is derived from this set, so a verdict
+ * added later fails the run until it is named here, never the other way round.
+ */
+const HEALTHY_VERDICTS = new Set(["ok", "never-run", "disabled"]);
 
 /** Every "cannot verify" state — the refusal the caller turns into exit 1. */
 export class HealthRefusal extends Error {}
@@ -161,19 +206,62 @@ export function watchedWorkflows(root, yamlParse) {
   return watched;
 }
 
-/** The window is the calling workflow's value; a missing or nonsensical one is a
- * refusal, because a watcher that invents its own window would judge on a policy
- * nobody chose. */
-export function readStaleAfterDays(value) {
-  if (value === undefined || String(value).trim() === "") {
-    throw new HealthRefusal(
-      "STALE_AFTER_DAYS is not set — the staleness window is a policy value the calling " +
-        "workflow states, not a default this script invents",
-    );
-  }
+/** A positive whole number of days, or a refusal. */
+function parseWindowDays(value, where) {
   const days = Number(value);
   if (!Number.isInteger(days) || days <= 0) {
-    throw new HealthRefusal(`STALE_AFTER_DAYS is "${value}", not a positive whole number of days`);
+    throw new HealthRefusal(`${where} is "${value}", not a positive whole number of days`);
+  }
+  return days;
+}
+
+/**
+ * The staleness window each watched workflow is judged by, from
+ * `<workflow path>=<days>` entries separated by newlines or commas. One entry per
+ * watched workflow is the point: a workflow judged by another's cadence fires on its
+ * normal case, so a watched workflow with no entry is a refusal, not a default.
+ */
+export function readStaleWindows(value) {
+  if (value === undefined || String(value).trim() === "") {
+    throw new HealthRefusal(
+      "STALE_AFTER_DAYS is not set — each watched workflow's staleness window is a policy " +
+        "value the calling workflow states, not a default this script invents",
+    );
+  }
+  const windows = new Map();
+  for (const entry of String(value)
+    .split(/[\n,]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)) {
+    const separator = entry.indexOf("=");
+    if (separator <= 0 || separator === entry.length - 1) {
+      throw new HealthRefusal(
+        `STALE_AFTER_DAYS entry "${entry}" is not <workflow path>=<days> — the window is ` +
+          "stated per watched workflow, so this cannot read which workflow it belongs to",
+      );
+    }
+    const path = entry.slice(0, separator).trim();
+    const days = parseWindowDays(entry.slice(separator + 1).trim(), `STALE_AFTER_DAYS for ${path}`);
+    if (windows.has(path)) {
+      throw new HealthRefusal(
+        `STALE_AFTER_DAYS states ${path} more than once — one window per watched workflow`,
+      );
+    }
+    windows.set(path, days);
+  }
+  return windows;
+}
+
+/** The declared window for one watched workflow, or a refusal naming it: no watched
+ * workflow may inherit another's cadence. */
+export function windowDaysFor(path, windows) {
+  const days = windows.get(path);
+  if (days === undefined) {
+    throw new HealthRefusal(
+      `${path} has no staleness window in STALE_AFTER_DAYS — a workflow judged by another's ` +
+        `cadence would fire on its own normal case, so add \`${path}=<days>\` where the ` +
+        "calling workflow states it",
+    );
   }
   return days;
 }
@@ -186,10 +274,12 @@ function readTimestamp(value, where) {
   return at;
 }
 
-/** One workflow's verdict. `ok` is the run's exit status; `detail` is printed under
- * the headline, and carries the run id and the next step on every failure. */
-function outcome(path, verdict, ok, headline, detail = []) {
-  return { path, verdict, ok, headline, detail };
+/** One workflow's verdict. `ok` is derived from the verdict through one allowlist, so
+ * a verdict cannot be recorded as healthy by forgetting to say otherwise; `detail` is
+ * printed under the headline, and carries the run id and the next step on every
+ * failure. */
+function outcome(path, verdict, headline, detail = []) {
+  return { path, verdict, ok: HEALTHY_VERDICTS.has(verdict), headline, detail };
 }
 
 /**
@@ -198,7 +288,7 @@ function outcome(path, verdict, ok, headline, detail = []) {
  * branch without a network.
  */
 export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleAfterDays }) {
-  const windowDays = readStaleAfterDays(staleAfterDays);
+  const windowDays = parseWindowDays(staleAfterDays, `${path}: the staleness window`);
   if (typeof state !== "string" || state.trim() === "") {
     throw new HealthRefusal(
       `${path}: the API reported no workflow state — a deliberate stop cannot be told from a ` +
@@ -206,21 +296,28 @@ export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleA
     );
   }
 
-  if (state !== ACTIVE_STATE) {
+  if (state === MANUAL_STOP_STATE) {
     return outcome(
       path,
       "disabled",
-      true,
-      `${state} — a deliberate stop, so its runs are not judged`,
+      "disabled_manually — an operator stopped it, so its runs are not judged",
+    );
+  }
+  const applied = GITHUB_APPLIED_STATES.get(state);
+  if (applied) {
+    return outcome(path, applied.verdict, `${state} — ${applied.meaning}`, [
+      `next: ${applied.next}`,
+    ]);
+  }
+  if (state !== ACTIVE_STATE) {
+    throw new HealthRefusal(
+      `${path}: the API reported workflow state "${state}", which this observer cannot classify — ` +
+        "reading an unrecognised state as healthy would be the silence this watcher exists to " +
+        "break, so this refuses instead",
     );
   }
   if (!latestRun) {
-    return outcome(
-      path,
-      "never-run",
-      true,
-      "has never run — nothing to judge, and no window applies",
-    );
+    return outcome(path, "never-run", "has never run — nothing to judge, and no window applies");
   }
   const conclusion = latestRun.conclusion ?? latestRun.status ?? "unknown";
   const latest = `newest run ${latestRun.id} (${conclusion})`;
@@ -228,7 +325,6 @@ export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleA
     return outcome(
       path,
       "startup-failure",
-      false,
       `newest run ${latestRun.id} concluded startup_failure — the trigger was rejected before any job existed`,
       [
         latestRun.html_url ? `run page: ${latestRun.html_url}` : "the run has no page url",
@@ -244,7 +340,6 @@ export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleA
     return outcome(
       path,
       "ok",
-      true,
       `${latest} is not a startup_failure; it has not succeeded yet, so the window does not apply`,
     );
   }
@@ -256,7 +351,6 @@ export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleA
     return outcome(
       path,
       "stale",
-      false,
       `last succeeded in run ${lastSuccess.id}, ${ageDays} day(s) ago — outside the ` +
         `${windowDays}-day window`,
       [
@@ -275,10 +369,38 @@ export function judgeWorkflow({ path, state, latestRun, lastSuccess, now, staleA
   return outcome(
     path,
     "ok",
-    true,
     `${latest} is not a startup_failure; last success ${lastSuccess.id} was ` +
       `${ageDays} day(s) ago, inside the ${windowDays}-day window`,
   );
+}
+
+/**
+ * A run this observer can judge: an object with a positive integer id and at least
+ * one of `status` / `conclusion` as a non-empty string. Anything else is a failed
+ * read, not a workflow that never ran, so it refuses with the element and what was
+ * unreadable named.
+ */
+function assertReadableRun(run, index, url) {
+  const problems = [];
+  if (run === null || typeof run !== "object" || Array.isArray(run)) {
+    const shape =
+      run === null ? "is null" : Array.isArray(run) ? "is a list" : `is a ${typeof run}`;
+    problems.push(shape);
+  } else {
+    if (!Number.isInteger(run.id) || run.id <= 0) problems.push("has no positive integer id");
+    const named = ["status", "conclusion"].filter(
+      (field) => typeof run[field] === "string" && run[field].trim() !== "",
+    );
+    if (named.length === 0) {
+      problems.push("has neither a non-empty status nor a non-empty conclusion");
+    }
+  }
+  if (problems.length > 0) {
+    throw new HealthRefusal(
+      `${url} returned workflow_runs[${index}] that ${problems.join(" and ")} — a run this ` +
+        "observer cannot read cannot be judged, so this fails instead of reading as health",
+    );
+  }
 }
 
 /** One outcome as the lines a maintainer reads. */
@@ -292,11 +414,13 @@ export function formatOutcome(result) {
 /**
  * Judge every watched workflow through `client`, which supplies `state(file)`,
  * `latestRun(file)` and `latestSuccess(file)`. A workflow that never ran has no
- * success to ask for, so that request is skipped.
+ * success to ask for, so that request is skipped. Each workflow is judged by its own
+ * declared window; one without an entry refuses before any request is made for it.
  */
-export async function verify({ watched, client, now = Date.now(), staleAfterDays }) {
+export async function verify({ watched, client, now = Date.now(), windows }) {
   const outcomes = [];
   for (const workflow of watched) {
+    const staleAfterDays = windowDaysFor(workflow.file, windows);
     const state = await client.state(workflow.file);
     const latestRun = await client.latestRun(workflow.file);
     const lastSuccess = latestRun ? await client.latestSuccess(workflow.file) : null;
@@ -371,6 +495,7 @@ export function createActionsClient({
     if (!Array.isArray(body.workflow_runs)) {
       throw new HealthRefusal(`${url} returned no workflow_runs array — cannot read the runs`);
     }
+    body.workflow_runs.forEach((run, index) => assertReadableRun(run, index, url));
     return body.workflow_runs;
   };
 
@@ -408,15 +533,15 @@ async function main() {
         "that cannot read must not report healthy",
     );
   }
-  const staleAfterDays = readStaleAfterDays(process.env.STALE_AFTER_DAYS);
   const watched = watchedWorkflows(REPO_ROOT);
+  const windows = readStaleWindows(process.env.STALE_AFTER_DAYS);
   const client = createActionsClient({
     repository,
     token,
     apiUrl: process.env.GITHUB_API_URL,
   });
 
-  const { outcomes, failures } = await verify({ watched, client, staleAfterDays });
+  const { outcomes, failures } = await verify({ watched, client, windows });
   for (const result of outcomes) {
     if (result.ok) console.log(formatOutcome(result));
     else console.error(formatOutcome(result));

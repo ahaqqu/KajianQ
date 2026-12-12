@@ -30,11 +30,15 @@ jobs:
       - name: Check every policy-blockable workflow
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Dependabot opens its update PRs on a weekly schedule with a seven-day
-          # cooldown, so the workflow they trigger has four weekly chances before a
-          # missing success is more likely a dead capability than a lull. This is the
-          # one place the window is stated.
-          STALE_AFTER_DAYS: "30"
+          # One `<workflow path>=<days>` entry per watched workflow, because a window
+          # justified by one workflow's cadence would fire on another's normal case.
+          # Dependabot opens its update PRs weekly with a seven-day cooldown, so the
+          # workflow they trigger gets four weekly chances before a missing success is
+          # more likely a dead capability than a lull. A watched workflow with no entry
+          # here is a refusal, so adding one forces its own window to be chosen rather
+          # than inheriting Dependabot's.
+          STALE_AFTER_DAYS: |
+            .github/workflows/dependabot-auto-merge.yml=30
         run: |
           set -o pipefail
           # No `bun install`: the observer imports only Node built-ins and reads the
