@@ -24,7 +24,7 @@ import {
  * pinned against a fixture that models one real state, and the failure text itself
  * is asserted — a red run whose reader cannot act on it is a mute.
  *
- * The fixtures are files, not mocks of the API: each one holds the three facts the
+ * The fixtures are data, not mocks of the logic: each one holds the three facts the
  * observer consumes (state, newest run, newest success) and the clock the verdict
  * is judged against. The HTTP adapter below the judgement is exercised separately,
  * through the CLI against a local server that serves those same fixtures, so the

@@ -18,8 +18,8 @@
  *   Every workflow in `WORKFLOW_DIR` that declares an event in
  *   `POLICY_BLOCKABLE_EVENTS`. The set is derived from each `on:` block on every
  *   run, never listed by file name, so a workflow that starts declaring such an
- *   event is watched without an edit here. No watched workflow is a refusal, not
- *   a quiet pass: a watcher that watches nothing cannot fail.
+ *   event is watched without an edit here. A set that ends up empty is a refusal,
+ *   not a quiet pass: a watcher that watches nothing cannot fail.
  *
  * WHAT FAILS THE RUN
  *   - the newest run concluded `startup_failure`, naming the workflow, the run id
