@@ -59,6 +59,11 @@ A change to an eval scorer, a fixture, or the smoke selection is verified by **m
 3. Reproduce the gate's failure path against the deployed or committed artifacts without shipping the defect: re-score the recorded evidence, or run the scorer against the known-bad shape, and show that `passed: false`.
 4. Show the unchanged good case still passes, so the gate was loosened only where the ticket says.
 
+**A mutation that falsifies a guard hands the defect back to the consumer.** Where a guard replaced a fallback that let a non-string through, the mutation returns the non-string the guard refuses. A string fallback repairs the defect instead of restoring it: it keeps the comparison clean and the gate green, so a correct fix reads as a failed mutation. Two working shapes:
+
+- **No check at all** — `return returned`, with `normalizeLabel: () => undefined`: the non-string reaches the comparison and matches every requirement, so the gate passes when it must fail.
+- **The pre-fix nullish coalesce** — `return (returned ?? label) as string`: it reproduces that pass for a non-nullish non-string (`42`, `true`, `{}`) and not for `undefined`, which `??` replaces with the label. That distinction is the rule: only the type check refuses every non-string, so the **type check** is the guard; the throw does not prevent the fabrication, it makes it loud instead of a silent pass.
+
 A staging smoke whose questions all pass is **not** falsification evidence: it shows the gate can pass, never that it can still fail. If the mutation cannot be reproduced with the deployed artifacts, the verdict is `blocked` with the exact command that failed — not `verified`.
 
 ## The report (the QA agent posts it)
