@@ -28,8 +28,12 @@ updates:
       # `vite-plus`-only bump arrives red on that guard, and the provider's
       # correct version is only knowable from the `vite-plus` that bundles it.
       # This bare form also covers security updates for the two dev
-      # dependencies; advisories still surface through OSV-Scanner over
-      # `bun.lock` on every push to `main` and nightly.
+      # dependencies, so Dependabot raises no version and no security PR for
+      # them. OSV over `bun.lock` does not see a GIT-range-only advisory that
+      # OSV has not attributed to the package with a version range, so a clean
+      # scan is not clearance (docs/ARCHITECTURE.md §8 holds the same limit).
+      # The bare form stands because both dependencies are dev-only and ship in
+      # no artifact, and because a lone bump breaks the pair.
       - dependency-name: "@vitest/coverage-v8"
       - dependency-name: "vite-plus"
 

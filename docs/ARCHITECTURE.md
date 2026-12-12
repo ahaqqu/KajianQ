@@ -219,6 +219,14 @@ Account deletion cascades across all data stores, including `answer_traces`
 | Dynamic security scan      | OWASP ZAP Baseline | Every main merge against staging, outside `paths-ignore`; an independent gate, and a failed scan ends the job red |
 | API fuzzing                | Schemathesis       | Every main merge against staging, outside `paths-ignore`; an independent gate, and a failed scan ends the job red |
 
+**Reach of the dependency scan.** OSV-Scanner matches advisories to the lockfile
+by package name and version, so it sees only advisories OSV has attributed to
+the package with an evaluable version range. A GIT-range-only advisory — one
+OSV has not attributed to a package, as when a CVE exists before GitHub
+publishes its GHSA — is invisible to the scan. A clean run bounds what the feed
+knows about these packages; it is not clearance for the dependency set, and the
+scan cannot compensate for a suppressed Dependabot update.
+
 ## 9. Observable — easy to monitor _(inherited)_
 
 Every layer emits structured data: nginx access/error logs and systemd/journald
