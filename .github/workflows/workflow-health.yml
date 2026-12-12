@@ -1,0 +1,46 @@
+name: Workflow health
+
+# A workflow whose trigger a repository event policy rejects starts no job: GitHub
+# reports a run with no log, no check run and no annotation any API reaches, so
+# nothing on a pull request can see it — not a roll-up, not a required check. The
+# capability the workflow carries can be gone while every PR stays green. This is
+# the observer for that state, which is why it is a schedule and not a PR check: it
+# judges workflow health, not a commit.
+#
+# Deliberately NOT a required check. What it reports is never a fact about the pull
+# request being merged, so requiring it would block merges for a reason no commit
+# caused.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.0
+      - name: Check every policy-blockable workflow
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Dependabot opens its update PRs on a weekly schedule with a seven-day
+          # cooldown, so the workflow they trigger has four weekly chances before a
+          # missing success is more likely a dead capability than a lull. This is the
+          # one place the window is stated.
+          STALE_AFTER_DAYS: "30"
+        run: |
+          set -o pipefail
+          # No `bun install`: the observer imports only Node built-ins and reads the
+          # checked-in workflows, so it has no dependency to install.
+          #
+          # Both outcomes land in the run's summary: a red run explains itself where
+          # its reader looks, and a green one leaves the heartbeat that shows the
+          # observer ran at all.
+          bun scripts/check-workflow-health.mjs 2>&1 | tee -a "${GITHUB_STEP_SUMMARY}"
