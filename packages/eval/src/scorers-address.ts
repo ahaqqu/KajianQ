@@ -1,5 +1,5 @@
 import { requireAlternativesScope } from "./citation-alternatives";
-import { declaredAddresses, guardCitationGrammar } from "./citation-grammar";
+import { declaredAddresses, guardCitationGrammar, normalizedLabel } from "./citation-grammar";
 import { requireCitationIdentity, resolveIdentity } from "./citation-identity";
 import type { ChunkRefLike, CitationGrammar, CitationIdentity } from "./harness-types";
 
@@ -139,9 +139,10 @@ function namesEveryRetrieved(
 
 /** The comparison-form addresses one label names through the injected grammar;
  * `null` is "declared, and unenumerable", which names nothing. With no grammar
- * the label itself is the one address. The declaration is validated here — the
- * engine's one call of `addressesNamedBy` — so every caller is covered, and both
- * members are called as methods so a class-instance grammar keeps its state. */
+ * the label itself is the one address. The declaration is validated by
+ * `declaredAddresses` and the normalized form by `normalizedLabel` — the engine's
+ * one call of each member — so every caller is covered, and both members are
+ * called as methods so a class-instance grammar keeps its state. */
 export function comparedAddressesOf(
   label: string,
   grammar?: CitationGrammar,
@@ -150,6 +151,6 @@ export function comparedAddressesOf(
   const declared = declaredAddresses(label, grammar.addressesNamedBy(label));
   if (declared === null) return null;
   return (declared.length > 0 ? declared : [label]).map((address) =>
-    grammar.normalizeLabel(address),
+    normalizedLabel(grammar, address),
   );
 }

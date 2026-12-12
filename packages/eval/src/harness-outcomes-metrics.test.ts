@@ -11,6 +11,7 @@ import {
   type RunLedger,
 } from "./harness";
 import type { CitationFrameLike, CitationGrammar, TraceEventLike } from "./harness-types";
+import { CitationGrammarError } from "./citation-grammar";
 
 /**
  * The descriptive answer-size and citation-count metrics. The trust property is that
@@ -155,6 +156,42 @@ describe("answerStats — size and count from one answer", () => {
     const stats = answerStats({ answerText: "the answer cites label-1", events: [] });
     expect(stats.answerChars).toBe(24);
     expect(stats).not.toHaveProperty("citationCount");
+  });
+});
+
+/**
+ * The count path reads `normalizeLabel` for its dedup key, so the same broken injector
+ * that fabricates citation validity would otherwise fabricate a count: every label
+ * collapses onto one key and the figure describes a normalization the grammar never
+ * performed.
+ */
+describe("answerStats — a normalization that cannot tell two labels apart is refused", () => {
+  const broken = (returned: unknown): CitationGrammar =>
+    ({
+      normalizeLabel: () => returned,
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    }) as unknown as CitationGrammar;
+
+  it("refuses a nullish normalization instead of collapsing every label to one count", () => {
+    const call = () =>
+      answerStats({ answerText: "", frame: frame("L-1", "L-2"), grammar: broken(undefined) });
+    try {
+      call();
+      expect.unreachable("a nullish normalization was absorbed into a label count");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_normalization");
+      expect((error as Error).message).toContain("`undefined`");
+      expect((error as Error).message).toContain("L-1");
+    }
+  });
+
+  it("refuses an empty normalization, which would make every label the same key", () => {
+    const call = () =>
+      answerCitationLabels({ answerText: "", frame: frame("L-1"), grammar: broken("") });
+    expect(call).toThrow(CitationGrammarError);
+    expect(call).toThrow(/an empty string/);
   });
 });
 

@@ -22,11 +22,12 @@ import type { CitationGrammar } from "./harness-types";
  * injector is always obliged to say what a label names.
  */
 
-/** The ways an injected grammar can fail its naming declaration: the member is
- * absent, or it returns a state the contract does not allow. */
+/** The ways an injected grammar can fail its declarations: a member is absent, or
+ * one returns a state the contract does not allow. */
 export type CitationGrammarErrorKind =
   | "citation_grammar_missing_naming"
-  | "citation_grammar_invalid_naming";
+  | "citation_grammar_invalid_naming"
+  | "citation_grammar_invalid_normalization";
 
 /** Thrown when an injected grammar cannot say what a label names. */
 export class CitationGrammarError extends Error {
@@ -95,8 +96,35 @@ export function declaredAddresses(label: string, returned: unknown): readonly st
 function describeReturn(value: unknown): string {
   if (value === undefined) return "`undefined`";
   if (value === null) return "`null`";
+  if (value === "") return "an empty string";
   if (typeof value === "string") return "a bare string";
   return `a value of type ${typeof value}`;
+}
+
+/**
+ * The comparison form of one label, from the injected grammar, or a
+ * {@link CitationGrammarError} naming the label and what came back instead.
+ *
+ * The engine keys a `Set` on this form — the comparison of a required citation
+ * against the answer's evidence — so any value that cannot tell two labels apart
+ * makes `has()` answer true for every requirement: `Set.has(undefined)` and
+ * `Set.has("")` both do. The declared return is `string`, but the production
+ * injectors are `.mjs` composition roots, where the type is not enforced, so the
+ * contract is checked here at the engine's one read of the member — which is what
+ * covers every scorer that compares labels.
+ *
+ * The member is called through the grammar, so a class instance keeps its `this`.
+ */
+export function normalizedLabel(grammar: CitationGrammar, label: string): string {
+  const returned: unknown = grammar.normalizeLabel(label);
+  if (typeof returned === "string" && returned !== "") return returned;
+  throw new CitationGrammarError(
+    `injected citation grammar's \`normalizeLabel\` returned ${describeReturn(returned)} ` +
+      `for \`${label}\`: it must return the label's normalized form as a non-empty string. ` +
+      "A missing `return` answers `undefined`, and a form that is empty or not a string " +
+      "makes every label compare equal to every other.",
+    "citation_grammar_invalid_normalization",
+  );
 }
 
 /**

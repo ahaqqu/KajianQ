@@ -1,19 +1,20 @@
 import type { EvalResultOutcome, GoldenQuestion } from "@app/contracts";
 import { StoreError } from "@app/rag-core";
+import { normalizedLabel } from "./citation-grammar";
 import type {
   ChunkRefLike,
   CitationFrameLike,
   CitationGrammar,
-  QuoteEquivalence,
   TraceEventLike,
 } from "./harness-types";
-import { auditQuotes } from "./quote-fidelity";
 import { citationEvidenceLabels, sourceTypeRecall } from "./scorers";
+
+export { quoteFidelityOutcome } from "./quote-fidelity";
 
 /** Per-question outcome helpers, split out of `harness.ts` to respect the agentic
  * size limits: the expansion provenance, the transport-skip outcome, the
- * quote-fidelity and answer-size outcomes, their run aggregates, and the
- * ledger-write-failure note both write paths share. */
+ * answer-size and citation-count metrics, and the ledger-write-failure note both
+ * write paths share. */
 
 /**
  * The per-question deterministic-path provenance: the number of scope-origin refs,
@@ -166,38 +167,6 @@ export function skippedOutcome(question: GoldenQuestion, err: unknown): EvalResu
 }
 
 /**
- * Quote fidelity for one answer, from the text the citations frame carries.
- *
- * Omitted — never scored 0 — when the answer quotes nothing, the frame carries no cited text, or
- * every quoted span is shorter than the extractor's minimum: none of those says anything about
- * whether the evidence checks out, and a 0 would read as a failed claim. Verifies existence, not
- * attribution: a span found in any cited chunk counts.
- *
- * A score below 1 carries the count of spans that appeared in no cited chunk on `notes`, so the
- * persisted ledger explains the fraction without storing the spans themselves.
- */
-export function quoteFidelityOutcome(
-  answerText: string,
-  frame: CitationFrameLike | null | undefined,
-  equivalences: readonly QuoteEquivalence[] = [],
-): { quoteFidelity?: number; notes?: string[] } {
-  const citedTexts = (frame?.citations ?? []).flatMap((citation) =>
-    [citation.translation, citation.arabic].filter(
-      (part): part is string => typeof part === "string" && part.length > 0,
-    ),
-  );
-  const quotes = auditQuotes(answerText, citedTexts, equivalences);
-  if (quotes.quoted === 0 || citedTexts.length === 0) return {};
-  const quoteFidelity = quotes.verified / quotes.quoted;
-  return {
-    quoteFidelity,
-    ...(quoteFidelity < 1
-      ? { notes: [`quote_unverified: ${quotes.unverifiable.length} of ${quotes.quoted} spans`] }
-      : {}),
-  };
-}
-
-/**
  * The citation labels one answer carries, under the gate's own evidence precedence:
  * the citations frame first (an EMPTY frame is authoritative), then the trace's
  * review-event grounded list, then the injected grammar's spans in the answer text.
@@ -210,6 +179,9 @@ export function quoteFidelityOutcome(
  * cannot be split into citations, so this returns `undefined` — never `[]`: an empty
  * answer carrying no citation is a measured 0, while an unsplittable text with no
  * evidence source is unmeasured.
+ *
+ * The dedup key is the grammar's normalized form, so a form the grammar cannot state
+ * as a non-empty string is refused rather than counted.
  */
 export function answerCitationLabels(input: {
   answerText: string;
@@ -224,8 +196,7 @@ export function answerCitationLabels(input: {
   if (labels === undefined) return undefined;
   if (input.grammar === undefined) return [...new Set(labels)];
   const { grammar } = input;
-  const normalize = (label: string): string => grammar.normalizeLabel(label) ?? label;
-  return [...new Set(labels.map(normalize))];
+  return [...new Set(labels.map((label) => normalizedLabel(grammar, label)))];
 }
 
 /**

@@ -22,6 +22,7 @@ import { CitationAlternativesScopeError, requireAlternativesScope } from "./inde
 import {
   CitationGrammarError,
   declaredAddresses,
+  normalizedLabel,
   requireCitationGrammar,
 } from "./citation-grammar";
 import { CitationIdentityError } from "./citation-identity";
@@ -325,6 +326,54 @@ describe("citation grammar declaration", () => {
     } as unknown as CitationGrammar;
     expect(() => comparedAddressesOf("QS. 1:2", unguarded)).toThrow(CitationGrammarError);
   });
+
+  it("accepts a normalized label and refuses every form that cannot tell two apart", () => {
+    // The declared return is `string`, but the injectors are `.mjs` composition
+    // roots, where the type does not hold. The engine keys a `Set` on this form, so
+    // a non-string makes `has()` answer true for every requirement and an empty form
+    // makes every label the same key — both fabricate a citation match.
+    const grammar = (returned: unknown): CitationGrammar =>
+      ({
+        normalizeLabel: () => returned,
+        labelsInText: () => [],
+        addressesNamedBy: () => [],
+      }) as unknown as CitationGrammar;
+    expect(normalizedLabel(grammar("QS. 1:2"), " QS. 1:2 ")).toBe("QS. 1:2");
+    const refused: readonly (readonly [unknown, string])[] = [
+      [undefined, "`undefined`"],
+      [null, "`null`"],
+      ["", "an empty string"],
+      [42, "a value of type number"],
+      [true, "a value of type boolean"],
+      [{}, "a value of type object"],
+      [[], "a value of type object"],
+    ];
+    for (const [returned, named] of refused) {
+      const call = () => normalizedLabel(grammar(returned), "QS. 1:2");
+      expect(call).toThrow(CitationGrammarError);
+      expect(call).toThrow(/normalizeLabel/);
+      expect(call).toThrow(/QS\. 1:2/);
+      expect(call).toThrow(named);
+    }
+  });
+
+  it("guards the normalization at the engine's one read, so every scorer is covered", () => {
+    // `normalizedLabel` is the engine's only call of `normalizeLabel`, and every
+    // scorer that compares addresses goes through `comparedAddressesOf`; a grammar
+    // that returns a non-string form must therefore fail typed on the recall path
+    // too, not only on the validity path.
+    const missingReturn = {
+      normalizeLabel: () => undefined,
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    const recall = () =>
+      citationAddressRecall(["QS. 1:2"], [{ id: "c1" }], () => "QS. 1:2", {
+        grammar: missingReturn,
+      });
+    expect(() => comparedAddressesOf("QS. 1:2", missingReturn)).toThrow(CitationGrammarError);
+    expect(recall).toThrow(CitationGrammarError);
+  });
 });
 
 describe("citationValidity", () => {
@@ -338,6 +387,32 @@ describe("citationValidity", () => {
 
   it("scores 1 when no citations are required", () => {
     expect(citationValidity([], "anything")).toBe(1);
+  });
+
+  it("refuses a grammar that normalizes every label to `undefined`, instead of scoring 1", () => {
+    // The mutation: a `.mjs` injector whose `normalizeLabel` lost its `return`. Every
+    // address became `undefined`, `Set.has(undefined)` answers true, and validity
+    // reported 1 — a perfect citation result for an answer that cited nothing the
+    // question required. The guard must name both the label and what came back.
+    const missingReturn = {
+      normalizeLabel: () => undefined,
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    const call = () =>
+      citationValidity(["QS. 9:99"], "an answer citing an unrelated hadith", {
+        frame: { citations: [{ label: "HR. Bukhari no. 1" }] },
+        grammar: missingReturn,
+      });
+    try {
+      call();
+      expect.unreachable("a nullish normalization fabricated a citation match");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_normalization");
+      expect((error as Error).message).toContain("`undefined`");
+      expect((error as Error).message).toContain("HR. Bukhari no. 1");
+    }
   });
 
   /** The engine package must not depend on the domain pack, so the grammar is
