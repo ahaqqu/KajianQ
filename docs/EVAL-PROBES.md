@@ -4,8 +4,9 @@
 separate fixture for the five questions the manual independent check asked. It
 is **not** the Golden Set and is never counted as one: it has no
 `questions`/`status` fields, no expected source types, no refusal rows, and the
-runner applies none of the Golden Set's coverage floors. There is no ledger
-write and no CI job.
+runner applies none of the Golden Set's coverage floors — including the
+run-level refusal-delivery requirement, which reddens a Golden Set release run
+that delivered no refusal. There is no ledger write and no CI job.
 
 The suite exists so a human can re-ask the same five canonical questions after a
 change and read a deterministic verdict — expected citations grounded, plus a
