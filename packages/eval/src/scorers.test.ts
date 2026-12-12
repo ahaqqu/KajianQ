@@ -1,7 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import * as nodeModule from "node:module";
-import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { Budget, BudgetExceededError, budgetCapFromEnv } from "./budget";
 import {
@@ -15,6 +11,7 @@ import {
   sourceTypeRecall,
 } from "./scorers";
 import { scoreQuestion } from "./harness";
+import { answerStats } from "./harness-outcomes";
 import type { GoldenQuestion } from "@app/contracts";
 import type {
   CitationFrameLike,
@@ -402,83 +399,109 @@ describe("citation grammar declaration", () => {
     expect(() => comparedAddressesOf("QS. 1:2", missingReturn)).toThrow(CitationGrammarError);
     expect(recall).toThrow(CitationGrammarError);
   });
+});
 
-  it("reads the member once, inside the guard", () => {
-    // A call-pattern grep cannot establish the single-read property: a member passed as a
-    // callback (`labels.map(grammar.normalizeLabel)`), destructured or reached by bracket
-    // names no call site, and the `this` annotation does not catch those forms either.
-    // This scan keys on the reference SHAPES over every runtime module of the package,
-    // recursively. Type syntax is erased and whole-line comments are dropped first, so a
-    // type mention or a doc comment is not a reference. A trailing comment that spells a
-    // reference, or a module the type stripper refuses (scanned raw), can still trip it:
-    // the scan cannot miss a read, it can only be stricter than one.
-    const referenceShapes = [
-      /\.\s*normalizeLabel\b/,
-      /\[\s*["'`]normalizeLabel["'`]\s*\]/,
-      /[,{]\s*normalizeLabel\s*[,}:]/,
-    ];
-    const declaration = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/;
-    const srcDir = fileURLToPath(new URL(".", import.meta.url));
+/**
+ * The single-read property, operationally: every consumer that compares labels normalizes
+ * each label it consults once, and never twice inside one consumer. A counting grammar
+ * records what the engine hands the member, so a second read — in whatever syntactic form
+ * it is written — shows up as a second call on the same label. A static scan cannot see
+ * every form that reads a member; a call count cannot miss one on a path the suite drives.
+ */
+describe("citation grammar — one normalization per label", () => {
+  /** A grammar that answers the label it was handed, recording every call. */
+  const counting = (): { grammar: CitationGrammar; normalized: string[] } => {
+    const normalized: string[] = [];
+    const grammar = {
+      normalizeLabel: (label: string) => {
+        normalized.push(label);
+        return label.trim();
+      },
+      labelsInText: () => [],
+      addressesNamedBy: (label: string) => [label],
+    } as unknown as CitationGrammar;
+    return { grammar, normalized };
+  };
+  const sorted = (labels: readonly string[]): string[] => [...labels].sort();
 
-    const runtimeModules = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) return runtimeModules(path);
-        return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
-      });
-
-    // The type stripper is the noise filter, not the detector: where the runtime cannot
-    // provide one — or refuses a file — the source is scanned as written, which can only be
-    // stricter than the erasure.
-    const stripTypes = (
-      nodeModule as unknown as { stripTypeScriptTypes?: (source: string) => string }
-    ).stripTypeScriptTypes;
-    const runtimeText = (file: string): string => {
-      const source = readFileSync(file, "utf8");
-      if (stripTypes === undefined) return source;
-      try {
-        return stripTypes(source);
-      } catch {
-        return source;
-      }
-    };
-
-    const files = runtimeModules(srcDir);
-    // A scan that read no files would pass by having found nothing; pin the set instead.
-    expect(files.length).toBeGreaterThan(0);
-    expect(files.map((file) => relative(srcDir, file))).toEqual(
-      expect.arrayContaining(["citation-grammar.ts", "harness-types.ts", "scorers.ts"]),
-    );
-
-    const references = files.flatMap((file) => {
-      const source = readFileSync(file, "utf8").split("\n");
-      return runtimeText(file)
-        .split("\n")
-        .map((runtime, index) => ({ runtime, index }))
-        .filter(
-          ({ runtime }) =>
-            !/^\s*(\/\/|\*|\/\*)/.test(runtime) &&
-            referenceShapes.some((shape) => shape.test(runtime)),
-        )
-        .map(({ index }) => ({
-          file: relative(srcDir, file),
-          line: index + 1,
-          // The runtime text erases types in place, so its lines are the source's lines;
-          // report the line as written, which is what a reader can act on.
-          text: (source[index] ?? "").trim(),
-        }));
+  it("counts one normalization per answer label on the count path", () => {
+    const { grammar, normalized } = counting();
+    const stats = answerStats({
+      answerText: "",
+      frame: { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }, { label: "QS. 3:3" }] },
+      grammar,
     });
-    expect(references.map(({ file, line, text }) => `${file}:${line}: ${text.trim()}`)).toEqual([
-      expect.stringMatching(/^citation-grammar\.ts:\d+: /),
-    ]);
+    expect(stats.citationCount).toBe(3);
+    expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 3:3"]);
+  });
 
-    const [reference = { file: "", line: 0 }] = references;
-    const enclosing = runtimeText(join(srcDir, "citation-grammar.ts"))
-      .split("\n")
-      .slice(0, reference.line)
-      .flatMap((text) => declaration.exec(text)?.[1] ?? [])
-      .at(-1);
-    expect(enclosing).toBe("normalizedLabel");
+  it("counts one normalization per evidence label and per requirement on the validity path", () => {
+    const { grammar, normalized } = counting();
+    const validity = citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
+      frame: { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+      grammar,
+    });
+    expect(validity).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 9:99"]);
+  });
+
+  it("counts one normalization per retrieved label and per requirement on the recall path", () => {
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+    };
+    const recall = citationAddressRecall(
+      ["QS. 9:99"],
+      [{ id: "c1" }, { id: "c2" }, { id: "c3" }],
+      (id) => labelsByChunk[id],
+      { grammar },
+    );
+    expect(recall).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 3:3", "QS. 4:4", "QS. 5:5", "QS. 9:99"]);
+  });
+
+  it("counts the same schedule through the composed entry point", () => {
+    // One normalization per consumer that consults a label, never two inside one: the
+    // required citation is read by the recall scorer and by the validity scorer, and the
+    // answer's labels by the validity scorer and by the descriptive count. Six labels,
+    // nine reads, each attributable to a consumer.
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+    };
+    const outcome = scoreQuestion(
+      { ...question, requiredCitations: ["QS. 9:99"] },
+      "an answer citing two unrelated reports",
+      [
+        {
+          kind: "retrieval",
+          stage: "retriever",
+          detail: { chunks: [{ id: "c1" }, { id: "c2" }, { id: "c3" }] },
+        },
+      ],
+      {
+        sourceTypeOf: () => "source-a",
+        citationOf: (id) => labelsByChunk[id],
+        citationGrammar: grammar,
+      },
+      { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+    );
+    expect(outcome.citationValidity).toBe(0);
+    expect(sorted(normalized)).toEqual([
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 2:2",
+      "QS. 2:2",
+      "QS. 3:3",
+      "QS. 4:4",
+      "QS. 5:5",
+      "QS. 9:99",
+      "QS. 9:99",
+    ]);
   });
 });
 
