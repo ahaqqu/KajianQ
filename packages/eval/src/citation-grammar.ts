@@ -139,3 +139,28 @@ export function guardCitationGrammar(
 ): CitationGrammar | undefined {
   return grammar === undefined ? undefined : requireCitationGrammar(grammar);
 }
+
+/** The comparison-form addresses one label names through the injected grammar;
+ * `null` is "names nothing" — either the declaration was `null` (declared, and
+ * unenumerable) or every declared address normalized to the empty form. With no
+ * grammar the label itself is the one address. The declaration is validated by
+ * `declaredAddresses` and the normalized form by `normalizedLabel` — the engine's
+ * one call of each member — so every caller is covered, and both members are
+ * called as methods so a class-instance grammar keeps its state.
+ *
+ * An empty form is dropped rather than kept as an address: a grammar that reduces a
+ * label to no characters is saying that label names nothing, and keeping it would
+ * make every such label one shared `Set` key — the match fabrication the typed guard
+ * exists to stop, by the other route. */
+export function comparedAddressesOf(
+  label: string,
+  grammar?: CitationGrammar,
+): readonly string[] | null {
+  if (grammar === undefined) return [label];
+  const declared = declaredAddresses(label, grammar.addressesNamedBy(label));
+  if (declared === null) return null;
+  const addresses = (declared.length > 0 ? declared : [label])
+    .map((address) => normalizedLabel(grammar, address))
+    .filter((address) => address !== "");
+  return addresses.length > 0 ? addresses : null;
+}
