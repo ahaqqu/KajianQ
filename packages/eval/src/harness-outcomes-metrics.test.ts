@@ -85,6 +85,21 @@ describe("answerCitationLabels — the gate's own evidence precedence", () => {
     // count, so the count is UNMEASURED (absent) rather than a fabricated 0.
     expect(answerCitationLabels({ answerText: "see L-1", events: [] })).toBeUndefined();
   });
+
+  it("counts a frame's labels exactly as written when no grammar is injected", () => {
+    // Without a grammar the engine has no domain rule saying these two spellings name
+    // one address, and it must not invent one. Exact-string dedup is the honest
+    // ceiling: the count describes the labels the frame carries, not the addresses they
+    // name (a range label is likewise one), and a deployed run always injects a
+    // grammar, so its figures normalize. The alternative — calling this unmeasured —
+    // would discard evidence the frame holds.
+    const evidence = frame("QS 1:2", "QS 1:2", "QS. 1:2");
+    expect(answerCitationLabels({ answerText: "unused", frame: evidence })).toEqual([
+      "QS 1:2",
+      "QS. 1:2",
+    ]);
+    expect(answerStats({ answerText: "unused", frame: evidence }).citationCount).toBe(2);
+  });
 });
 
 describe("answerStats — size and count from one answer", () => {
@@ -110,6 +125,30 @@ describe("answerStats — size and count from one answer", () => {
         grammar: GRAMMAR,
       }).citationCount,
     ).toBe(1);
+  });
+
+  it("counts a class-instance grammar's citations, invoking `normalizeLabel` as a method", () => {
+    // A class instance keeps `normalizeLabel` on its prototype, so the member has to
+    // be called through the grammar to keep `this`; reading it into a bare function
+    // reference and calling that throws a plain `TypeError` instead of counting.
+    class ClassGrammar implements CitationGrammar {
+      constructor(private readonly delegate: CitationGrammar) {}
+      normalizeLabel(label: string): string {
+        return this.delegate.normalizeLabel(label);
+      }
+      labelsInText(text: string): string[] {
+        return this.delegate.labelsInText(text);
+      }
+      addressesNamedBy(label: string): readonly string[] {
+        return [this.normalizeLabel(label)];
+      }
+    }
+    const stats = answerStats({
+      answerText: "the answer cites L-1 and l-1",
+      frame: frame("L-1", " l-1 "),
+      grammar: new ClassGrammar(GRAMMAR),
+    });
+    expect(stats.citationCount).toBe(1);
   });
 
   it("omits the count — never records a zero — when no source could count citations", () => {

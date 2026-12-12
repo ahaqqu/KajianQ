@@ -39,8 +39,8 @@ export function citationAddressRecall(
 ): number {
   const { grammar: injected, alternatives = [] } = options;
   // Guarded before the empty-required return, so a miswired grammar or a set on a
-  // multi-requirement row fails typed. The guarded grammar carries the shape check
-  // on the naming declaration, so it is the one the comparison must use.
+  // multi-requirement row fails typed. The guard checks presence at this entry; the
+  // shape check on each declaration lives in `declaredAddresses`, at the comparison.
   const grammar = guardCitationGrammar(injected);
   requireAlternativesScope(requiredCitations, alternatives);
   if (requiredCitations.length === 0) return 1;

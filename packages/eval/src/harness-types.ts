@@ -91,12 +91,18 @@ export type CitationFrameLike = {
 /** The chat-citation grammar the harness scores citation validity with, injected by
  * the composition root (the domain pack owns it; the engine must not). Every member
  * is one of the SAME functions the gate and the frame derivation use, so scorer and
- * gate cannot disagree; with no grammar the scorer keeps its raw-substring behavior. */
+ * gate cannot disagree; with no grammar the scorer keeps its raw-substring behavior.
+ *
+ * Each member declares `this: CitationGrammar`, so reading one into a bare reference
+ * and calling it is a compile error (`TS2684`) rather than a lost `this` at runtime.
+ * A member passed as a callback — `labels.map(grammar.normalizeLabel)` — is still not
+ * checked, because TypeScript does not type a callback's `this`; call it through an
+ * arrow that invokes it on the grammar where that guarantee is needed. */
 export type CitationGrammar = {
   /** Normalize a label: collapse whitespace, strip a grade suffix, canonicalize markers. */
-  normalizeLabel: (label: string) => string;
+  normalizeLabel: (this: CitationGrammar, label: string) => string;
   /** Every citation-shaped span in the text, ALREADY normalized. */
-  labelsInText: (text: string) => string[];
+  labelsInText: (this: CitationGrammar, text: string) => string[];
   /**
    * Every address one label **names**, in the grammar's own spelling: a list for a
    * form whose citation names several (a range names its whole interior) and the
@@ -107,7 +113,7 @@ export type CitationGrammar = {
    * evidence are not the same SHAPE (`QS. 2:255` required, `QS. 2:255-256` cited);
    * injected from the domain pack so the engine learns no domain vocabulary.
    */
-  addressesNamedBy: (label: string) => readonly string[] | null;
+  addressesNamedBy: (this: CitationGrammar, label: string) => readonly string[] | null;
 };
 
 /**

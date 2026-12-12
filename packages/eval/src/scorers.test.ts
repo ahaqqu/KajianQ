@@ -356,9 +356,12 @@ describe("citationValidity", () => {
     addressesNamedBy: (label: string): readonly string[] => [label],
   };
 
-  it("scores through a class-instance grammar, prototype members intact", () => {
+  it("scores a class-instance grammar through the scoring path, its members called as methods", () => {
     // The seam's type is structural, so a class instance is a valid grammar; its
-    // members live on the prototype, and the engine must pass it through as it is.
+    // members live on the prototype and read `this`. The scoring path counts the
+    // answer's citations by normalizing every label, so that count has to invoke
+    // the member through the grammar: a bare function reference drops `this` and
+    // throws a plain `TypeError` before the count can be written.
     class ClassGrammar {
       constructor(private readonly delegate: CitationGrammar) {}
       normalizeLabel(label: string): string {
@@ -371,9 +374,21 @@ describe("citationValidity", () => {
         return [this.normalizeLabel(label)];
       }
     }
-    expect(
-      citationValidity(["QS. 1:2"], "… QS 1:2 …", { grammar: new ClassGrammar(grammar) }),
-    ).toBe(1);
+    const instance = new ClassGrammar(grammar);
+    expect(citationValidity(["QS. 1:2"], "… QS 1:2 …", { grammar: instance })).toBe(1);
+    const scored = scoreQuestion(
+      { ...question, requiredCitations: ["QS. 1:2"], expectedSourceTypes: [] },
+      "… QS 1:2 …",
+      [],
+      {
+        sourceTypeOf: () => undefined,
+        citationOf: () => undefined,
+        refusalMarkers: [],
+        citationGrammar: instance,
+      },
+    );
+    expect(scored.citationValidity).toBe(1);
+    expect(scored).toHaveProperty("citationCount", 1);
   });
 
   it("matches a marker-spelling variant the raw substring check misses", () => {
