@@ -22,12 +22,13 @@ import type {
 import { CitationAlternativesScopeError, requireAlternativesScope } from "./index";
 import {
   CitationGrammarError,
+  comparedAddressesOf,
   declaredAddresses,
   normalizedLabel,
   requireCitationGrammar,
 } from "./citation-grammar";
 import { CitationIdentityError } from "./citation-identity";
-import { comparedAddressesOf, identitySatisfiedCitationAddressRecall } from "./scorers-address";
+import { identitySatisfiedCitationAddressRecall } from "./citation-address";
 
 const question: GoldenQuestion = {
   id: "gs-test-1",

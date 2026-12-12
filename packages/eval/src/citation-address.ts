@@ -3,8 +3,6 @@ import { comparedAddressesOf, guardCitationGrammar } from "./citation-grammar";
 import { requireCitationIdentity, resolveIdentity } from "./citation-identity";
 import type { ChunkRefLike, CitationGrammar, CitationIdentity } from "./harness-types";
 
-export { comparedAddressesOf };
-
 /**
  * Citation-address recall: the fraction of the question's required citations
  * whose **specific address** the retrieval event's chunks carry — the metric

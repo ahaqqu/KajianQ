@@ -1,6 +1,6 @@
 import type { ChunkRefLike, RetrievalLike, TraceEventLike } from "./harness-types";
 
-export { citationAddressRecall, identitySatisfiedCitationAddressRecall } from "./scorers-address";
+export { citationAddressRecall, identitySatisfiedCitationAddressRecall } from "./citation-address";
 export {
   citationEvidenceLabels,
   citationLabelsPresent,
