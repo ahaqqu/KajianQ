@@ -11,7 +11,7 @@ import { sourceRoutingEventSchema } from "./trace-source-routing";
  * `routerEventSchemas` is the tuple `./trace-events` composes into the closed
  * union: `kind` stays the only discriminator, and no reader branches on a module.
  */
-export const intentEventSchema = v.object({
+const intentEventSchema = v.object({
   stage: v.literal("router"),
   kind: v.literal("intent"),
   detail: v.object({
@@ -27,7 +27,7 @@ export const intentEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const subqueryEventSchema = v.object({
+const subqueryEventSchema = v.object({
   stage: v.literal("router"),
   kind: v.literal("subquery"),
   detail: v.object({

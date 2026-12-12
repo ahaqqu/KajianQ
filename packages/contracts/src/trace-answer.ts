@@ -13,7 +13,7 @@ import { productRulesEventSchema } from "./trace-product-rules";
  * `answerEventSchemas` is the tuple `./trace-events` composes into the closed
  * union: `kind` stays the only discriminator, and no reader branches on a module.
  */
-export const assemblyEventSchema = v.object({
+const assemblyEventSchema = v.object({
   stage: v.literal("assembler"),
   kind: v.literal("assembly"),
   detail: v.object({
@@ -27,7 +27,7 @@ export const assemblyEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const llmCallEventSchema = v.object({
+const llmCallEventSchema = v.object({
   stage: StageSchema,
   kind: v.literal("llm_call"),
   detail: v.optional(
@@ -44,7 +44,7 @@ export const llmCallEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const reviewEventSchema = v.object({
+const reviewEventSchema = v.object({
   stage: v.literal("reviewer"),
   kind: v.literal("review"),
   detail: v.object({
@@ -60,7 +60,7 @@ export const reviewEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const decisionEventSchema = v.object({
+const decisionEventSchema = v.object({
   /**
    * A decision-model call's verdict: the shape every stage that asks a
    * `Decider` to screen its fast path records. The call's spend rides on a
@@ -73,7 +73,7 @@ export const decisionEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const refusalEventSchema = v.object({
+const refusalEventSchema = v.object({
   /**
    * The answer slot the DELIVERED text occupies, not the stage that wrote the
    * record: a `refusal` event is a delivery fact — the run settled on delivering

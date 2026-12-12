@@ -8,12 +8,15 @@
  *
  * This file defines nothing and publishes the pack's public surface, one
  * `./surface-*` module per area — Quran, hadith, benchmarks, chat, and the scoped
- * reads. Each surface re-exports its members by name against the modules that own
- * them, and a member belongs to exactly one area, so the review point for the
- * public API is the surface file, not this one: a new export joins its area.
+ * reads. Inside this barrel and its surfaces, `export *` appears only here, where
+ * the unit is a whole reviewed surface: each surface re-exports its members by
+ * name against the modules that own them, so a name never reaches the public API
+ * without a line that reviews it. A member belongs to exactly one area, so the
+ * review point for the public API is the surface file, not this one: a new export
+ * joins its area.
  */
 export * from "./surface-quran";
 export * from "./surface-hadith";
 export * from "./surface-bench";
 export * from "./surface-chat";
-export * from "./surface-expansion";
+export * from "./surface-scoped-reads";

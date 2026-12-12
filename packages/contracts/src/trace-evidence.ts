@@ -10,7 +10,7 @@ import { CHAIN_EVIDENCE_TRACE_LIMIT, CostRecordSchema } from "./trace-primitives
  * event set: `kind` stays the only discriminator, and no reader branches on a
  * module.
  */
-export const citationLookupEventSchema = v.object({
+const citationLookupEventSchema = v.object({
   /** A deterministic citation-label lookup: the retriever read the chunks a
    * citation label named in the verbatim question addresses, one bounded read
    * per label. It also records the spans it saw and did not resolve, so a
@@ -77,7 +77,7 @@ export const citationLookupEventSchema = v.object({
  */
 
 /** One transmission row: the ordered sequence, its classification and the grader. */
-export const chainEvidenceRowSchema = v.pipe(
+const chainEvidenceRowSchema = v.pipe(
   v.object({
     /** The ordered narrator sequence, exactly as stored — order is the chain. */
     narratorIds: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)),
@@ -97,7 +97,7 @@ export const chainEvidenceRowSchema = v.pipe(
 export type ChainEvidenceRow = v.InferOutput<typeof chainEvidenceRowSchema>;
 
 /** One consulted child and the rows the read returned for it. */
-export const chainEvidenceChildSchema = v.object({
+const chainEvidenceChildSchema = v.object({
   childId: v.pipe(v.string(), v.minLength(1)),
   /** In stored order, never re-ranked by classification. */
   chains: v.pipe(v.array(chainEvidenceRowSchema), v.maxLength(CHAIN_EVIDENCE_TRACE_LIMIT)),
@@ -111,7 +111,7 @@ export const chainEvidenceChildSchema = v.object({
 
 export type ChainEvidenceChild = v.InferOutput<typeof chainEvidenceChildSchema>;
 
-export const chainEvidenceDetailSchema = v.object({
+const chainEvidenceDetailSchema = v.object({
   /** How many retrieved children the read covered, whether or not each had a row. */
   consulted: v.pipe(v.number(), v.integer(), v.minValue(0)),
   /** The per-child bound the run applied. */
@@ -131,7 +131,7 @@ export const chainEvidenceDetailSchema = v.object({
 
 export type ChainEvidenceDetail = v.InferOutput<typeof chainEvidenceDetailSchema>;
 
-export const chainEvidenceEventSchema = v.object({
+const chainEvidenceEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("chain_evidence"),
   detail: chainEvidenceDetailSchema,

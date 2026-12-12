@@ -40,7 +40,7 @@ import { retrievalEventSchemas } from "./trace-retrieval";
  * nothing" is a result, and the record must not read the same as a search that
  * never ran.
  */
-export const searchHitsEventSchema = v.object({
+const searchHitsEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("search_hits"),
   detail: v.pipe(
@@ -94,7 +94,7 @@ export const searchHitsEventSchema = v.object({
  * field is where a break in it shows. The arm reads no store: the caller's own
  * searches already produced this list.
  */
-export const callerPriorityEventSchema = v.object({
+const callerPriorityEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("caller_priority"),
   detail: v.pipe(

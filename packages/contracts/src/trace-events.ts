@@ -11,8 +11,10 @@ import { routerEventSchemas } from "./trace-router";
  * discriminator, so no reader branches on a module.
  *
  * The union composes one tuple per stage family: the router's decisions
- * (`./trace-router`), the retriever's records (`./trace-retriever`), and the answer
- * path (`./trace-answer`), which reaches the reviewer gate and its product rules.
+ * (`./trace-router`), the retriever's records (composed in `./trace-retriever` from
+ * the per-search records, the retrieved set in `./trace-retrieval`, and the
+ * citation-evidence reads in `./trace-evidence`), and the answer path
+ * (`./trace-answer`), which reaches the reviewer gate and its product rules.
  */
 export const TraceEventSchema = v.variant("kind", [
   ...routerEventSchemas,

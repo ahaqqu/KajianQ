@@ -11,7 +11,7 @@ import { ChunkRefSchema, CostRecordSchema } from "./trace-primitives";
  * stage's event set: `kind` stays the only discriminator, and no reader branches
  * on a module.
  */
-export const retrievalEventSchema = v.object({
+const retrievalEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("retrieval"),
   detail: v.object({
@@ -24,7 +24,7 @@ export const retrievalEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const filterRelaxedEventSchema = v.object({
+const filterRelaxedEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("filter_relaxed"),
   detail: v.object({
@@ -58,7 +58,7 @@ export const filterRelaxedEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const scopeExpansionEventSchema = v.object({
+const scopeExpansionEventSchema = v.object({
   /** A deterministic scope expansion: the retriever added a bounded set of
    * children of a domain-named scope. `key`/`value` are opaque. */
   stage: v.literal("retriever"),
@@ -82,7 +82,7 @@ export const scopeExpansionEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
-export const neighbourExpansionEventSchema = v.object({
+const neighbourExpansionEventSchema = v.object({
   /** A deterministic neighbourhood expansion: the retriever added the children
    * neighbouring the verses already in context; `anchors` are the ids the read
    * was keyed on, in its priority order. */
@@ -131,7 +131,7 @@ export const neighbourExpansionEventSchema = v.object({
  * changed. `rerankScore` is absent on a preserved event: an unusable answer is
  * not partially trusted.
  */
-export const rerankEventSchema = v.object({
+const rerankEventSchema = v.object({
   stage: v.literal("retriever"),
   kind: v.literal("rerank"),
   detail: v.object({

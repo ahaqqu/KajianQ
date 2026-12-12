@@ -3,32 +3,13 @@ import * as v from "valibot";
 /**
  * The building blocks a trace event is built from: the field schemas an event's
  * envelope and its variants share (the cost record, the stage vocabulary, a
- * retrieval chunk ref), the closed vocabulary a decision screen's escalation
- * reason draws from, and the bounds an event's lists are held to.
+ * retrieval chunk ref) and the bounds an event's lists are held to.
  *
  * A variant module imports the block it composes and never restates it, and the
  * event modules point here rather than importing `./trace-events` back — a variant
  * that imported the union would read these schemas before they initialize. The
  * public surface arrives through `trace.ts` and the package barrel.
  */
-
-/**
- * The closed vocabulary of a **decision-model screen's** escalation reasons, one
- * per situation every adoption can reach: `below_threshold` (a scored item
- * missed the threshold), `no_items` (nothing to judge), `no_passage` (an item
- * carries no passage to judge it against, so no call was made for it),
- * `malformed_answer` (no usable vendor answer for an item), `vendor_failure`
- * (the call itself failed). Generic by design — a stage names its own screen in
- * the event's `purpose`, never here — and closed so a reader of a persisted
- * trace can tell the situations apart without reading the caller's code.
- */
-export const DECISION_ESCALATION_REASONS = [
-  "below_threshold",
-  "no_items",
-  "no_passage",
-  "malformed_answer",
-  "vendor_failure",
-] as const;
 
 /**
  * Cost attribution for a single LLM/embedding call. Model identity arrives as
