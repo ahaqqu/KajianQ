@@ -1,4 +1,4 @@
-import type { QuoteEquivalence } from "./harness-types";
+import type { CitationFrameLike, QuoteEquivalence } from "./harness-types";
 
 /**
  * Quote fidelity: does each quoted span in an answer appear in a chunk the answer cites?
@@ -175,4 +175,36 @@ export function auditQuotes(
     else unverifiable.push(span);
   }
   return { quoted, verified, unverifiable };
+}
+
+/**
+ * Quote fidelity for one answer, from the text the citations frame carries.
+ *
+ * Omitted — never scored 0 — when the answer quotes nothing, the frame carries no cited text, or
+ * every quoted span is shorter than the extractor's minimum: none of those says anything about
+ * whether the evidence checks out, and a 0 would read as a failed claim. Verifies existence, not
+ * attribution: a span found in any cited chunk counts.
+ *
+ * A score below 1 carries the count of spans that appeared in no cited chunk on `notes`, so the
+ * persisted ledger explains the fraction without storing the spans themselves.
+ */
+export function quoteFidelityOutcome(
+  answerText: string,
+  frame: CitationFrameLike | null | undefined,
+  equivalences: readonly QuoteEquivalence[] = [],
+): { quoteFidelity?: number; notes?: string[] } {
+  const citedTexts = (frame?.citations ?? []).flatMap((citation) =>
+    [citation.translation, citation.arabic].filter(
+      (part): part is string => typeof part === "string" && part.length > 0,
+    ),
+  );
+  const quotes = auditQuotes(answerText, citedTexts, equivalences);
+  if (quotes.quoted === 0 || citedTexts.length === 0) return {};
+  const quoteFidelity = quotes.verified / quotes.quoted;
+  return {
+    quoteFidelity,
+    ...(quoteFidelity < 1
+      ? { notes: [`quote_unverified: ${quotes.unverifiable.length} of ${quotes.quoted} spans`] }
+      : {}),
+  };
 }

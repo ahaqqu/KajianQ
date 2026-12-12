@@ -99,7 +99,13 @@ export type CitationFrameLike = {
  * checked, because TypeScript does not type a callback's `this`; call it through an
  * arrow that invokes it on the grammar where that guarantee is needed. */
 export type CitationGrammar = {
-  /** Normalize a label: collapse whitespace, strip a grade suffix, canonicalize markers. */
+  /** Normalize a label: collapse whitespace, strip a grade suffix, canonicalize markers.
+   * The engine compares citations by this form and keys a set on it, so it has to be a
+   * string for every label; a grammar that answers anything else is refused rather than
+   * compared, because a value that is not a string makes every label equal to every
+   * other. An empty form says the label names nothing, and the comparison reads it that
+   * way. Two distinct labels sharing one non-empty form is legitimate — that is what
+   * normalizing means — and no return-value check can see it. */
   normalizeLabel: (this: CitationGrammar, label: string) => string;
   /** Every citation-shaped span in the text, ALREADY normalized. */
   labelsInText: (this: CitationGrammar, text: string) => string[];

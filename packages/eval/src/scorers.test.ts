@@ -11,6 +11,7 @@ import {
   sourceTypeRecall,
 } from "./scorers";
 import { scoreQuestion } from "./harness";
+import { answerStats } from "./harness-outcomes";
 import type { GoldenQuestion } from "@app/contracts";
 import type {
   CitationFrameLike,
@@ -22,6 +23,7 @@ import { CitationAlternativesScopeError, requireAlternativesScope } from "./inde
 import {
   CitationGrammarError,
   declaredAddresses,
+  normalizedLabel,
   requireCitationGrammar,
 } from "./citation-grammar";
 import { CitationIdentityError } from "./citation-identity";
@@ -325,6 +327,184 @@ describe("citation grammar declaration", () => {
     } as unknown as CitationGrammar;
     expect(() => comparedAddressesOf("QS. 1:2", unguarded)).toThrow(CitationGrammarError);
   });
+
+  it("accepts a normalized label and refuses every value that is not a string", () => {
+    // The declared return is `string`, but the injectors are `.mjs` composition
+    // roots, where the type does not hold. The engine keys a `Set` on this form, so a
+    // value that is not a string makes `has()` answer true for every requirement —
+    // the match fabrication the guard exists to stop.
+    const grammar = (returned: unknown): CitationGrammar =>
+      ({
+        normalizeLabel: () => returned,
+        labelsInText: () => [],
+        addressesNamedBy: () => [],
+      }) as unknown as CitationGrammar;
+    expect(normalizedLabel(grammar("QS. 1:2"), " QS. 1:2 ")).toBe("QS. 1:2");
+    // A string is a string: the empty form is the comparison's to interpret.
+    expect(normalizedLabel(grammar(""), "QS. 1:2")).toBe("");
+    const refused: readonly (readonly [unknown, string])[] = [
+      [undefined, "`undefined`"],
+      [null, "`null`"],
+      [42, "a value of type number"],
+      [true, "a value of type boolean"],
+      [{}, "a value of type object"],
+      [[], "a value of type object"],
+    ];
+    for (const [returned, named] of refused) {
+      const call = () => normalizedLabel(grammar(returned), "QS. 1:2");
+      expect(call).toThrow(CitationGrammarError);
+      expect(call).toThrow(/normalizeLabel/);
+      expect(call).toThrow(/QS\. 1:2/);
+      expect(call).toThrow(named);
+    }
+  });
+
+  it("treats an empty form as naming nothing, so it can never match a requirement", () => {
+    // The other route to the same fabrication: every label reduces to `""`, one
+    // shared `Set` key, `has("")` true for everything. An empty form is a legal
+    // string, so it is read as "names no address" instead of being compared.
+    const empty = {
+      normalizeLabel: () => "",
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    expect(comparedAddressesOf("QS. 1:2", empty)).toBeNull();
+    expect(
+      citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
+        frame: { citations: [{ label: "HR. Bukhari no. 1" }] },
+        grammar: empty,
+      }),
+    ).toBe(0);
+    expect(
+      citationAddressRecall(["QS. 9:99"], [{ id: "c1" }], () => "HR. Bukhari no. 1", {
+        grammar: empty,
+      }),
+    ).toBe(0);
+  });
+
+  it("guards the normalization at the engine's one read, so every scorer is covered", () => {
+    // `normalizedLabel` is the engine's only call of `normalizeLabel`, and every
+    // scorer that compares addresses goes through `comparedAddressesOf`; a grammar
+    // that returns a non-string form must therefore fail typed on the recall path
+    // too, not only on the validity path.
+    const missingReturn = {
+      normalizeLabel: () => undefined,
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    const recall = () =>
+      citationAddressRecall(["QS. 1:2"], [{ id: "c1" }], () => "QS. 1:2", {
+        grammar: missingReturn,
+      });
+    expect(() => comparedAddressesOf("QS. 1:2", missingReturn)).toThrow(CitationGrammarError);
+    expect(recall).toThrow(CitationGrammarError);
+  });
+});
+
+/**
+ * The single-read property, operationally, on the paths these rows drive: each consumer
+ * that compares labels normalizes every label it consults once, and never twice inside one
+ * consumer. A counting grammar records what the engine hands the member, so a second read —
+ * in whatever syntactic form it is written — shows up as a second call on the same label; a
+ * static scan is always one form behind. The reported identity block and the independent
+ * probes sit outside this block: their single read is structural, and these rows do not
+ * count it.
+ */
+describe("citation grammar — one normalization per label", () => {
+  /** A grammar that answers the label it was handed, recording every call. */
+  const counting = (): { grammar: CitationGrammar; normalized: string[] } => {
+    const normalized: string[] = [];
+    const grammar = {
+      normalizeLabel: (label: string) => {
+        normalized.push(label);
+        return label.trim();
+      },
+      labelsInText: () => [],
+      addressesNamedBy: (label: string) => [label],
+    } as unknown as CitationGrammar;
+    return { grammar, normalized };
+  };
+  const sorted = (labels: readonly string[]): string[] => [...labels].sort();
+
+  it("counts one normalization per answer label on the count path", () => {
+    const { grammar, normalized } = counting();
+    const stats = answerStats({
+      answerText: "",
+      frame: { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }, { label: "QS. 3:3" }] },
+      grammar,
+    });
+    expect(stats.citationCount).toBe(3);
+    expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 3:3"]);
+  });
+
+  it("counts one normalization per evidence label and per requirement on the validity path", () => {
+    const { grammar, normalized } = counting();
+    const validity = citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
+      frame: { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+      grammar,
+    });
+    expect(validity).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 9:99"]);
+  });
+
+  it("counts one normalization per retrieved label and per requirement on the recall path", () => {
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+    };
+    const recall = citationAddressRecall(
+      ["QS. 9:99"],
+      [{ id: "c1" }, { id: "c2" }, { id: "c3" }],
+      (id) => labelsByChunk[id],
+      { grammar },
+    );
+    expect(recall).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 3:3", "QS. 4:4", "QS. 5:5", "QS. 9:99"]);
+  });
+
+  it("counts the same schedule through the composed entry point", () => {
+    // One normalization per consumer that consults a label, never two inside one: the
+    // required citation is read by the recall scorer and by the validity scorer, and the
+    // answer's labels by the validity scorer and by the descriptive count. Six labels,
+    // nine reads, each attributable to a consumer.
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+    };
+    const outcome = scoreQuestion(
+      { ...question, requiredCitations: ["QS. 9:99"] },
+      "an answer citing two unrelated reports",
+      [
+        {
+          kind: "retrieval",
+          stage: "retriever",
+          detail: { chunks: [{ id: "c1" }, { id: "c2" }, { id: "c3" }] },
+        },
+      ],
+      {
+        sourceTypeOf: () => "source-a",
+        citationOf: (id) => labelsByChunk[id],
+        citationGrammar: grammar,
+      },
+      { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+    );
+    expect(outcome.citationValidity).toBe(0);
+    expect(sorted(normalized)).toEqual([
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 2:2",
+      "QS. 2:2",
+      "QS. 3:3",
+      "QS. 4:4",
+      "QS. 5:5",
+      "QS. 9:99",
+      "QS. 9:99",
+    ]);
+  });
 });
 
 describe("citationValidity", () => {
@@ -338,6 +518,32 @@ describe("citationValidity", () => {
 
   it("scores 1 when no citations are required", () => {
     expect(citationValidity([], "anything")).toBe(1);
+  });
+
+  it("refuses a grammar that normalizes every label to `undefined`, instead of scoring 1", () => {
+    // The mutation: a `.mjs` injector whose `normalizeLabel` lost its `return`. Every
+    // address became `undefined`, `Set.has(undefined)` answers true, and validity
+    // reported 1 — a perfect citation result for an answer that cited nothing the
+    // question required. The guard must name both the label and what came back.
+    const missingReturn = {
+      normalizeLabel: () => undefined,
+      labelsInText: () => [],
+      addressesNamedBy: () => [],
+    } as unknown as CitationGrammar;
+    const call = () =>
+      citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
+        frame: { citations: [{ label: "HR. Bukhari no. 1" }] },
+        grammar: missingReturn,
+      });
+    try {
+      call();
+      expect.unreachable("a nullish normalization fabricated a citation match");
+    } catch (error) {
+      expect(error).toBeInstanceOf(CitationGrammarError);
+      expect((error as CitationGrammarError).kind).toBe("citation_grammar_invalid_normalization");
+      expect((error as Error).message).toContain("`undefined`");
+      expect((error as Error).message).toContain("HR. Bukhari no. 1");
+    }
   });
 
   /** The engine package must not depend on the domain pack, so the grammar is
