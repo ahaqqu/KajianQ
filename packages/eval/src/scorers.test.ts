@@ -400,7 +400,7 @@ describe("citationValidity", () => {
       addressesNamedBy: () => [],
     } as unknown as CitationGrammar;
     const call = () =>
-      citationValidity(["QS. 9:99"], "an answer citing an unrelated hadith", {
+      citationValidity(["QS. 9:99"], "an answer citing an unrelated report", {
         frame: { citations: [{ label: "HR. Bukhari no. 1" }] },
         grammar: missingReturn,
       });
