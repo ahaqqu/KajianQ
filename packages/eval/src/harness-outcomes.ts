@@ -202,11 +202,14 @@ export function quoteFidelityOutcome(
  * the citations frame first (an EMPTY frame is authoritative), then the trace's
  * review-event grounded list, then the injected grammar's spans in the answer text.
  *
- * Deduplicated under the grammar's normalization, so a repeated citation counts once
- * and one range label counts once even though it names several addresses. With
- * neither non-text evidence nor a grammar the text cannot be split into citations, so
- * this returns `undefined` — never `[]`: an empty answer carrying no citation is a
- * measured 0, while an unsplittable text with no evidence source is unmeasured.
+ * Deduplicated as citation labels, not as addresses: one range label counts once even
+ * though it names several addresses, and a repeated citation counts once under the
+ * grammar's normalization. With no grammar only exact-string dedup can run — deciding
+ * that two spellings name one address is the grammar's domain knowledge — so the count
+ * is of the labels as written. With neither non-text evidence nor a grammar the text
+ * cannot be split into citations, so this returns `undefined` — never `[]`: an empty
+ * answer carrying no citation is a measured 0, while an unsplittable text with no
+ * evidence source is unmeasured.
  */
 export function answerCitationLabels(input: {
   answerText: string;
@@ -219,7 +222,9 @@ export function answerCitationLabels(input: {
     evidence ??
     (input.grammar === undefined ? undefined : input.grammar.labelsInText(input.answerText));
   if (labels === undefined) return undefined;
-  const normalize = (label: string): string => input.grammar?.normalizeLabel(label) ?? label;
+  if (input.grammar === undefined) return [...new Set(labels)];
+  const { grammar } = input;
+  const normalize = (label: string): string => grammar.normalizeLabel(label) ?? label;
   return [...new Set(labels.map(normalize))];
 }
 
