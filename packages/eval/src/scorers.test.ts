@@ -11,6 +11,7 @@ import {
   sourceTypeRecall,
 } from "./scorers";
 import { scoreQuestion } from "./harness";
+import { scoreProbe } from "./independent-probes";
 import { answerStats } from "./harness-outcomes";
 import type { GoldenQuestion } from "@app/contracts";
 import type {
@@ -402,24 +403,29 @@ describe("citation grammar declaration", () => {
 });
 
 /**
- * The single-read property, operationally, on the paths these rows drive: each consumer
- * that compares labels normalizes every label it consults once, and never twice inside one
- * consumer. A counting grammar records what the engine hands the member, so a second read —
- * in whatever syntactic form it is written — shows up as a second call on the same label; a
- * static scan is always one form behind. The reported identity block and the independent
- * probes sit outside this block: their single read is structural, and these rows do not
- * count it.
+ * The single-read property, operationally: each consumer that compares labels normalizes
+ * every label it consults once, and never twice inside one consumer. A counting grammar
+ * records what the engine hands the member, so a second read — in whatever syntactic form
+ * it is written — shows up as a second call on the same label; a static scan is always one
+ * form behind. Every consumer is driven here: the exact-address recall, the
+ * identity-satisfied recall, the validity reader, the descriptive count, the
+ * reported-identity block's recall and counterfactual validity legs, the independent
+ * probes' citation check, and the curated-alternative comparison wherever a path takes
+ * one. Each row pins the per-label schedule of what it drives, so a second read reddens
+ * the row naming where it is; the composed rows pin the union their entry point runs.
  */
 describe("citation grammar — one normalization per label", () => {
   /** A grammar that answers the label it was handed, recording every call. */
-  const counting = (): { grammar: CitationGrammar; normalized: string[] } => {
+  const counting = (
+    labelsInText: (text: string) => string[] = () => [],
+  ): { grammar: CitationGrammar; normalized: string[] } => {
     const normalized: string[] = [];
     const grammar = {
       normalizeLabel: (label: string) => {
         normalized.push(label);
         return label.trim();
       },
-      labelsInText: () => [],
+      labelsInText,
       addressesNamedBy: (label: string) => [label],
     } as unknown as CitationGrammar;
     return { grammar, normalized };
@@ -447,6 +453,18 @@ describe("citation grammar — one normalization per label", () => {
     expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 9:99"]);
   });
 
+  it("counts one normalization per candidate label and per requirement on the text-evidence path", () => {
+    // With no frame and no grounded list the reader falls back to the grammar's spans in
+    // the answer text: each candidate is normalized once when the evidence set is built,
+    // and each requirement once when it is compared against that set.
+    const { grammar, normalized } = counting(() => ["QS. 1:1", "QS. 2:2"]);
+    const validity = citationValidity(["QS. 3:3"], "the text writes QS. 1:1 and QS. 2:2", {
+      grammar,
+    });
+    expect(validity).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 1:1", "QS. 2:2", "QS. 3:3"]);
+  });
+
   it("counts one normalization per retrieved label and per requirement on the recall path", () => {
     const { grammar, normalized } = counting();
     const labelsByChunk: Record<string, string> = {
@@ -462,6 +480,52 @@ describe("citation grammar — one normalization per label", () => {
     );
     expect(recall).toBe(0);
     expect(sorted(normalized)).toEqual(["QS. 3:3", "QS. 4:4", "QS. 5:5", "QS. 9:99"]);
+  });
+
+  it("counts one normalization per requirement and per curated alternative on the recall path", () => {
+    // A curated set reaches the reader only after the requirement's own address
+    // misses, so the set has to be present for that comparison to run at all;
+    // here both miss, and each is normalized once.
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+    };
+    const recall = citationAddressRecall(
+      ["QS. 9:99"],
+      [{ id: "c1" }, { id: "c2" }, { id: "c3" }],
+      (id) => labelsByChunk[id],
+      { grammar, alternatives: ["QS. 9:98"] },
+    );
+    expect(recall).toBe(0);
+    expect(sorted(normalized)).toEqual(["QS. 3:3", "QS. 4:4", "QS. 5:5", "QS. 9:98", "QS. 9:99"]);
+  });
+
+  it("counts one normalization per label on the reported-identity recall path", () => {
+    // The reported-identity path normalizes the retrieved labels once when it builds
+    // their address set, then each candidate of the requirement — its own address and
+    // the curator's alternative — once, whichever leg satisfies the row. The identity
+    // leg that widens the row is consulted on the raw labels, so it reads no
+    // normalization at all.
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 9:100",
+    };
+    const identity: CitationIdentity = {
+      identityOf: (label) => (label === "QS. 9:99" || label === "QS. 9:100" ? "surah-9" : null),
+    };
+    const recall = identitySatisfiedCitationAddressRecall({
+      requiredCitations: ["QS. 9:99"],
+      retrieved: [{ id: "c1" }, { id: "c2" }],
+      citationOf: (id) => labelsByChunk[id],
+      identity,
+      grammar,
+      alternatives: ["QS. 9:98"],
+    });
+    expect(recall).toBe(1);
+    expect(sorted(normalized)).toEqual(["QS. 3:3", "QS. 9:100", "QS. 9:98", "QS. 9:99"]);
   });
 
   it("counts the same schedule through the composed entry point", () => {
@@ -503,6 +567,102 @@ describe("citation grammar — one normalization per label", () => {
       "QS. 5:5",
       "QS. 9:99",
       "QS. 9:99",
+    ]);
+  });
+
+  it("counts the reported-identity block's own schedule through the composed entry point", () => {
+    // The reported block reruns both citation readers over the same evidence: the
+    // identity-satisfied recall re-reads every retrieved label and the requirement,
+    // and the counterfactual validity re-reads every evidence label and the
+    // requirement again. Those are the block's reads and no one else's, so an extra
+    // read in them widens this row alone; the gate-only composed row runs the same
+    // gate readers without the block.
+    //
+    // The curated alternative is normalized once by every reader that consults it,
+    // because the requirement misses the retrieval and the frame alike: the gate's
+    // readers and the block's readers each add one read.
+    const { grammar, normalized } = counting();
+    const labelsByChunk: Record<string, string> = {
+      c1: "QS. 3:3",
+      c2: "QS. 4:4",
+      c3: "QS. 5:5",
+      c4: "QS. 9:100",
+    };
+    const outcome = scoreQuestion(
+      { ...question, requiredCitations: ["QS. 9:99"], citationAlternatives: ["QS. 9:98"] },
+      "an answer citing two unrelated reports",
+      [
+        {
+          kind: "retrieval",
+          stage: "retriever",
+          detail: { chunks: [{ id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }] },
+        },
+      ],
+      {
+        sourceTypeOf: () => "source-a",
+        citationOf: (id) => labelsByChunk[id],
+        citationGrammar: grammar,
+        reportedCitationIdentity: {
+          identityOf: (label) => (label === "QS. 9:99" || label === "QS. 9:100" ? "surah-9" : null),
+        },
+      },
+      { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+    );
+    expect(outcome.citationAddressRecall).toBe(0);
+    expect(outcome.identitySatisfied?.citationAddressRecall).toBe(1);
+    expect(sorted(normalized)).toEqual([
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 2:2",
+      "QS. 2:2",
+      "QS. 2:2",
+      "QS. 3:3",
+      "QS. 3:3",
+      "QS. 4:4",
+      "QS. 4:4",
+      "QS. 5:5",
+      "QS. 5:5",
+      "QS. 9:100",
+      "QS. 9:100",
+      "QS. 9:98",
+      "QS. 9:98",
+      "QS. 9:98",
+      "QS. 9:98",
+      "QS. 9:99",
+      "QS. 9:99",
+      "QS. 9:99",
+      "QS. 9:99",
+    ]);
+  });
+
+  it("counts one normalization per label on the independent-probes entry", () => {
+    // The probe runner reads its expected citations through the same validity reader
+    // and its answer's citations through the descriptive count, so each evidence
+    // label is read by both and each expectation by the validity reader alone.
+    const { grammar, normalized } = counting();
+    const outcome = scoreProbe(
+      {
+        id: "probe-counting",
+        question: "ask",
+        language: "en",
+        expectedCitations: ["QS. 1:1", "QS. 2:2"],
+        expectedContent: [{ label: "content", anyOf: ["answer"] }],
+      },
+      {
+        text: "an answer",
+        citations: { citations: [{ label: "QS. 1:1" }, { label: "QS. 2:2" }] },
+      },
+      grammar,
+    );
+    expect(outcome.passed).toBe(true);
+    expect(sorted(normalized)).toEqual([
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 1:1",
+      "QS. 2:2",
+      "QS. 2:2",
+      "QS. 2:2",
     ]);
   });
 });
