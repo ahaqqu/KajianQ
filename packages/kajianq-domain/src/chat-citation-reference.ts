@@ -13,12 +13,13 @@ import { parseQuranCitation } from "./quran-source";
  * address rather than hope dense similarity surfaces it. Detection reads the
  * grammar's own spans plus the **prose forms a reader writes** and the grammar
  * cannot spell (`Bukhari 735`, `Sahih al-Bukhari 735`) — a prose reading is a
- * RETRIEVAL reading only, so it widens which stored rows are read and never
- * what the gate grounds, and a draft still grounds solely on a label the grammar
- * compares. Each parsed address is mapped onto **the metadata identity the
- * corpus wrote at ingest**: a hadith's collection and number, an ayah's surah and
- * ayah. Those pairs are what the store's generic metadata read matches; the
- * engine never learns what they mean.
+ * RETRIEVAL reading only: it widens which stored rows the lookup reads and
+ * which refusals get ADR-0055's directed reread, never what the gate grounds,
+ * and a draft still grounds solely on a label the grammar compares. Each parsed
+ * address is mapped onto **the metadata identity the corpus wrote at ingest**: a
+ * hadith's collection and number, an ayah's surah and ayah. Those pairs are
+ * what the store's generic metadata read matches; the engine never learns what
+ * they mean.
  *
  * The reference is read off the **verbatim question**, never off a router
  * sub-query, so a paraphrase cannot move it. A form whose identity is not a
