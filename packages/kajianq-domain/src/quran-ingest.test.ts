@@ -179,6 +179,9 @@ describe("Quran ingestion (fixture = real source data)", () => {
     for (const child of store.allChildren()) {
       expect(child.embeddingPrimary).not.toBeNull();
       expect(child.embeddingFallback).not.toBeNull();
+      // Kemenag is a human translation; no producer sets the machine flag, so
+      // the provenance key is absent and no consumer may claim otherwise.
+      expect("machineTranslated" in child.metadata).toBe(false);
     }
     // Aligned pairs — the seed rows for the concept-graph build.
     expect(store.allPairs()).toHaveLength(22);

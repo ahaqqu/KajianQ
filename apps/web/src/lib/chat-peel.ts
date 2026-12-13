@@ -10,8 +10,8 @@ import { messages } from "./i18n-messages";
  */
 
 /** The machine-translation label (ADR-0073) — one Indonesian constant, no EN
- * variant; the corpus never triggers it today, so it stays the web guard for a
- * future machine-made rendering. */
+ * variant. Only a chunk a producer marks machine-made triggers it; no corpus
+ * producer sets that flag. */
 export const MACHINE_TRANSLATION_LABEL = "Terjemahan mesin — lihat teks Arab asli";
 
 /**

@@ -11,7 +11,7 @@ import {
   type Trace,
 } from "@app/contracts";
 import type { ChatMessage, DocChildById } from "@app/infra";
-import { hasWeakWarning } from "@app/kajianq-domain";
+import { hasMachineTranslation, hasWeakWarning } from "@app/kajianq-domain";
 // The trace-frame module owns the shared chunk-ref + display-fetch plumbing.
 import {
   citationEvidenceFor,
@@ -52,6 +52,7 @@ function toCitation(
   const meta = (chunk.metadata ?? {}) as Record<string, unknown>;
   const grade = meta["grade"];
   const translation = chunk.textId !== null && chunk.textId !== "" ? chunk.textId : undefined;
+  const machineTranslated = translation !== undefined && hasMachineTranslation({ metadata: meta });
   return {
     label,
     arabic: chunk.textAr,
@@ -64,11 +65,10 @@ function toCitation(
     // so the flat field would be a verdict the evidence never supported.
     ...(evidence !== undefined && evidence.unread !== true ? { chains: evidence.chains } : {}),
     ...(evidence?.unread === true ? { chainsUnread: true } : {}),
-    // Provenance honesty: this flag must agree with the prompt's label — the assembler
-    // renders every chunk carrying both layers with `MACHINE_TRANSLATION_LABEL`, so a
-    // translation exists exactly when a translation layer does. A human-checked layer
-    // needs a per-chunk provenance field consumed here before this flag may change.
-    machineTranslated: translation !== undefined,
+    // Provenance honesty: the wire claim reads the chunk's own machine flag, the
+    // same predicate the assembler's label reads. The flag is absent unless a producer
+    // sets it; absence is false, so a human translation is never called machine-made.
+    machineTranslated,
     ...(chunk.parentTitle !== null && chunk.parentTitle !== ""
       ? { source: chunk.parentTitle }
       : {}),

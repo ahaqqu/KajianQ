@@ -154,7 +154,7 @@ The deterministic notice the product appends whenever a cited hadith is graded w
 _Avoid_: weak-hadith disclaimer (it is a warning, not a disclaimer)
 
 **Machine-translation label**:
-The ADR-0073 label shown with every machine-made translation — `Terjemahan mesin — lihat teks Arab asli` — one Indonesian constant, no EN variant, always alongside the Arabic original it points to. The corpus stores no machine-made translation today; the constant remains the guard for any future rendering that is machine-made.
+The ADR-0073 label shown with every machine-made translation — `Terjemahan mesin — lihat teks Arab asli` — one Indonesian constant, no EN variant, always alongside the Arabic original it points to. It is emitted only for a translation whose chunk carries machine provenance; no corpus producer sets that flag.
 _Avoid_: auto-translate badge (drifts from the fixed copy)
 
 **Ulama disclaimer**:

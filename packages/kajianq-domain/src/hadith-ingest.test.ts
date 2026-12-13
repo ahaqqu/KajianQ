@@ -116,6 +116,8 @@ describe("hadith ingestion (fixture = real source data)", () => {
     for (const child of store.allChildren()) {
       expect(child.embeddingPrimary).not.toBeNull();
       expect(child.textAr.trim().length).toBeGreaterThan(0);
+      // sunnah.com is a human translation; no producer sets the machine flag.
+      expect("machineTranslated" in child.metadata).toBe(false);
       if (child.textId === null) {
         expect(child.textId).toBeNull();
       } else {

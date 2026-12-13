@@ -81,9 +81,9 @@ async function seedChild(
   store: ReturnType<typeof createMemoryRagStore>,
   metadata: Record<string, unknown>,
   ordinal: number,
-  // `null` seeds a row with no translation layer: `withTextLayers` then omits
-  // `textId`, so the assembler renders no machine-translation label and the
-  // label rule has no trigger. The default keeps the ingestion-shaped row.
+  // `null` seeds a row with no translation layer. The default keeps the
+  // ingestion-shaped human translation, which carries no machine label unless
+  // its metadata is explicitly marked below.
   textId: string | null = TRANSLATION,
 ): Promise<string> {
   const parentId = await Effect.runPromise(
@@ -381,15 +381,27 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     const rules = productRulesEvents(answer);
     expect(rules).toHaveLength(1);
     expect(rules[0]?.stage).toBe("reviewer");
+    expect(rules[0]?.detail["applied"]).toEqual(["dhaif_warning", "ulama_disclaimer"]);
+    const text = (answer as { text: string }).text;
+    expect(text).toContain(dhaifWarning("id"));
+    expect(text).toContain(ulamaDisclaimer("id"));
+    // The row's translation is human-made; no machine label is appended.
+    expect(text).not.toContain(MACHINE_TRANSLATION_LABEL);
+  });
+
+  it("labels a translation only on a row a producer marked machine-made", async () => {
+    const store = createMemoryRagStore();
+    await seedChild(store, { ...DHAIF_METADATA, machineTranslated: true }, 0);
+    const answer = await answerVia(store, `Jawaban memakai [${DHAIF_CITATION}] saja.`, {
+      reviewerDecider: SKIPPING_DECIDER,
+    });
+    const rules = productRulesEvents(answer);
     expect(rules[0]?.detail["applied"]).toEqual([
       "dhaif_warning",
       "machine_translation_label",
       "ulama_disclaimer",
     ]);
-    const text = (answer as { text: string }).text;
-    expect(text).toContain(dhaifWarning("id"));
-    expect(text).toContain(MACHINE_TRANSLATION_LABEL);
-    expect(text).toContain(ulamaDisclaimer("id"));
+    expect((answer as { text: string }).text).toContain(MACHINE_TRANSLATION_LABEL);
   });
 
   it("records the rules that changed text on the reviewer-passed path", async () => {
@@ -431,7 +443,6 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     const draft = [
       `Jawaban sesuai konteks [${DHAIF_CITATION}].`,
       dhaifWarning("id"),
-      `[${MACHINE_TRANSLATION_LABEL}]`,
       ulamaDisclaimer("id"),
     ].join("\n\n");
 
@@ -546,15 +557,11 @@ describe("#439 — a hybrid refusal still runs the Always rules", () => {
     const rules = productRulesEvents(answer);
     expect(rules).toHaveLength(1);
     expect(rules[0]?.stage).toBe("reviewer");
-    expect(rules[0]?.detail["applied"]).toEqual([
-      "dhaif_warning",
-      "machine_translation_label",
-      "ulama_disclaimer",
-    ]);
+    expect(rules[0]?.detail["applied"]).toEqual(["dhaif_warning", "ulama_disclaimer"]);
     expect(text.startsWith(HYBRID_DRAFT)).toBe(true);
     expect(text).toContain(dhaifWarning("id"));
-    expect(text).toContain(MACHINE_TRANSLATION_LABEL);
     expect(text).toContain(ulamaDisclaimer("id"));
+    expect(text).not.toContain(MACHINE_TRANSLATION_LABEL);
     expect(hasWeakWarning(text)).toBe(true);
   });
 

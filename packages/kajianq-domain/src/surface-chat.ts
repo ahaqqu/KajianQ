@@ -103,6 +103,7 @@ export {
 } from "./chat-retriever-parts";
 export {
   createKajianQAssembler,
+  hasMachineTranslation,
   MACHINE_TRANSLATION_LABEL,
   renderEvidenceChunk,
 } from "./chat-assembler";

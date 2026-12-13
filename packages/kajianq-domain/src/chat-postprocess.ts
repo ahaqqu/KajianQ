@@ -29,8 +29,9 @@ export {
  *   hadith", and a weak hadith retrieval merely returned for context is not
  *   evidence the answer states — warning about it would be a false claim about
  *   the answer.
- * - **Machine-translation label** — when the answer quotes a translated
- *   passage, the label travels with it (ADR-0073).
+ * - **Machine-translation label** — when the answer quotes a passage whose
+ *   translation a producer marked machine-made, the label travels with it
+ *   (ADR-0073). A human translation never triggers it.
  * - **Ulama disclaimer** — an answer the rules decorate closes with the
  *   not-a-fatwa disclaimer.
  *
@@ -91,10 +92,10 @@ function quotesTranslation(text: string): boolean {
 }
 
 /**
- * True when the retrieved evidence contained a translation the model could quote.
- * Only the evidence turn counts: the reference block is the caller's earlier
- * questions, so a translation label typed in a prior question must not become a
- * provenance claim about this answer (ADR-0068).
+ * True when the retrieved evidence contained a machine-marked translation the model
+ * could quote. Only the evidence turn counts: the reference block is the caller's
+ * earlier questions, so a translation label typed in a prior question must not become
+ * a provenance claim about this answer (ADR-0068).
  */
 function contextHasTranslation(context: AssembledContext<KajianQFilters>): boolean {
   return promptPartsOf(context.turns).evidence.includes(MACHINE_TRANSLATION_LABEL);

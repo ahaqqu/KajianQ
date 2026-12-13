@@ -14,7 +14,9 @@ basis for retrieval or scholarly reasoning. The raw source is immutable and is
 archived through the object-store seam; cleaning and translation write derived
 fields, never the source.
 
-The corpus never holds a machine translation of a primary text.
+The corpus never holds a machine translation of a primary text. A rendering the
+product marks machine-made is labelled as such, never presented as the passage's
+translation.
 
 ## Why
 

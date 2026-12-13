@@ -26,7 +26,10 @@ const PRIMARY_VEC = [1, 0, 0];
 const FALLBACK_VEC = [0, 1, 0];
 
 /** A parent + child chunk as ingestion writes them (columns, not metadata). */
-async function seedAyatKursi(store: ReturnType<typeof createMemoryRagStore>): Promise<string> {
+async function seedAyatKursi(
+  store: ReturnType<typeof createMemoryRagStore>,
+  extraMetadata: Record<string, unknown> = {},
+): Promise<string> {
   const parentId = await Effect.runPromise(
     store.insertDocParent({ sourceKey: "quran/2", title: "Al-Baqarah", metadata: {} }),
   );
@@ -42,7 +45,7 @@ async function seedAyatKursi(store: ReturnType<typeof createMemoryRagStore>): Pr
       ordinal: 0,
       // The ingestion-written metadata shape: NO textAr/textId keys here —
       // that is the point. The retriever must add the text layers itself.
-      metadata: { sourceType: "quran", citation: CITATION },
+      metadata: { sourceType: "quran", citation: CITATION, ...extraMetadata },
     }),
   );
   return childId;
@@ -96,14 +99,23 @@ describe("retriever → assembler (the cross-layer metadata contract)", () => {
     expect(chunk?.metadata?.["textId"]).toBe(TRANSLATION);
   });
 
-  it("renders the Arabic original, the labeled translation, and the citation", async () => {
+  it("renders the Arabic original, the human translation, and the citation", async () => {
     const store = createMemoryRagStore();
     await seedAyatKursi(store);
     const context = assemble(await retrieve(store));
     expect(context).toContain(ARABIC);
-    expect(context).toContain(MACHINE_TRANSLATION_LABEL);
     expect(context).toContain(TRANSLATION);
     expect(context).toContain(`[${CITATION}]`);
+    // The row carries no machine flag, so the human translation is not labelled.
+    expect(context).not.toContain(MACHINE_TRANSLATION_LABEL);
+  });
+
+  it("carries a producer's machine flag from the store into the label", async () => {
+    const store = createMemoryRagStore();
+    await seedAyatKursi(store, { machineTranslated: true });
+    const context = assemble(await retrieve(store));
+    expect(context).toContain(MACHINE_TRANSLATION_LABEL);
+    expect(context).toContain(TRANSLATION);
   });
 
   it("omits the translation label when the store returned no translation layer", async () => {
@@ -133,8 +145,8 @@ describe("retriever → assembler (the cross-layer metadata contract)", () => {
   it("renders the translation track's text when the primary track has no embedding", async () => {
     // The fallback-only shape: the store has a translation layer but no
     // Arabic embedding, so retrieval returns the chunk from the fallback
-    // track. The assembler must still not claim a labeled translation pair
-    // unless both layers are present — here they are, so the pair renders.
+    // track. The pair renders, but the human translation carries no machine
+    // label: the provenance flag is absent.
     const store = createMemoryRagStore();
     const parentId = await Effect.runPromise(
       store.insertDocParent({ sourceKey: "quran/2", title: "Al-Baqarah", metadata: {} }),
@@ -154,7 +166,7 @@ describe("retriever → assembler (the cross-layer metadata contract)", () => {
     );
     const context = assemble(await retrieve(store, "fallback"));
     expect(context).toContain(ARABIC);
-    expect(context).toContain(MACHINE_TRANSLATION_LABEL);
     expect(context).toContain(TRANSLATION);
+    expect(context).not.toContain(MACHINE_TRANSLATION_LABEL);
   });
 });

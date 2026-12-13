@@ -11,10 +11,11 @@ import { routedQuery } from "./test-utils/routed-query";
 
 /**
  * The assembler's product rules: Arabic originals accompany every quoted
- * passage with a labeled machine translation (ADR-0073), and the caller's
- * earlier questions ride the prompt as a non-evidence reference so a follow-up
- * has context — never an earlier answer (ADR-0068). Deterministic, so these are
- * direct assertions on the assembled turns — no provider, no run.
+ * passage, a translation is labelled only when its chunk carries machine
+ * provenance (ADR-0073), and the caller's earlier questions ride the prompt as a
+ * non-evidence reference so a follow-up has context — never an earlier answer
+ * (ADR-0068). Deterministic, so these are direct assertions on the assembled
+ * turns — no provider, no run.
  *
  * The assembler takes the *routed* query (ADR-0018); these tests build one from
  * the caller's query the way the runner does, so the history and verbatim-text
@@ -42,7 +43,7 @@ describe("createKajianQAssembler", () => {
     expect(chunks.map((c) => c.id)).toEqual(["q", "h", "o"]);
   });
 
-  it("renders the Arabic original with the labeled translation and the citation", () => {
+  it("renders a human translation beside the Arabic without a machine label", () => {
     const c: Chunk = {
       id: "q",
       text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
@@ -56,9 +57,30 @@ describe("createKajianQAssembler", () => {
     const { turns } = assemble([c]);
     const context = turns.map((t) => t.content).join("\n");
     expect(context).toContain("اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ");
-    expect(context).toContain(MACHINE_TRANSLATION_LABEL);
     expect(context).toContain("Allah, tidak ada tuhan selain Dia.");
     expect(context).toContain("[QS. 2:255]");
+    // The Quran translation is Kemenag, human-made: an absent machine flag is
+    // no claim, so the label must not appear.
+    expect(context).not.toContain(MACHINE_TRANSLATION_LABEL);
+  });
+
+  it("labels a translation whose chunk carries machine provenance", () => {
+    const c: Chunk = {
+      id: "q",
+      text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
+      metadata: {
+        sourceType: "quran",
+        citation: "QS. 2:255",
+        textAr: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
+        textId: "Allah, tidak ada tuhan selain Dia.",
+        machineTranslated: true,
+      },
+    };
+    const context = assemble([c])
+      .turns.map((t) => t.content)
+      .join("\n");
+    expect(context).toContain(MACHINE_TRANSLATION_LABEL);
+    expect(context).toContain("Allah, tidak ada tuhan selain Dia.");
   });
 
   it("never labels a translation when the Arabic original is not in hand", () => {
