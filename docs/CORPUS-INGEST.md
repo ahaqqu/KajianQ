@@ -222,8 +222,14 @@ The paid pass is one command, and it is gated on the verified pre-ingest snapsho
 of §1 — it refuses to start without the label:
 
 ```bash
-bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<…>
+bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<…> [--no-summaries]
 ```
+
+Add `--no-summaries` to embed the corpus without the section-summary leg: the
+summarizer role is not resolved and no summary call is made, so the pass needs
+only the embedder credential, and parents are written without a summary field.
+The summary has no reader yet, so the default keeps summaries on and this flag
+defers them until something consumes them.
 
 It re-reads the transcription exactly as `--check` did, so a refused file writes
 nothing; archives the raw bytes to R2 through the `ObjectStore` seam

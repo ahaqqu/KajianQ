@@ -46,6 +46,7 @@ export function requireSnapshot(label, run = runSnapshotRequire) {
 /** The arguments a mode accepts as `<flag> <value>`. */
 const VALUE_FLAGS = new Set(["--source", "--work", "--snapshot"]);
 const MODE_FLAGS = new Set(["--check", "--estimate"]);
+const BOOLEAN_FLAGS = new Set(["--no-summaries"]);
 
 /**
  * Parse the pass's arguments, rejecting every flag the pass does not own.
@@ -57,8 +58,13 @@ const MODE_FLAGS = new Set(["--check", "--estimate"]);
 export function parseKitabArgs(argv) {
   const values = new Map();
   const modes = [];
+  let noSummaries = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (BOOLEAN_FLAGS.has(arg)) {
+      noSummaries = true;
+      continue;
+    }
     if (arg === "--translations") {
       throw new Error(
         "kitab ingestion writes no translation: a stored translation exists only where a human made one (ADR-0073), so --translations is not a mode this pass accepts",
@@ -78,7 +84,7 @@ export function parseKitabArgs(argv) {
       continue;
     }
     throw new Error(
-      `unknown flag "${arg}"; the pass accepts --source, --work, --check, --estimate, --snapshot`,
+      `unknown flag "${arg}"; the pass accepts --source, --work, --check, --estimate, --snapshot, --no-summaries`,
     );
   }
   if (modes.length > 1) throw new Error("--check and --estimate are separate modes; pass one");
@@ -88,8 +94,24 @@ export function parseKitabArgs(argv) {
     source,
     workId: values.get("--work") ?? "al-umm",
     snapshot: values.get("--snapshot") ?? "",
+    noSummaries,
     mode: modes[0] === "--check" ? "check" : modes[0] === "--estimate" ? "estimate" : "paid",
   };
+}
+
+/**
+ * Resolve the paid pass's summarizer provider, or null when summaries are off.
+ * The early return is the contract: with `--no-summaries` the role is never
+ * resolved, so a config with no summarizer key still runs and no summarizer
+ * provider is constructed.
+ */
+export function resolveKitabSummarizer({ config, env, retrySchedule, resolveRole, noSummaries }) {
+  if (noSummaries) return null;
+  const { provider, missingKeys } = resolveRole(config, "summarizer", { env, retrySchedule });
+  if (missingKeys.length > 0) {
+    throw new Error(`no API key for the summarizer role: ${missingKeys.join(", ")}`);
+  }
+  return provider;
 }
 
 /** Where one transcription's bytes are archived: prefix + content fingerprint. */

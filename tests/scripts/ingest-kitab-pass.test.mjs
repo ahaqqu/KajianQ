@@ -4,6 +4,7 @@ import {
   kitabArchiveObjectKey,
   parseKitabArgs,
   requireSnapshot,
+  resolveKitabSummarizer,
 } from "../../packages/kajianq-domain/scripts/kitab-pass.mjs";
 
 /**
@@ -40,8 +41,14 @@ describe("ingest:kitab arguments", () => {
       source: "/staged/ihya.txt",
       workId: "ihya",
       snapshot: "",
+      noSummaries: false,
       mode: "check",
     });
+  });
+
+  it("accepts --no-summaries and leaves it off by default", () => {
+    expect(parseKitabArgs(["--source", "x"]).noSummaries).toBe(false);
+    expect(parseKitabArgs(["--source", "x", "--no-summaries"]).noSummaries).toBe(true);
   });
 
   it("defaults to the tracer title and the paid mode, which the snapshot gate stops", () => {
@@ -73,6 +80,77 @@ describe("ingest:kitab arguments", () => {
       /separate modes/u,
     );
     expect(() => parseKitabArgs(["--source"])).toThrow(/--source needs a value/u);
+  });
+
+  it("never resolves the summarizer role when summaries are off", () => {
+    let calls = 0;
+    const throwingProvider = {
+      generate() {
+        throw new Error("summarizer provider must not be invoked");
+      },
+    };
+    const result = resolveKitabSummarizer({
+      config: {},
+      env: {},
+      retrySchedule: [],
+      noSummaries: true,
+      resolveRole: () => {
+        calls += 1;
+        return { provider: throwingProvider, missingKeys: [] };
+      },
+    });
+    expect(result).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("runs without a summarizer key when summaries are off", () => {
+    const result = resolveKitabSummarizer({
+      config: {},
+      env: {},
+      retrySchedule: [],
+      noSummaries: true,
+      resolveRole: () => ({
+        provider: {
+          generate() {
+            throw new Error("summarizer provider must not be invoked");
+          },
+        },
+        missingKeys: ["SUMMARIZER_API_KEY"],
+      }),
+    });
+    expect(result).toBeNull();
+  });
+
+  it("still refuses a missing summarizer key when summaries are on", () => {
+    expect(() =>
+      resolveKitabSummarizer({
+        config: {},
+        env: {},
+        retrySchedule: [],
+        noSummaries: false,
+        resolveRole: () => ({
+          provider: {
+            generate() {
+              throw new Error("summarizer provider must not be invoked");
+            },
+          },
+          missingKeys: ["SUMMARIZER_API_KEY"],
+        }),
+      }),
+    ).toThrow(/no API key for the summarizer role: SUMMARIZER_API_KEY/u);
+  });
+
+  it("returns the summarizer provider when summaries are on and the key exists", () => {
+    const provider = { generate: () => null };
+    expect(
+      resolveKitabSummarizer({
+        config: {},
+        env: {},
+        retrySchedule: [],
+        noSummaries: false,
+        resolveRole: () => ({ provider, missingKeys: [] }),
+      }),
+    ).toBe(provider);
   });
 
   it("archives one object per transcription fingerprint", () => {

@@ -96,6 +96,20 @@ describe("kitab ingestion through the runner", () => {
     expect(pageSixteen.some((child) => child.textAr.includes("بسم الله الرحمن الرحيم"))).toBe(true);
   });
 
+  it("writes parents without a summary when no summarizer is wired", async () => {
+    const store = createMemoryRagStore();
+    const result = await runIngestion(
+      kitabSourceParser({ workId: "al-umm", requireVolumes: false }),
+      await openingInput(),
+      { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
+    );
+    expect(result.report.parentsWritten).toBeGreaterThan(0);
+    for (const parent of store.allParents()) {
+      // Absent is absent: no summary key, not an empty string or placeholder.
+      expect(parent.metadata).not.toHaveProperty("summary");
+    }
+  });
+
   it("re-running the same transcription updates the same rows instead of duplicating them", async () => {
     const store = createMemoryRagStore();
     const embedder = createCrossLingualEmbedder({});
