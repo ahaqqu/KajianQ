@@ -68,7 +68,7 @@ describe("kitab chunking", () => {
 
   it("keeps a paragraph whole even when it is longer than the target size", async () => {
     const parsed = parseKitabText(
-      `# PageV01P001\n### | [كتاب الصلاة]\n# ${"كلمة ".repeat(600)}\n# قصير\n`,
+      `### | [كتاب الصلاة]\n# ${"كلمة ".repeat(600)}\n# قصير\n# PageV01P001\n`,
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
@@ -94,27 +94,26 @@ describe("kitab chunking", () => {
     }
   });
 
-  it("quarantines the front matter instead of citing it to page zero", async () => {
+  it("writes the opening to the page its closing marker names, never to page zero", async () => {
     const { parsed, chunking } = await chunkOpening();
-    const frontMatter = parsed.passages.filter((p) => !p.citable);
-    expect(frontMatter.length).toBeGreaterThan(0);
-    expect(chunking.quarantined.unpagedOpening.passages).toBe(frontMatter.length);
-    expect(chunking.quarantined.unpagedOpening.chars).toBe(
-      frontMatter.reduce((n, passage) => n + passage.text.length, 0),
-    );
-    expect(chunking.quarantined.unpagedOpening.firstLine).toBe(frontMatter[0]?.line);
+    expect(chunking.quarantined.unpagedOpening.passages).toBe(0);
     expect(chunking.quarantined.sharh.passages).toBe(0);
-    for (const parent of chunking.parents) {
-      for (const child of parent.children) {
-        const metadata = child.metadata as { page: number };
-        expect(metadata.page).toBeGreaterThan(0);
-      }
+    const opening = parsed.passages.filter((passage) => passage.line < 70);
+    expect(opening.length).toBeGreaterThan(0);
+    for (const passage of opening) {
+      expect(passage.volume).toBe(1);
+      expect(passage.page).toBe(16);
+      expect(passage.citable).toBe(true);
     }
+    const first = chunking.parents[0]?.children[0];
+    if (first === undefined) throw new Error("expected a chunk");
+    expect((first.metadata as { page: number }).page).toBe(16);
+    expect(first.textPrimary).toContain("بسم الله الرحمن الرحيم");
   });
 
   it("quarantines a commentary section in a work that declares only the matn", () => {
     const parsed = parseKitabText(
-      "# PageV01P001\n### | [كتاب الصلاة]\n# نص المتن\n### | [شرح كتاب الصلاة]\n# نص الشرح\n",
+      "### | [كتاب الصلاة]\n# نص المتن\n# PageV01P001\n### | [شرح كتاب الصلاة]\n# نص الشرح\n# PageV01P002\n",
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
@@ -127,7 +126,7 @@ describe("kitab chunking", () => {
 
   it("never writes a commentary passage as matn when it sits inside a matn section", () => {
     const parsed = parseKitabText(
-      "# PageV01P001\n### | [كتاب الصلاة]\n# نص المتن\n# قال الشارح: هذا تعليق على المتن\n",
+      "### | [كتاب الصلاة]\n# نص المتن\n# قال الشارح: هذا تعليق على المتن\n# PageV01P001\n",
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
@@ -141,19 +140,19 @@ describe("kitab chunking", () => {
 
   it("quarantines commentary that continues past a page break without repeating its opening", () => {
     const parsed = parseKitabText(
-      "# PageV01P001\n### | [كتاب الصلاة]\n# قال الشارح: بداية التعليق\n# PageV01P002\n# استمرار التعليق\n",
+      "### | [كتاب الصلاة]\n# قال الشارح: بداية التعليق\n# PageV01P001\n# استمرار التعليق\n# PageV01P002\n",
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
     // The cursor holds the layer past the page break: a continuation is still
     // the commentary it continues, not the work's own matn.
     expect(chunking.quarantined.sharh.passages).toBe(2);
-    expect(chunking.quarantined.sharh.firstLine).toBe(3);
+    expect(chunking.quarantined.sharh.firstLine).toBe(2);
     expect(chunking.parents).toHaveLength(0);
   });
 
   it("attaches a translation to the chunk it translates and labels it as machine translation", () => {
-    const parsed = parseKitabText("# PageV01P001\n### | [كتاب الصلاة]\n# نص المتن\n", "al-umm");
+    const parsed = parseKitabText("### | [كتاب الصلاة]\n# نص المتن\n# PageV01P001\n", "al-umm");
     const parentKey = kitabParentSourceKey("al-umm", 1, 1);
     const key = kitabChunkKey(parentKey, 0);
     const chunking = chunkKitabPassages(parsed, {
@@ -182,7 +181,7 @@ describe("kitab chunking", () => {
     expect(citations.some((c) => /^Al-Umm, Imam Syafi'i, Jilid 1, Hal\. 16$/u.test(c))).toBe(true);
     expect(
       citations.some((c) =>
-        /^Al-Umm, Imam Syafi'i, Jilid 1, Hal\. 16, Bab الماء الذي ينجس والذي لا ينجس$/u.test(c),
+        /^Al-Umm, Imam Syafi'i, Jilid 1, Hal\. 17, Bab الماء الذي ينجس والذي لا ينجس$/u.test(c),
       ),
     ).toBe(true);
     expect(formatKitabCitation({ workId: "al-umm", volume: 1, page: 102, bab: "باب الآنية" })).toBe(

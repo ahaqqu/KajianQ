@@ -82,6 +82,14 @@ describe("kitab ingestion through the runner", () => {
       expect(child.textAr.trim().length).toBeGreaterThan(0);
       expect(child.embeddingPrimary).not.toBeNull();
     }
+    // The excerpt's pages are 16 and 17: the opening is closed by page 16, and
+    // no child is cited to a page the reading never reached.
+    const pages = [...new Set(store.allChildren().map((child) => child.metadata.page))].sort(
+      (a, b) => Number(a) - Number(b),
+    );
+    expect(pages).toEqual([16, 17]);
+    const pageSixteen = store.allChildren().filter((child) => child.metadata.page === 16);
+    expect(pageSixteen.some((child) => child.textAr.includes("بسم الله الرحمن الرحيم"))).toBe(true);
   });
 
   it("re-running the same transcription updates the same rows instead of duplicating them", async () => {
@@ -111,28 +119,34 @@ describe("kitab ingestion through the runner", () => {
     ).toEqual(positions);
   });
 
-  it("reports what it read and what it held back, with the size and line of the loss", async () => {
+  it("reports a fully bound excerpt with nothing quarantined", async () => {
     const input = await openingInput();
     const { parsed, chunking } = readKitabTranscription(input, { workId: "al-umm" });
     const stats = kitabIngestionStats(parsed, chunking);
-    const opening = parsed.passages.filter((p) => !p.citable);
     expect(stats.pages).toBe(3);
     expect(stats.editionConfirmed).toBe(true);
     expect(stats.chunks).toBeGreaterThan(0);
     expect(stats.volumes).toEqual([0, 1]);
     expect(stats.missingVolumes).toEqual([2, 3, 4, 5, 6, 7, 8]);
-    expect(stats.quarantinedUnpagedOpening).toBe(opening.length);
-    expect(stats.quarantinedUnpagedOpeningChars).toBe(
-      opening.reduce((n, passage) => n + passage.text.length, 0),
-    );
-    expect(stats.quarantinedUnpagedOpeningFirstLine).toBe(opening[0]?.line);
-    expect(stats.quarantinedSharh).toBe(0);
-    expect(stats.quarantinedChars).toBe(
-      (stats.quarantinedUnpagedOpeningChars as number) + (stats.quarantinedSharhChars as number),
-    );
-    expect(stats.quarantined).toBe(
-      (stats.quarantinedUnpagedOpening as number) + (stats.quarantinedSharh as number),
-    );
+    // Every passage in the excerpt is closed by a page, including the opening.
+    expect(stats.unpagedOpeningPassages).toBe(0);
+    expect(stats.quarantined).toBe(0);
+    expect(stats.quarantinedChars).toBe(0);
+    expect(stats.quarantinedUnpagedOpeningFirstLine).toBeNull();
+  });
+
+  it("reports a held-back opening with its size and first source line", () => {
+    const text = "### | [كتاب الطهارة]\n# نص بلا صفحة\n# PageV00P005\n";
+    const { parsed, chunking } = readKitabTranscription(kitabSourceInput(text, "synthetic"), {
+      workId: "al-umm",
+      requireEdition: false,
+    });
+    const stats = kitabIngestionStats(parsed, chunking);
+    expect(stats.unpagedOpeningPassages).toBe(1);
+    expect(stats.quarantinedUnpagedOpening).toBe(1);
+    expect(stats.quarantinedUnpagedOpeningChars).toBe("نص بلا صفحة".length);
+    expect(stats.quarantinedUnpagedOpeningFirstLine).toBe(2);
+    expect(stats.quarantinedChars).toBe("نص بلا صفحة".length);
   });
 
   it("writes nothing when the transcription cannot be bound to a page", async () => {
@@ -154,7 +168,7 @@ describe("kitab ingestion through the runner", () => {
 
   it("refuses a header-less transcription on the ingestion path and writes nothing", async () => {
     const store = createMemoryRagStore();
-    const text = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n";
+    const text = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV01P002\n";
     await expect(
       runIngestion(
         kitabSourceParser({ workId: "al-umm" }),

@@ -164,8 +164,9 @@ blends a second digitization into it. Read first, spend after:
 
 ```bash
 # 1. Read + integrity check. Free: no store write, no provider call. It refuses a
-#    transcription it cannot bind to a page (a marker-less span must never become
-#    page 1) or whose header does not confirm the recorded edition; a whole-work
+#    transcription it cannot bind to a page (the marker closes the page it names,
+#    so a span after the last marker has no page and must never inherit the one
+#    above it) or whose header does not confirm the recorded edition; a whole-work
 #    pass also refuses a file whose markers do not cover every declared volume.
 #    It reports what the file holds, including what it quarantined.
 bun run ingest:kitab -- --source <path-to-transcription> --check
@@ -196,16 +197,17 @@ Without the file every chunk keeps an empty secondary track and is **not**
 labeled — the gap stays visible rather than being papered over.
 
 **What the staged Al-Umm costs** (measured on the transcription itself: 2,234 page
-markers, 1,946 sections, 1,924 parents, 7,007 chunks, 5,947,145 characters of
-citable Arabic; prices read from `packages/infra/src/providers/models.json` at run
-time, and `--estimate` prints the model ids it used):
+markers, 1,946 sections, 1,924 parents, 7,009 chunks, 5,949,009 characters of
+citable Arabic, nothing quarantined; prices read from
+`packages/infra/src/providers/models.json` at run time, and `--estimate` prints
+the model ids it used):
 
 | Step                             | Tokens                       | Price (micro-USD/MTok) | Cost (micro-USD)      |
 | -------------------------------- | ---------------------------- | ---------------------- | --------------------- |
-| Embedding, one track             | 2,378,858 in                 | 150,000                | 356,829               |
-| Translation to Indonesian        | 2,378,858 in / 2,854,630 out | 150,000 / 500,000      | 1,784,144             |
-| Section summaries, 1,924 parents | 2,379,988 in / 307,840 out   | 150,000 / 500,000      | 510,918               |
-| **Total**                        |                              |                        | **2,651,891 ≈ $2.65** |
+| Embedding, one track             | 2,379,604 in                 | 150,000                | 356,941               |
+| Translation to Indonesian        | 2,379,604 in / 2,855,525 out | 150,000 / 500,000      | 1,784,704             |
+| Section summaries, 1,924 parents | 2,381,912 in / 307,840 out   | 150,000 / 500,000      | 511,207               |
+| **Total**                        |                              |                        | **2,652,852 ≈ $2.65** |
 
 The arithmetic is `tokens / 1_000_000 × price`, with tokens estimated as
 `characters / 2.5` and translation output assumed at 1.2× the input tokens. Both
@@ -216,7 +218,7 @@ the report's own `costMicroUsd` after the first pass. Two further caveats:
 
 - **The table prices one embedding track.** A translated corpus embeds the
   Indonesian track too, so with a translation attached the embedding line roughly
-  doubles (+356,829 micro-USD, ≈$3.01 total).
+  doubles (+356,941 micro-USD, ≈$3.01 total).
 - **No translation role exists in the model config yet.** The issue names Qwen3
   Max, which `models.json` does not carry, so the translation leg is priced on the
   ingest summarizer row until a translation role is added by decision.

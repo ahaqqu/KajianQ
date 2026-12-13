@@ -38,13 +38,12 @@ function parseFailure(
 }
 
 describe("kitab document parse", () => {
-  it("binds every passage to the volume and page of the marker before it", async () => {
+  it("binds every passage to the page whose closing marker follows it", async () => {
     const parsed = parseKitabText(await read("al-umm-opening.txt"), "al-umm");
 
     expect(parsed.stats.pages).toBe(3);
     expect(parsed.editionConfirmed).toBe(true);
-    // A passage's page is never ahead of the marker that opened it, and the
-    // (volume, page) pair never runs backwards through the document.
+    // The (volume, page) pair never runs backwards through the document.
     let last = { volume: 0, page: 0 };
     for (const passage of parsed.passages) {
       const forward =
@@ -53,7 +52,10 @@ describe("kitab document parse", () => {
       expect(forward).toBe(true);
       last = { volume: passage.volume, page: passage.page };
     }
-    expect(new Set(parsed.passages.map((p) => `${p.volume}:${p.page}`))).toContain("1:17");
+    // The opening is closed by page 16 and the last excerpt text by page 17.
+    expect(parsed.passages[0]?.volume).toBe(1);
+    expect(parsed.passages[0]?.page).toBe(16);
+    expect(parsed.passages.at(-1)?.page).toBe(17);
   });
 
   it("keeps two fragments of one printed paragraph on their own pages", async () => {
@@ -65,8 +67,10 @@ describe("kitab document parse", () => {
     const second = parsed.passages[after];
     const first = parsed.passages[after - 1];
     expect(first?.text.endsWith("فأما ما اعتصره")).toBe(true);
-    expect(first?.page).toBe(0);
-    expect(second?.page).toBe(16);
+    // The marker falls after the first half, so it closes page 16; the second
+    // half is closed by the next marker, page 17.
+    expect(first?.page).toBe(16);
+    expect(second?.page).toBe(17);
     expect(first?.raw).not.toContain("PageV");
     expect(second?.raw).not.toContain("PageV");
   });
@@ -86,20 +90,24 @@ describe("kitab document parse", () => {
     for (const passage of underBab) expect(passage.kitab).toBe("كتاب الطهارة");
   });
 
-  it("marks the unnumbered opening pages as front matter, never as a citable page", async () => {
+  it("binds the opening to the page its closing marker names, not to page zero", async () => {
     const parsed = parseKitabText(await read("al-umm-opening.txt"), "al-umm");
-    const frontMatter = parsed.passages.filter((p) => !p.citable);
-    expect(frontMatter.length).toBeGreaterThan(0);
-    for (const passage of frontMatter) expect(passage.volume).toBe(0);
-    expect(parsed.stats.unpagedOpeningPassages).toBe(frontMatter.length);
+    // Nothing in this excerpt is unnumbered: the opening's closing marker is
+    // page 16, so the basmala and the first transmissions are citable there.
+    expect(parsed.passages.filter((passage) => !passage.citable)).toHaveLength(0);
+    expect(parsed.stats.unpagedOpeningPassages).toBe(0);
+    const basmala = parsed.passages.find((passage) => passage.text === "بسم الله الرحمن الرحيم");
+    expect(basmala?.volume).toBe(1);
+    expect(basmala?.page).toBe(16);
+    expect(basmala?.citable).toBe(true);
   });
 
   it("reads a wrapped heading as the one section it was printed as", () => {
-    // The real bytes of the wrapped heading, with the page marker that opens it:
+    // The real bytes of the wrapped heading, with the page marker that closes it:
     // a `### |` line and a `# ` line that belong to the same heading, plus the
     // stray markup the conversion left after it.
     const parsed = parseKitabText(
-      "# PageV05P035\n### | [باب الشهادة و\n### | الإقرار بالرضاع]\n# </span>\n# نص الباب\n",
+      "### | [باب الشهادة و\n### | الإقرار بالرضاع]\n# </span>\n# نص الباب\n# PageV05P035\n",
       "al-umm",
     );
     expect(parsed.editionConfirmed).toBe(false);
@@ -119,10 +127,23 @@ describe("kitab document parse", () => {
     expect(failure.line).toBe(2);
   });
 
-  it("refuses body text that precedes every page marker (it must not become page 1)", () => {
-    const failure = parseFailure("# body text with no page marker above it\n# PageV01P001\n");
+  it("binds body text that precedes the first marker to that marker's page", () => {
+    // The producer closes a page with its marker, so text before the first marker
+    // is that marker's page, not an uncitable preface.
+    const parsed = parseKitabText(
+      "### | [كتاب الصلاة]\n# نص قبل أول علامة\n# PageV01P005\n",
+      "al-umm",
+    );
+    expect(parsed.passages).toHaveLength(1);
+    expect(parsed.passages[0]?.volume).toBe(1);
+    expect(parsed.passages[0]?.page).toBe(5);
+    expect(parsed.passages[0]?.citable).toBe(true);
+  });
+
+  it("refuses body text that no page marker closes", () => {
+    const failure = parseFailure("# PageV01P016\n### | [كتاب الصلاة]\n# نص بلا علامة خاتمة\n");
     expect(failure.reason).toBe("unpaged-text");
-    expect(failure.line).toBe(1);
+    expect(failure.line).toBe(3);
   });
 
   it("refuses the real excerpt once its page markers are removed", async () => {
@@ -154,28 +175,43 @@ describe("kitab document parse", () => {
     expect(parseFailure(wrongVolumes).reason).toBe("edition-mismatch");
   });
 
-  it("moves a passage after a canonical inline marker to the new page", () => {
+  it("binds a paragraph split by an inline marker to the two pages it closes", () => {
     const parsed = parseKitabText(
-      "# PageV01P001\n### | [كتاب الصلاة]\n# قبل PageV01P002 بعد\n# تالٍ\n",
+      "### | [كتاب الصلاة]\n# قبل PageV01P002 بعد\n# PageV01P003\n",
       "al-umm",
     );
-    expect(parsed.passages.map((p) => `${p.page}:${p.text}`)).toEqual(["1:قبل", "2:بعد", "2:تالٍ"]);
+    // The words before the marker are page 2; the words after it are page 3.
+    expect(parsed.passages.map((p) => `${p.volume}:${p.page}:${p.text}`)).toEqual([
+      "1:2:قبل",
+      "1:3:بعد",
+    ]);
+  });
+
+  it("binds a two-page excerpt by its closing markers, one page off the old direction", () => {
+    // The guard against a reversed binding: under "the marker above", these
+    // expectations would be 16 and 17, so the inversion fails loudly.
+    const parsed = parseKitabText(
+      "# PageV01P016\n### | [كتاب الصلاة]\n# نص الصفحة الأولى\n# PageV01P017\n# نص الصفحة الثانية\n# PageV01P018\n",
+      "al-umm",
+    );
+    expect(parsed.passages.map((p) => `${p.volume}:${p.page}`)).toEqual(["1:17", "1:18"]);
+    expect(parsed.passages.map((p) => p.text)).toEqual(["نص الصفحة الأولى", "نص الصفحة الثانية"]);
   });
 
   it("requires a confirming header on the ingestion path", () => {
-    const headerless = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n";
+    const headerless = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV01P002\n";
     // A snippet may be read without a header; the path that writes rows may not.
     expect(parseKitabText(headerless, "al-umm").editionConfirmed).toBe(false);
     expect(parseFailure(headerless, { requireEdition: true }).reason).toBe("edition-unconfirmed");
   });
 
   it("reports the volumes it saw and refuses one the edition does not declare", () => {
-    const outside = parseFailure("# PageV09P001\n### | [كتاب الصلاة]\n# نص\n");
+    const outside = parseFailure("### | [كتاب الصلاة]\n# نص\n# PageV09P001\n");
     expect(outside.reason).toBe("volume-coverage");
     expect(outside.message).toContain("volume 9");
 
     const skipped = parseKitabText(
-      "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV03P001\n# نص ٣\n",
+      "### | [كتاب الصلاة]\n# نص\n# PageV01P001\n# نص ٣\n# PageV03P001\n",
       "al-umm",
     );
     expect(skipped.stats.volumes).toEqual([1, 3]);
@@ -183,13 +219,13 @@ describe("kitab document parse", () => {
   });
 
   it("refuses a declared volume with no marker when the whole work is required", () => {
-    const skipped = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV03P001\n# نص ٣\n";
+    const skipped = "### | [كتاب الصلاة]\n# نص\n# PageV01P001\n# نص ٣\n# PageV03P001\n";
     const failure = parseFailure(skipped, { requireVolumes: true });
     expect(failure.reason).toBe("volume-coverage");
     expect(failure.message).toContain("2, 4, 5, 6, 7, 8");
     // A transcription numbering its first volume V00 has no volume 1 marker, so
     // the whole-work gate refuses it instead of quarantining a volume as opening.
-    const zeroFailure = parseFailure("# PageV00P001\n### | [كتاب الطهارة]\n# نص\n", {
+    const zeroFailure = parseFailure("### | [كتاب الطهارة]\n# نص\n# PageV00P001\n", {
       requireVolumes: true,
     });
     expect(zeroFailure.reason).toBe("volume-coverage");
@@ -198,7 +234,6 @@ describe("kitab document parse", () => {
 
   it("refuses a transcription that carries no heading at all", () => {
     const failure = parseFailure("# PageV01P016\n# body text with no heading\n");
-    // Text before the first heading is the failure it reports first.
     expect(failure.reason).toBe("unheaded-text");
     expect(parseFailure("# PageV01P016\n").reason).toBe("no-headings");
   });

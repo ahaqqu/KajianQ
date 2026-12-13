@@ -79,7 +79,7 @@ describe("kitab mARkdown lexer", () => {
 
   it("ends the paragraph at an inline page marker and keeps the marker out of the text", () => {
     const lex = lexKitabText("# قال الشافعي PageV08P091 ms3959\n");
-    // The words before the marker belong to the page that was open, so the text
+    // The marker closes the page the words before it are printed on, so the text
     // mark comes first and the marker closes it.
     expect(lex.marks.map((m) => m.kind)).toEqual(["text", "page"]);
     expect(lex.marks[1]).toMatchObject({ kind: "page", volume: 8, page: 91 });
