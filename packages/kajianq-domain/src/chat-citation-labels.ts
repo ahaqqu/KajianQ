@@ -54,7 +54,7 @@ function sourceCitationLabelsOf(chunk: Chunk): string[] {
  */
 export function citationLabelsOf(chunk: Chunk): string[] {
   const labels = sourceCitationLabelsOf(chunk).flatMap((label) => {
-    const addresses = addressesInsideLabel(label);
+    const addresses = addressesInsideLabel(label).map((found) => found.address);
     return addresses.length === 0 ? [label] : [label, ...addresses];
   });
   return [...new Set(labels)];
@@ -62,20 +62,23 @@ export function citationLabelsOf(chunk: Chunk): string[] {
 
 /**
  * The comparison-form labels a retrieved set makes known, with any address that
- * names no single label left out.
+ * names no single work left out.
  *
- * A label is known only while **one** retrieved citation label claims it. Two
- * chunks from different works can print the same `Jilid N, Hal. M` — the address
- * is the one string they share — and a draft writing that address names neither
- * work: grounding it would let one work's passage answer under the other's page.
- * The address is therefore not in the set, and the gate refuses it like any
- * address no retrieved chunk carries.
+ * A label is known only while **one** retrieved work claims it. Two chunks from
+ * different works can print the same `Jilid N, Hal. M` — the address is the one
+ * string they share — and a draft writing that address names neither work:
+ * grounding it would let one work's passage answer under the other's page. The
+ * address is therefore not in the set, and the gate refuses it like any address
+ * no retrieved chunk carries.
  *
- * Claiming is counted by **source label**, not by occurrence: the same printed
- * label carried by two chunks (a re-retrieved row, a repeated array entry) is one
- * claim; two distinct printed labels that embed one address are two. A chunk's
- * own label claims itself, so a directly retrieved label stays known exactly as
- * it was.
+ * The work is the label text the grammar read the address after
+ * (`Al-Umm, Imam Syafi'i, `), never a second pattern. It is counted instead of
+ * the whole label for a reason a printed page makes real: one page can hold two
+ * chapters, so two labels of ONE work that differ only in the bab they name are
+ * one claim, and the page still grounds. Claiming is counted by work, not by
+ * occurrence either — the same work's page carried by two chunks is one claim.
+ * A chunk's own label claims itself, so a directly retrieved label stays known
+ * exactly as it was.
  */
 export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
   const claims = new Map<string, Set<string>>();
@@ -89,10 +92,12 @@ export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
       const knownSource = normalizeCitationLabel(source);
       if (knownSource === "") continue;
       claim(knownSource, knownSource);
-      for (const address of addressesInsideLabel(source)) {
+      for (const { address, prefix } of addressesInsideLabel(source)) {
         const knownAddress = normalizeCitationLabel(address);
         if (knownAddress === "" || knownAddress === knownSource) continue;
-        claim(knownAddress, knownSource);
+        // A label with no work text before its address claims the address as
+        // itself, so two such labels stay two claims rather than collapsing.
+        claim(knownAddress, normalizeCitationLabel(prefix) || knownSource);
       }
     }
   }

@@ -288,7 +288,7 @@ export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
   // The match IS the address; the work and author the label carries precede it,
   // so a printed label never equals the span a draft copies — `citationLabelsOf`
   // carries the address beside the label, and `knownCitationLabels` leaves it
-  // out when two retrieved labels embed the same one.
+  // out when two retrieved works embed the same one.
   {
     pattern: () => /\bJilid\s+\p{Nd}+\s*,\s*Hal\.\s*\p{Nd}+/giu,
     addressOf: (match) => match[0],

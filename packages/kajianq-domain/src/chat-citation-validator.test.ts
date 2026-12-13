@@ -1243,9 +1243,22 @@ describe("validateCitations — the kitab label the ingester prints", () => {
     });
   });
 
+  it("grounds a page of one work whose chunks name two babs", () => {
+    // A printed page can hold two chapters — Al-Umm's page 16 does — so two labels
+    // of one work can differ only in the bab after the address. The address names
+    // that work's page, not a choice between works, and it grounds.
+    const first = chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 16, Bab الماء الذي ينجس والذي لا ينجس");
+    const second = chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 16, Bab الماء الراكد");
+    expect(knownCitationLabels([first, second])).toContain("Jilid 1, Hal. 16");
+    expect(validateCitations("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 16", [first, second])).toEqual({
+      grounded: ["Jilid 1, Hal. 16"],
+      ungrounded: [],
+    });
+  });
+
   it("keeps an address two chunks share when they print one label", () => {
-    // Claiming is counted by printed label, not by occurrence: a re-retrieved row
-    // is the same work and page, not a second work that happens to share them.
+    // Claiming is counted by work, not by occurrence: a re-retrieved row is the
+    // same work and page, not a second work that happens to share them.
     const twice = [chunk(AL_UMM), { ...chunk(AL_UMM), id: "c-second" }];
     expect(knownCitationLabels(twice)).toContain(ADDRESS);
     expect(validateCitations(AL_UMM, twice)).toEqual({ grounded: [ADDRESS], ungrounded: [] });
