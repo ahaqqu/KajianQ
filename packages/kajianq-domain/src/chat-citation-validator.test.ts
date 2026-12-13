@@ -7,6 +7,7 @@ import {
   citationSpansIn,
   declaresAddressList,
   groundingLabelsFor,
+  knownCitationLabels,
   normalizeCitationLabel,
   validateCitations,
 } from "./chat-citation-validator";
@@ -1185,6 +1186,83 @@ describe("validateCitations — grounded direction", () => {
   it("returns no labels for a chunk without a citation", () => {
     expect(citationLabelsOf({ id: "x", text: "t" })).toEqual([]);
     expect(citationLabelsOf({ id: "x", text: "t", metadata: { citation: "   " } })).toEqual([]);
+  });
+});
+
+describe("validateCitations — the kitab label the ingester prints", () => {
+  // The label `formatKitabCitation` writes for a real Al-Umm chunk: the work and
+  // author precede the address, and the bab is Arabic prose. The grammar reads
+  // only the address, so the gate has to know the address the label embeds or it
+  // refuses the corpus's own printed reference.
+  const AL_UMM = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء من الغائط والبول والريح";
+  const MUDAWWANA = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
+  const ADDRESS = "Jilid 1, Hal. 32";
+
+  it("grounds the printed label a draft copies verbatim, bab included", () => {
+    const c = chunk(AL_UMM);
+    expect(citationLabelsOf(c)).toEqual([AL_UMM, ADDRESS]);
+    expect(validateCitations(`Menurut ${AL_UMM}, tiga hal membatalkan wudu.`, [c])).toEqual({
+      grounded: [ADDRESS],
+      ungrounded: [],
+    });
+  });
+
+  it("grounds the work and address without the bab, and the full label inline in prose", () => {
+    const c = chunk(AL_UMM);
+    // The bab is optional in prose; the address is what the grammar compares.
+    expect(validateCitations("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32", [c])).toEqual({
+      grounded: [ADDRESS],
+      ungrounded: [],
+    });
+    // The same label mid-sentence is still the one citation span the scan reads.
+    expect(
+      validateCitations(`Imam Syafi'i menyebutkan dalam kitabnya ${AL_UMM} bahwa …`, [c]),
+    ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
+  });
+
+  it("refuses an address two retrieved labels embed: it names neither work", () => {
+    const both = [chunk(AL_UMM), chunk(MUDAWWANA)];
+    expect(knownCitationLabels(both)).not.toContain(ADDRESS);
+    // The bare address and either full label all scan to the same span, and it is
+    // the span the gate compares — so naming one work in the prose does not
+    // disambiguate it.
+    for (const draft of [ADDRESS, AL_UMM, MUDAWWANA]) {
+      expect(validateCitations(`Menurut ${draft}, …`, both), draft).toEqual({
+        grounded: [],
+        ungrounded: [ADDRESS],
+      });
+    }
+    // Retrieved alone, either label still grounds its own address.
+    expect(validateCitations(AL_UMM, [chunk(AL_UMM)])).toEqual({
+      grounded: [ADDRESS],
+      ungrounded: [],
+    });
+    expect(validateCitations(MUDAWWANA, [chunk(MUDAWWANA)])).toEqual({
+      grounded: [ADDRESS],
+      ungrounded: [],
+    });
+  });
+
+  it("keeps an address two chunks share when they print one label", () => {
+    // Claiming is counted by printed label, not by occurrence: a re-retrieved row
+    // is the same work and page, not a second work that happens to share them.
+    const twice = [chunk(AL_UMM), { ...chunk(AL_UMM), id: "c-second" }];
+    expect(knownCitationLabels(twice)).toContain(ADDRESS);
+    expect(validateCitations(AL_UMM, twice)).toEqual({ grounded: [ADDRESS], ungrounded: [] });
+  });
+
+  it("leaves a hadith-shaped label exactly as it was: the label is already its address", () => {
+    const c = chunk("HR. Bukhari no. 573");
+    expect(citationLabelsOf(c)).toEqual(["HR. Bukhari no. 573"]);
+    expect(validateCitations("Rasulullah bersabda dalam HR. Bukhari no. 573 …", [c])).toEqual({
+      grounded: ["HR. Bukhari no. 573"],
+      ungrounded: [],
+    });
+    // No narrower spelling was added beside it, so the fabricated twin still refuses.
+    expect(validateCitations("HR. Bukhari no. 99999", [c])).toEqual({
+      grounded: [],
+      ungrounded: ["HR. Bukhari no. 99999"],
+    });
   });
 });
 

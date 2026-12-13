@@ -4,6 +4,7 @@ import {
   citationCandidatesIn,
   citationLabelsOf,
   groundingLabelsFor,
+  knownCitationLabels,
   normalizeCitationLabel,
   type StoreBridge,
 } from "@app/kajianq-domain";
@@ -174,17 +175,20 @@ export function citedSourcesOf(input: {
   answerText: string;
   chunksById: ReadonlyMap<string, DocChildById>;
 }): { rows: CitedRow[]; sources: ChatTraceChunk[] } {
-  const grounded = new Map<string, DocChildById>();
-  for (const id of input.chunkIds) {
+  const chunks = input.chunkIds.flatMap((id) => {
     const chunk = input.chunksById.get(id);
     // A gone chunk row resolves to nothing: the invariant is enforced by omission.
-    if (!chunk || chunk.textAr.trim() === "") continue;
-    for (const label of citationLabelsOf({
-      id: chunk.id,
-      text: chunk.textAr,
-      metadata: chunk.metadata,
-    }).map(normalizeCitationLabel)) {
-      if (label !== "" && !grounded.has(label)) grounded.set(label, chunk);
+    if (!chunk || chunk.textAr.trim() === "") return [];
+    return [{ id: chunk.id, text: chunk.textAr, metadata: chunk.metadata, chunk }];
+  });
+  // The gate's own known set, so a kitab label's embedded address backs its row
+  // and an address more than one label claims backs none.
+  const knownLabels = knownCitationLabels(chunks);
+  const grounded = new Map<string, DocChildById>();
+  for (const { id, text, metadata, chunk } of chunks) {
+    for (const label of citationLabelsOf({ id, text, metadata }).map(normalizeCitationLabel)) {
+      if (label !== "" && knownLabels.has(label) && !grounded.has(label))
+        grounded.set(label, chunk);
     }
   }
   const known = new Set(grounded.keys());

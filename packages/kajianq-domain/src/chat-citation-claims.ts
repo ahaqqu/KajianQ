@@ -13,6 +13,7 @@ import {
   citationLabelsOf,
   citationSpansIn,
   groundingLabelsFor,
+  knownCitationLabels,
   normalizeCitationLabel,
 } from "./chat-citation-validator";
 
@@ -72,17 +73,20 @@ export function citationClaimsIn(draft: string): readonly { label: string; claim
 }
 
 /**
- * Retrieved label → the retrieved passages that carry it (in chunk order). Keyed
- * by the **retrieved** label, which is the comparison form the gate grounds
- * against; a citation's own written form reaches its entries through
+ * Known label → the retrieved passages that carry it (in chunk order). Keyed by
+ * the gate's own known labels ({@link knownCitationLabels}), which is the
+ * comparison form it grounds against: a kitab label's embedded address maps to
+ * the passage it prints, and an address more than one label claims has no entry
+ * at all. A citation's own written form reaches its entries through
  * {@link passagesForCitation}, never by being looked up as written.
  */
 export function passagesByCitation(chunks: readonly Chunk[]): Map<string, string[]> {
+  const known = knownCitationLabels(chunks);
   const byLabel = new Map<string, string[]>();
   for (const chunk of chunks) {
     for (const raw of citationLabelsOf(chunk)) {
       const label = normalizeCitationLabel(raw);
-      if (label === "") continue;
+      if (label === "" || !known.has(label)) continue;
       const passages = byLabel.get(label) ?? [];
       if (!passages.includes(chunk.text)) passages.push(chunk.text);
       byLabel.set(label, passages);

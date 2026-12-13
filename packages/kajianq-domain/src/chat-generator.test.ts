@@ -6,6 +6,7 @@ import { createKajianQGenerator, REFUSAL_REREAD_LIMIT } from "./chat-generator";
 import { ADDRESSED_EVIDENCE_PROMPT } from "./chat-prompts";
 import { DEFAULT_REFUSALS, createKajianQReviewer } from "./chat-reviewer";
 import type { KajianQFilters } from "./filters";
+import { formatKitabCitation } from "./kitab-source";
 import { runChatPipeline } from "./chat-pipeline";
 import { createStubChatProviders } from "./test-utils/stub-chat-providers";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
@@ -787,6 +788,38 @@ describe("createKajianQReviewer — the deterministic gate", () => {
     );
     const review = events.find((e) => e.kind === "review");
     expect(review?.detail?.grounded).toEqual(["QS. 2:255"]);
+  });
+
+  it("delivers an answer citing the label the kitab ingester prints", async () => {
+    // The label `formatKitabCitation` writes — work and author before the address
+    // the grammar reads — is not the span a draft copies, so the gate has to know
+    // the address a printed label embeds or it refuses the corpus's own reference.
+    // This is the stage whose refusal the trace records as `ungrounded_citation`.
+    const label = formatKitabCitation({
+      workId: "al-umm",
+      volume: 1,
+      page: 32,
+      bab: "الوضوء من الغائط والبول والريح",
+    });
+    const events: { kind: string; detail?: { grounded?: string[]; trigger?: string } }[] = [];
+    const reviewer = createKajianQReviewer({
+      provider: {
+        generate: () => Effect.succeed({ text: '{"verdict":"pass"}', cost: cost("reviewer", 3) }),
+      },
+      applyProductRules: false,
+    });
+    const answer = `Menurut ${label}, tiga hal membatalkan wudu.`;
+    const out = (await Effect.runPromise(
+      Effect.provideService(
+        reviewer.review(draft(answer), context([chunk(label)])) as never,
+        RunContext,
+        { config: {}, now: () => 1, record: (e: never) => events.push(e) } as never,
+      ) as never,
+    )) as { text: string };
+    expect(out.text).toBe(answer);
+    expect(events.find((event) => event.kind === "refusal")).toBeUndefined();
+    const review = events.find((event) => event.kind === "review");
+    expect(review?.detail?.grounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
   it("flags an unreadable reviewer verdict on the trace instead of silently passing (A3)", async () => {

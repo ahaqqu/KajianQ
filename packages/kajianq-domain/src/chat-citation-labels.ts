@@ -1,0 +1,104 @@
+import type { Chunk } from "@app/rag-core";
+import { addressesInsideLabel } from "./chat-citation-addresses";
+import { normalizeCitationLabel } from "./chat-citation-normalize";
+
+/**
+ * The label side of the citation gate: the labels one chunk makes known, and the
+ * comparison-form set a retrieved batch makes known.
+ *
+ * A printed label is what a reader turns to; the comparison form is the string
+ * the citation grammar scans a draft for. For Quran and hadith the two are the
+ * same — their labels begin with the address grammar — while a kitab label is
+ * `<Work>, <Author>, Jilid N, Hal. M, Bab …`, and the grammar reads the address
+ * inside it. This module carries that difference so the gate compares labels a
+ * draft can have written, not only the printed string.
+ *
+ * Split out from `chat-citation-validator` for the file-size cap, on the same
+ * terms as the rest of the citation family: internal to the domain pack, its
+ * public surface re-exported through `chat-citation-validator`.
+ */
+
+/**
+ * The citation labels a chunk carries in its metadata, before the address the
+ * grammar reads inside one is added. This is the **source** a derived address is
+ * claimed by: the printed label is what a reader is shown, and what
+ * {@link knownCitationLabels} counts to decide whether an address names one
+ * label or several.
+ */
+function sourceCitationLabelsOf(chunk: Chunk): string[] {
+  const meta = (chunk.metadata ?? {}) as Record<string, unknown>;
+  const citation = meta["citation"];
+  if (typeof citation === "string" && citation.trim() !== "") return [citation.trim()];
+  if (Array.isArray(citation)) {
+    return citation.filter((c): c is string => typeof c === "string" && c.trim() !== "");
+  }
+  return [];
+}
+
+/**
+ * Every label a chunk makes known to the gate: the citation labels it carries,
+ * plus every address the citation grammar reads inside a label that is not
+ * itself an address.
+ *
+ * A kitab chunk prints `<Work>, <Author>, Jilid N, Hal. M, Bab …`, and the
+ * grammar reads only `Jilid N, Hal. M` — the work and author precede the address
+ * by design, so a draft told to copy the label writes a span the printed label
+ * never equals. Carrying the address beside the label is what makes the citation
+ * the ingester prints groundable instead of refused.
+ *
+ * A label that **begins** with a grammar contributes only itself: a Quran or
+ * hadith label's comparison form is already its address, so no second, narrower
+ * spelling is added for it to ground on. A chunk on its own cannot say whether
+ * an embedded address names one work or several; {@link knownCitationLabels} is
+ * the set-level read that decides, and the gate compares against its set.
+ */
+export function citationLabelsOf(chunk: Chunk): string[] {
+  const labels = sourceCitationLabelsOf(chunk).flatMap((label) => {
+    const addresses = addressesInsideLabel(label);
+    return addresses.length === 0 ? [label] : [label, ...addresses];
+  });
+  return [...new Set(labels)];
+}
+
+/**
+ * The comparison-form labels a retrieved set makes known, with any address that
+ * names no single label left out.
+ *
+ * A label is known only while **one** retrieved citation label claims it. Two
+ * chunks from different works can print the same `Jilid N, Hal. M` — the address
+ * is the one string they share — and a draft writing that address names neither
+ * work: grounding it would let one work's passage answer under the other's page.
+ * The address is therefore not in the set, and the gate refuses it like any
+ * address no retrieved chunk carries.
+ *
+ * Claiming is counted by **source label**, not by occurrence: the same printed
+ * label carried by two chunks (a re-retrieved row, a repeated array entry) is one
+ * claim; two distinct printed labels that embed one address are two. A chunk's
+ * own label claims itself, so a directly retrieved label stays known exactly as
+ * it was.
+ */
+export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
+  const claims = new Map<string, Set<string>>();
+  const claim = (label: string, source: string) => {
+    const sources = claims.get(label) ?? new Set<string>();
+    sources.add(source);
+    claims.set(label, sources);
+  };
+  for (const chunk of chunks) {
+    for (const source of sourceCitationLabelsOf(chunk)) {
+      const knownSource = normalizeCitationLabel(source);
+      if (knownSource === "") continue;
+      claim(knownSource, knownSource);
+      for (const address of addressesInsideLabel(source)) {
+        const knownAddress = normalizeCitationLabel(address);
+        if (knownAddress === "" || knownAddress === knownSource) continue;
+        claim(knownAddress, knownSource);
+      }
+    }
+  }
+  const known = new Set<string>();
+  for (const [label, sources] of claims) {
+    if (sources.size === 1) known.add(label);
+  }
+  return known;
+}

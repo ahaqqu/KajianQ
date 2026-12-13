@@ -285,9 +285,10 @@ export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
   // rewriteHadithCollections} reads.
   HADITH_GRAMMAR,
   // Kitab (SPECS §2.1): `Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102, Bab …`.
-  // Kitab ingestion has not landed, so any such citation is ungrounded by
-  // definition — detecting it is the point, not an accident. The match IS
-  // the address; the work and author the label carries precede it.
+  // The match IS the address; the work and author the label carries precede it,
+  // so a printed label never equals the span a draft copies — `citationLabelsOf`
+  // carries the address beside the label, and `knownCitationLabels` leaves it
+  // out when two retrieved labels embed the same one.
   {
     pattern: () => /\bJilid\s+\p{Nd}+\s*,\s*Hal\.\s*\p{Nd}+/giu,
     addressOf: (match) => match[0],
