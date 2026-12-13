@@ -4,8 +4,8 @@ import { noLicence } from "./kitab-rights";
 /**
  * The titles whose ingest source is an al-Jāmiʿ al-Kabīr (JK) transcription
  * carried by OpenITI. Their files print a shorter header than the Shamela ones
- * — the library page is `NODATA`, and two of the three state no print year — so
- * the entries record exactly what each file states and nothing more.
+ * — the library page is `NODATA`, and most state no print year — so the entries
+ * record exactly what each file states and nothing more.
  */
 
 /**
@@ -52,6 +52,99 @@ export const MUDAWWANA: KitabWork = {
   },
   attributionNote:
     "The transcription's author line names Malik (d. 179 H) because al-Mudawwana transmits his fiqh; the authored work is Sahnun's (d. 240 H), which the citation prints.",
+};
+
+/**
+ * Al-Muwatta — Malik (d. 179 H), Dār Iḥyāʾ al-Turāth al-ʿArabī, Egypt, no print
+ * year stated; edited by Muḥammad Fuʾād ʿAbd al-Bāqī.
+ *
+ * This transcription replaces the Shamela file, whose matn paragraphs closed on
+ * the volume-0 placeholder. Here every page marker names volume 1 or 2 and every
+ * passage closes on one, so the header's `2` is the set and the whole work is
+ * page-bound.
+ */
+export const MUWATTA: KitabWork = {
+  id: "muwatta",
+  title: "Al-Muwatta",
+  titleAr: "الموطأ",
+  author: "Imam Malik",
+  authorAr: "مالك بن أنس",
+  authorDiedHijri: 179,
+  headerAuthorDiedHijri: 179,
+  madzhab: "maliki",
+  edition: {
+    publisher: "دار إحياء التراث العربي",
+    place: "مصر",
+    yearHijri: null,
+    yearCe: null,
+    note: "دون سنة طبع في الملف؛ تصحيح وتعليق: محمد فؤاد عبد الباقي",
+    marker: { title: "موطأ", publisher: "إحياء التراث", years: [] },
+  },
+  volumes: {
+    kind: "numbered",
+    count: 2,
+    provenance: "header",
+    headerStatement: null,
+    note: null,
+  },
+  rights: noLicence("OpenITI and Shamela", 179),
+  textLayers: ["matn"],
+  upstream: {
+    corpus: "OpenITI RELEASE",
+    uri: "0179MalikIbnAnas.Muwatta.JK000466-ara1",
+    library: "al-Jāmiʿ al-Kabīr book 466",
+    libraryUrl: null,
+  },
+  attributionNote: null,
+};
+
+/**
+ * Musnad al-Imām Aḥmad — Ibn Ḥanbal (d. 241 H), Muʾassasat Qurṭuba, Cairo, no
+ * print year stated.
+ *
+ * The six-volume Qurṭuba transcription replaces the Shamela file, whose
+ * paragraphs mostly closed on the volume-0 placeholder. Every page marker here
+ * names a volume in 1–6 and every passage closes on one; the header's `6` is the
+ * set. The coverage floor stays on the title as a guard: this file clears it at
+ * 100%, while a transcription carrying only an eighth would be refused.
+ */
+export const MUSNAD_AHMAD: KitabWork = {
+  id: "musnad-ahmad",
+  title: "Musnad Ahmad",
+  titleAr: "مسند الإمام أحمد بن حنبل",
+  author: "Imam Ahmad bin Hanbal",
+  authorAr: "أحمد بن حنبل",
+  authorDiedHijri: 241,
+  headerAuthorDiedHijri: 241,
+  madzhab: "hambali",
+  edition: {
+    publisher: "مؤسسة قرطبة",
+    place: "مصر",
+    yearHijri: null,
+    yearCe: null,
+    note: "دون سنة طبع في الملف",
+    marker: { title: "مسند الإمام أحمد", publisher: "قرطبة", years: [] },
+  },
+  volumes: {
+    kind: "numbered",
+    count: 6,
+    provenance: "header",
+    headerStatement: null,
+    note: null,
+  },
+  coverage: {
+    minimumCitableShare: 0.5,
+    unblockedBy: "a digitization whose page markers span the matn",
+  },
+  rights: noLicence("OpenITI and Shamela", 241),
+  textLayers: ["matn"],
+  upstream: {
+    corpus: "OpenITI RELEASE",
+    uri: "0241IbnHanbal.Musnad.JK000145-ara2",
+    library: "al-Jāmiʿ al-Kabīr book 145",
+    libraryUrl: null,
+  },
+  attributionNote: null,
 };
 
 /**

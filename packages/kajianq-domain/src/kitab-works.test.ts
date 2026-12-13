@@ -37,10 +37,11 @@ const HEADERS: Record<KitabWorkId, Record<string, string>> = {
   },
   muwatta: {
     "011.AuthorDIED": "179",
-    "020.BookTITLE": "الموطأ",
-    "022.BookVOLS": "8 (منهم مجلد للمقدمة، و 3 للفهارس)",
-    "041.EdNUMBER": "الأولى، 1425 هـ - 2004 م",
-    "043.EdPUBLISHER": "مؤسسة زايد بن سلطان آل نهيان للأعمال الخيرية والإنسانية - أبو ظبي - الإمارات",
+    "020.BookTITLE": "موطأ الإمام مالك",
+    "022.BookVOLS": "2",
+    "043.EdPUBLISHER": "دار إحياء التراث العربي",
+    "044.EdPLACE": "مصر",
+    "045.EdYEAR": "-",
   },
   mudawwana: {
     "011.AuthorDIED": "179",
@@ -51,8 +52,10 @@ const HEADERS: Record<KitabWorkId, Record<string, string>> = {
   "musnad-ahmad": {
     "011.AuthorDIED": "241",
     "020.BookTITLE": "مسند الإمام أحمد بن حنبل",
-    "041.EdNUMBER": "الأولى، 1421 هـ - 2001 م",
-    "043.EdPUBLISHER": "مؤسسة الرسالة",
+    "022.BookVOLS": "6",
+    "043.EdPUBLISHER": "مؤسسة قرطبة",
+    "044.EdPLACE": "مصر",
+    "045.EdYEAR": "NODATA",
   },
   darimi: {
     "011.AuthorDIED": "255",
@@ -145,7 +148,6 @@ describe("kitab registry", () => {
 
   it("confirms the edition from each batch title's own header", () => {
     for (const workId of BATCH) {
-      if (workId === "muwatta") continue;
       const parsed = parseKitabText(header(HEADERS[workId]) + BODY, workId, {
         requireEdition: true,
       });
@@ -157,7 +159,6 @@ describe("kitab registry", () => {
 
   it("refuses a header whose title, publisher or year names another edition", () => {
     for (const workId of BATCH) {
-      if (workId === "muwatta") continue;
       expect(
         failure(withMeta(workId, { "020.BookTITLE": "كتاب آخر" }), workId).reason,
         workId,
@@ -175,28 +176,31 @@ describe("kitab registry", () => {
 
   it("does not skip the edition gate for a title whose volume set came from page markers", () => {
     expect(
-      failure(withMeta("musnad-ahmad", { "043.EdPUBLISHER": "دار مجهولة" }), "musnad-ahmad").reason,
+      failure(withMeta("mudawwana", { "043.EdPUBLISHER": "دار مجهولة" }), "mudawwana").reason,
     ).toBe("edition-mismatch");
   });
 });
 
 describe("kitab volume set declarations", () => {
-  it("refuses Al-Muwatta because its volume set cannot be established", () => {
+  it("confirms Al-Muwatta's two-volume set from its header", () => {
     const work = getKitabWork("muwatta");
-    expect(work.volumes.kind).toBe("unestablished");
-    expect(kitabVolumeCount(work)).toBeNull();
-    expect(work.volumes.headerStatement).toBe("8 (منهم مجلد للمقدمة، و 3 للفهارس)");
-
-    const refused = failure(header(HEADERS.muwatta) + BODY, "muwatta");
-    expect(refused.reason).toBe("volume-set-unestablished");
-    // The refusal names what the file holds, so the operator sees the loss.
-    expect(refused.message).toContain("headings");
-    expect(refused.message).toContain("passages");
+    expect(work.volumes).toMatchObject({
+      kind: "numbered",
+      count: 2,
+      provenance: "header",
+    });
+    const parsed = parseKitabText(header(HEADERS.muwatta) + BODY, "muwatta", {
+      requireEdition: true,
+    });
+    expect(parsed.editionConfirmed).toBe(true);
+    expect(parsed.stats.volumeVerified).toBe(true);
   });
 
-  it("never reads a volume statement as a count: prose, an expression and NODATA", () => {
+  it("never reads prose or an expression as a count", () => {
     // 16*6 is not a number; the count is the one the page markers name, and the
     // header's own text travels verbatim beside its provenance.
+    expect(statedVolumeCount("8 (منهم مجلد للمقدمة، و 3 للفهارس)")).toBeNull();
+    expect(statedVolumeCount(null)).toBeNull();
     expect(Number("16*6")).toBeNaN();
     const mudawwana = parseKitabText(header(HEADERS.mudawwana) + BODY, "mudawwana");
     expect(mudawwana.stats.volumeSet).toEqual({
@@ -212,10 +216,10 @@ describe("kitab volume set declarations", () => {
     expect(mudawwana.stats.volumeVerified).toBe(true);
 
     const musnad = parseKitabText(header(HEADERS["musnad-ahmad"]) + BODY, "musnad-ahmad");
-    expect(musnad.stats.volumeSet.count).toBe(45);
-    expect(musnad.stats.volumeSet.provenance).toBe("page-markers");
-    expect(musnad.meta.volumeStatement).toBeNull();
-    expect(musnad.stats.volumeVerified).toBe(false);
+    expect(musnad.stats.volumeSet.count).toBe(6);
+    expect(musnad.stats.volumeSet.provenance).toBe("header");
+    expect(musnad.meta.volumeStatement).toBe("6");
+    expect(musnad.stats.volumeVerified).toBe(true);
     expect(getKitabWork("musnad-ahmad").volumes.headerStatement).toBeNull();
   });
 

@@ -134,9 +134,9 @@ export type KitabWork = {
   edition: KitabEdition;
   volumes: KitabVolumes;
   /**
-   * A floor on how much of a transcription must close on a printed page, for a
-   * title whose staged file cannot carry the work. A file below the floor is
-   * refused at ingest; a repaired transcription that clears it passes.
+   * A floor on how much of a transcription must close on a printed page. A file
+   * below it is refused rather than cited for the work; a transcription that
+   * clears it is ingested.
    */
   coverage?: {
     minimumCitableShare: number;
@@ -225,7 +225,7 @@ export function kitabCoverageRefusal(
   const held = passages.filter((passage) => !passage.citable).length;
   const percent = (share * 100).toFixed(1);
   const setNote =
-    work.volumes.kind === "numbered" && !kitabVolumeVerified(work, work.volumes.headerStatement)
+    work.volumes.kind === "numbered" && work.volumes.provenance === "page-markers"
       ? `Its ${work.volumes.count}-volume set is the file's own floor, unverified against the print. `
       : "";
   return `${work.title}: only ${percent}% of the transcription's text (${citable.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} characters) closes on a printed page; ${held.toLocaleString("en-US")} passages are quarantined instead of cited. ${setNote}What would unblock it: ${floor.unblockedBy}.`;

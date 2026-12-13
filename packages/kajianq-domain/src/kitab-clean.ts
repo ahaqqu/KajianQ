@@ -12,7 +12,7 @@
  * widths are fixed: a zero-padded 2–3 digit volume and a 3-digit page. A
  * truncated match would silently re-page the file (`PageV01P1234` read as page
  * 123), so `(?!\d)` refuses a longer digit run instead of stopping inside it. */
-export const PAGE_MARKER = /PageV(\d{2,3})P(\d{3})(?!\d)/u;
+export const PAGE_MARKER = /PageV(\d{2,3})P(\d{3,4})(?!\d)/u;
 
 /** A manuscript folio marker inserted by the digitization; not the work's words. */
 const FOLIO_MARKER = /\bms\d+\b/gu;

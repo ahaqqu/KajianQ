@@ -140,7 +140,7 @@ describe("kitab mARkdown lexer", () => {
     for (const [source, line] of [
       ["# PageV1P016\n", 1],
       ["# pagev01p016\n", 1],
-      ["# PageV01P1234\n", 1],
+      ["# PageV01P12345\n", 1],
       ["# نص قبل PageV1P002 نص بعد\n", 1],
     ] as const) {
       let error: unknown;
@@ -208,6 +208,17 @@ describe("kitab mARkdown lexer", () => {
     const lex = lexKitabText("# | كتاب\n#\n# نص\n");
     expect(lex.stats.emptyParagraphs).toBe(1);
     expect(lex.marks.filter((m) => m.kind === "text")).toHaveLength(1);
+  });
+
+  it("reads a page marker whose page number runs past three digits", () => {
+    // A printed page 1004 is four digits; the marker still closes the page.
+    const lex = lexKitabText("# | كتاب\n~~383 PageV02P1004\n");
+    const pages = lex.marks.filter((m) => m.kind === "page");
+    expect(pages.map((p) => (p.kind === "page" ? `${p.volume}:${p.page}` : ""))).toEqual([
+      "2:1004",
+    ]);
+    const texts = lex.marks.filter((m) => m.kind === "text");
+    expect(texts.map((t) => (t.kind === "text" ? t.text : ""))).toEqual(["383"]);
   });
 
   it("reads a page marker printed without its prefix, and counts it", () => {

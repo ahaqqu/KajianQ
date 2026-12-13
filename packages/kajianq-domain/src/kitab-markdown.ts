@@ -55,7 +55,7 @@ export type KitabLexStats = {
 export type KitabLex = { meta: KitabFileMeta; marks: readonly KitabMark[]; stats: KitabLexStats };
 
 /** A page marker standing alone on its own line, with or without the `# ` prefix. */
-const PAGE_LINE = /^(?:#\s*)?PageV\d{2,3}P\d{3}(?!\d)\s*$/u;
+const PAGE_LINE = /^(?:#\s*)?PageV\d{2,3}P\d{3,4}(?!\d)\s*$/u;
 
 /** Marker-shaped text, well-formed or not: never the work's words. */
 const MARKER_SHAPED = /\bpagev[0-9a-z]*p/iu;
