@@ -87,6 +87,7 @@ export function kitabIngestionStats(
   chunking: KitabChunking,
 ): Record<string, unknown> {
   const work = getKitabWork(parsed.workId);
+  const quarantine = Object.values(chunking.quarantined);
   return {
     work: work.id,
     edition: `${work.edition.publisher.replace(/\s*-\s*/u, ", ")} ${work.edition.yearHijri} H / ${work.edition.yearCe}`,
@@ -113,7 +114,7 @@ export function kitabIngestionStats(
     quarantinedSharh: chunking.quarantined.sharh.passages,
     quarantinedSharhChars: chunking.quarantined.sharh.chars,
     quarantinedSharhFirstLine: chunking.quarantined.sharh.firstLine,
-    quarantined: chunking.quarantined.unpagedOpening.passages + chunking.quarantined.sharh.passages,
-    quarantinedChars: chunking.quarantined.unpagedOpening.chars + chunking.quarantined.sharh.chars,
+    quarantined: quarantine.reduce((n, reason) => n + reason.passages, 0),
+    quarantinedChars: quarantine.reduce((n, reason) => n + reason.chars, 0),
   };
 }
