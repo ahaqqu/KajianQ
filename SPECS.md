@@ -155,15 +155,15 @@ and reclaimed by a retention window.
 
 ### 4.1 Sources (licensing duties noted)
 
-| Corpus                     | Source                                                   | Licensing duty                                              |
-| -------------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
-| Quran (Uthmani + metadata) | Tanzil.net                                               | Public domain text; attribute                               |
-| Terjemahan ID              | Kemenag via Tanzil                                       | **Verify terms**; attribute                                 |
-| Tafsir (planned)           | Tanzil / Quran.com (Ibnu Katsir, Jalalayn, Tabari)       | Attribute; prefer public-domain editions                    |
-| Hadith (v1)                | fawazahmed0/hadith-api (ADR-0026)                        | Unlicense (public domain); attribute + sunnah.com upstream  |
-| Hadith with isnad (v2)     | Sanadset 650K (Mendeley Data, DOI 10.17632/5xth87zwb5.5) | CC BY 4.0; attribute the authors                            |
-| Hadith API                 | Sunnah.com                                               | Key request no longer blocks v1 (ADR-0026); enrichment only |
-| Kitab                      | Shamela `.bok` / OpenITI TEI                             | Classical texts public domain; attribute Shamela/OpenITI    |
+| Corpus                     | Source                                                   | Licensing duty                                                         |
+| -------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Quran (Uthmani + metadata) | Tanzil.net                                               | Public domain text; attribute                                          |
+| Terjemahan ID              | Kemenag via Tanzil                                       | **Verify terms**; attribute                                            |
+| Tafsir (planned)           | Tanzil / Quran.com (Ibnu Katsir, Jalalayn, Tabari)       | Attribute; prefer public-domain editions                               |
+| Hadith (v1)                | fawazahmed0/hadith-api (ADR-0026)                        | Unlicense (public domain); attribute + sunnah.com upstream             |
+| Hadith with isnad (v2)     | Sanadset 650K (Mendeley Data, DOI 10.17632/5xth87zwb5.5) | CC BY 4.0; attribute the authors                                       |
+| Hadith API                 | Sunnah.com                                               | Key request no longer blocks v1 (ADR-0026); enrichment only            |
+| Kitab                      | Shamela `.bok` / OpenITI TEI (typed, page-marked)        | Classical texts public domain; attribute Shamela/OpenITI; see ADR-0072 |
 
 All attributions ship in `NOTICES/DATASETS.md` (MIT repo).
 
@@ -286,6 +286,7 @@ Success factors and per-phase metrics live in `docs/SUCCESS_FACTORS_AND_METRICS.
 | `adr/0068` | A follow-up's prior turns may only resolve a reference: in the router into retrieval sub-queries, in the generator at most the caller's own earlier questions as a labelled non-citable reference — never an earlier answer, never evidence, never a rewrite of the caller's verbatim question and never a bypass of the citation gate, while a single-turn call's prompt is unchanged                                                                                                                                                                         |
 | `adr/0070` | Which provider and model serves each LLM call is a per-role assignment in the store, edited from the admin surface: the checked-in catalog stays the reviewed allowlist and the default chains, Ollama Cloud carries the chat roles and the decision model, direct Google carries the embedder on the corpus's own model and dimensions, the aggregator stays a selectable vendor outside the defaults, and the direct Qwen row retires                                                                                                                        |
 | `adr/0071` | No madzhab filtering, comparison, or principle layer in v1: the corpus records no school per row and no principle exists, a filter that can never match drops its constraint silently, and a principle document is a lens that cannot ground a citation — both return only when corpus metadata exists                                                                                                                                                                                                                                                         |
+| `adr/0072` | A kitab is ingested from a typed transcription that carries its printed page structure, one edition per title governing the cited volume and page, and rights follow the work with a provider's undeclared terms flagged in the register rather than assumed as a grant                                                                                                                                                                                                                                                                                        |
 
 ## 9. v2 Plan — Sanadset: Isnad data & per-chain grades (targeted for v2.0)
 
