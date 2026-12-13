@@ -26,8 +26,10 @@ import type { KajianQFilters } from "./filters";
  *
  * Two product rules live here:
  *
- * - an Arabic original accompanies every quoted passage, and a machine translation is
- *   labelled as such (ADR-0006), so the model never reproduces Arabic from memory;
+ * - an Arabic original accompanies every quoted passage, and a translation is
+ *   labelled machine-made only when the chunk carries that provenance, so the
+ *   model never reproduces Arabic from memory and a human translation is never
+ *   called machine-made (ADR-0073);
  * - the caller's earlier questions are rendered ahead of the evidence as a reference
  *   block, so a follow-up resolves against what was already asked — an earlier
  *   answer never is, because its citation labels are not this run's evidence
@@ -49,7 +51,20 @@ function presentationRank(chunk: Chunk): number {
   return rank === -1 ? PRESENTATION_ORDER.length : rank;
 }
 
-/** The machine-translation label (ADR-0006). Domain vocabulary lives here. */
+/**
+ * Whether a chunk's translation carries machine provenance. The `machineTranslated`
+ * metadata key is absent by default: a stored translation is human-made unless a
+ * producer explicitly marks it. An absent key is therefore no claim — never a
+ * reason to label a human translation machine-made.
+ */
+export function hasMachineTranslation(chunk: {
+  metadata?: Record<string, unknown> | null;
+}): boolean {
+  return chunk.metadata?.["machineTranslated"] === true;
+}
+
+/** The machine-translation label (ADR-0073). Domain vocabulary lives here; only
+ * a chunk marked by {@link hasMachineTranslation} ever reaches it. */
 export const MACHINE_TRANSLATION_LABEL = "Terjemahan mesin — lihat teks Arab asli";
 
 /** The product's narrator line label, in the evidence block's own language. */
@@ -84,12 +99,14 @@ export function renderEvidenceChunk(chunk: Chunk): string {
   const narratorLine = evidence === null ? "" : renderNarratorReliability(evidence);
   const chainLine =
     evidence !== null && narratorLine !== "" ? `\n${NARRATOR_LINE_LABEL}: ${narratorLine}` : "";
-  // Arabic original first, then the display translation — the label is emitted only when
-  // both layers are in hand, never claiming a translation of the original itself.
+  // Arabic original first, then the display translation. Only a chunk a producer
+  // marked machine-made carries the label; an absent flag is no provenance claim,
+  // so a human translation is never presented as a machine rendering.
   const original = typeof meta["textAr"] === "string" ? meta["textAr"] : null;
   const translation = typeof meta["textId"] === "string" ? meta["textId"] : null;
   if (original !== null && original !== "" && translation !== null && translation !== "") {
-    return `${original}\n(${MACHINE_TRANSLATION_LABEL})\n${translation}${label}${chainLine}`;
+    const provenance = hasMachineTranslation(chunk) ? `\n(${MACHINE_TRANSLATION_LABEL})` : "";
+    return `${original}${provenance}\n${translation}${label}${chainLine}`;
   }
   return `${chunk.text}${label}${chainLine}`;
 }

@@ -7,9 +7,9 @@ import type { ChatChain, ChatCitation } from "@app/contracts";
 /**
  * The passage sheet a citation chip opens, in the reference language: serif
  * mono-labeled sections, the Arabic original in Amiri (RTL), the translation
- * as a gold-bordered blockquote with the ADR-0006 machine-translation label,
- * the grade badge, and the mono source line — every field server-derived from
- * the trace, none inferred. The optional `children` slot is the sheet's
+ * as a gold-bordered blockquote carrying the ADR-0073 machine label only when
+ * the citation's provenance says machine-made, the grade badge, and the mono
+ * source line — every field server-derived from the trace, none inferred. The optional `children` slot is the sheet's
  * footer; MessageCard fills it with the trace-anchored flags anchored to this
  * sheet's label.
  */

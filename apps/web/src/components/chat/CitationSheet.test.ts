@@ -176,6 +176,31 @@ describe("CitationSheet — the hadith numbering-edition caption", () => {
   });
 });
 
+describe("CitationSheet — machine provenance", () => {
+  it("shows no machine label under a human translation", () => {
+    renderSheet({
+      ...BASE,
+      label: "QS. 2:255",
+      translation: "Allah, tidak ada tuhan selain Dia.",
+      machineTranslated: false,
+    });
+    expect(screen.getByTestId("citation-translation")).toBeTruthy();
+    expect(screen.queryByTestId("citation-mt-label")).toBeNull();
+  });
+
+  it("shows the machine label only when the citation claims machine provenance", () => {
+    renderSheet({
+      ...BASE,
+      label: "QS. 2:255",
+      translation: "Allah, tidak ada tuhan selain Dia.",
+      machineTranslated: true,
+    });
+    expect(screen.getByTestId("citation-mt-label").textContent).toContain(
+      "Terjemahan mesin — lihat teks Arab asli",
+    );
+  });
+});
+
 /**
  * The sheet's footer flags come from MessageCard. A chained passage must offer a
  * grade flag per rendered row and no flat-grade flag: the flat anchor cannot name
@@ -224,5 +249,49 @@ describe("MessageCard — a chained citation's grade flags name their rows", () 
     expect(screen.getByTestId("flag-chain-0")).toBeTruthy();
     expect(screen.getByTestId("flag-chain-1")).toBeTruthy();
     expect(screen.queryByTestId("flag-grade")).toBeNull();
+  });
+});
+
+/** The feedback anchor follows the citation's machine-provenance claim. */
+function renderTranslatedCard(machineTranslated: boolean): void {
+  const message: ChatSessionMessage = {
+    id: "m1",
+    role: "assistant",
+    content: "Ayat [QS. 2:255].",
+    createdAt: 1,
+    citations: {
+      messageId: "m1",
+      refusal: false,
+      dhaifWarning: false,
+      citations: [
+        {
+          ...BASE,
+          label: "QS. 2:255",
+          translation: "Allah, tidak ada tuhan selain Dia.",
+          machineTranslated,
+        },
+      ],
+    },
+  };
+  render(
+    createElement(
+      LocaleCtx.Provider,
+      { value: "id" },
+      createElement(MessageCard, { message, persisted: true }),
+    ),
+  );
+  fireEvent.click(screen.getByTestId("citation-chip"));
+}
+
+describe("MessageCard — the bad-translation flag follows provenance", () => {
+  it("offers no bad-translation flag under a human translation", () => {
+    renderTranslatedCard(false);
+    expect(screen.getByTestId("flag-citation")).toBeTruthy();
+    expect(screen.queryByTestId("flag-translation")).toBeNull();
+  });
+
+  it("offers the bad-translation flag when the citation claims machine provenance", () => {
+    renderTranslatedCard(true);
+    expect(screen.getByTestId("flag-translation")).toBeTruthy();
   });
 });

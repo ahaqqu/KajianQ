@@ -143,7 +143,16 @@ describe("kitab ingestion through the runner", () => {
   });
 
   it("reports a held-back opening with its size and first source line", () => {
-    const text = "### | [كتاب الطهارة]\n# PageV01P001\n# نص بلا صفحة\n# PageV00P005\n";
+    // The long citable passage keeps the file above the coverage floor; the
+    // short placeholder-closed opening is still the one quarantine under test.
+    const text = [
+      "### | [كتاب الطهارة]",
+      "# PageV01P001",
+      "# نص بلا صفحة",
+      "# PageV00P005",
+      `# ${"كلمة ".repeat(60)}`,
+      "# PageV01P006",
+    ].join("\n");
     const { parsed, chunking } = readKitabTranscription(kitabSourceInput(text, "synthetic"), {
       workId: "al-umm",
       requireEdition: false,
@@ -188,9 +197,11 @@ describe("kitab ingestion through the runner", () => {
     expect(store.allChildren()).toHaveLength(0);
   });
 
-  it("refuses a partial volume set when the whole work is required", async () => {
+  it("refuses a partial volume set by default", async () => {
     const input = await openingInput();
-    expect(() => readKitabTranscription(input, { workId: "al-umm", requireVolumes: true })).toThrow(
+    // No `requireVolumes` flag: the whole-work rule is the API's default, not a
+    // habit each caller has to remember.
+    expect(() => readKitabTranscription(input, { workId: "al-umm" })).toThrow(
       /volume 2, 3, 4, 5, 6, 7, 8 of 8/u,
     );
   });

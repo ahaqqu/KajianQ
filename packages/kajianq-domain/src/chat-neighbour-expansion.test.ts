@@ -470,7 +470,7 @@ describe("retrieved-verse neighbourhood expansion", () => {
     }
   });
 
-  it("carries both text layers on the chunks it adds (ADR-0006 stays live)", async () => {
+  it("carries both text layers on the chunks it adds (ADR-0073 stays live)", async () => {
     const store = await baqarah();
     const { retrieve } = harness(store);
     const chunks = await retrieve(routed("Pertanyaan tanpa nama surah", ["generic question"]));

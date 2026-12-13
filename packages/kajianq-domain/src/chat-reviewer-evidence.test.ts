@@ -4,7 +4,7 @@ import { RunContext, type AssembledContext, type Chunk } from "@app/rag-core";
 import type { CostRecord } from "@app/contracts";
 import { createKajianQReviewer, DEFAULT_REFUSALS } from "./chat-reviewer";
 import { refusalFloorText } from "./chat-refusal";
-import { createKajianQAssembler } from "./chat-assembler";
+import { MACHINE_TRANSLATION_LABEL, createKajianQAssembler } from "./chat-assembler";
 import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
@@ -111,12 +111,13 @@ describe("reviewer evidence rendering", () => {
     const evidence = context.turns.at(-1)?.content ?? "";
     expect(evidence).not.toBe("");
     expect(captured.user).toContain(evidence);
-    // Both text layers of a fallback-track hit reach the reviewer.
+    // Both text layers of a fallback-track hit reach the reviewer; the
+    // translation is human-made, so no machine label rides it.
     expect(captured.user).toContain("بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ");
-    expect(captured.user).toContain("(Terjemahan mesin — lihat teks Arab asli)");
     expect(captured.user).toContain(
       "Dengan nama Allah Yang Maha Pengasih lagi Maha Penyayang. [QS. 1:1]",
     );
+    expect(captured.user).not.toContain(MACHINE_TRANSLATION_LABEL);
   });
 
   it("emits no dangling label for a chunk that carries none", async () => {
@@ -216,13 +217,10 @@ describe("generator-emitted refusal short-circuit", () => {
     // trigger here; the grade half is pinned by chat-dhaif-warning.test.ts.)
     const rules = events.filter((e) => e.kind === "product_rules");
     expect(rules).toHaveLength(1);
-    expect(rules[0]?.detail?.["applied"]).toEqual([
-      "machine_translation_label",
-      "ulama_disclaimer",
-    ]);
+    expect(rules[0]?.detail?.["applied"]).toEqual(["ulama_disclaimer"]);
     expect(result.text.startsWith(hybrid)).toBe(true);
     expect(result.text).toContain("bukan fatwa");
-    expect(result.text).toContain("Terjemahan mesin");
+    expect(result.text).not.toContain(MACHINE_TRANSLATION_LABEL);
   });
 
   it("honours a disabled-rules wiring on the hybrid path: no event, no append (#285's other half)", async () => {

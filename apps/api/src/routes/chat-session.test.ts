@@ -240,7 +240,7 @@ describe("GET /v1/chat/sessions/:id/messages", () => {
         label: "QS. 2:255",
         arabic: AYAT_KURSI.textAr,
         translation: AYAT_KURSI.textId,
-        machineTranslated: true,
+        machineTranslated: false,
         source: "Al-Baqarah",
       },
     ]);

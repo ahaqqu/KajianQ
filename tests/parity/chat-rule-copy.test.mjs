@@ -16,7 +16,7 @@ import {
 
 /**
  * Client↔server parity for the product's rule copy. The web peel classifies the
- * trailing rule run by the warning line, the marker vocabulary, and the ADR-0006
+ * trailing rule run by the warning line, the marker vocabulary, and the ADR-0073
  * machine-translation label; the server writes those strings from
  * `packages/kajianq-domain`, so a server-side reword could silently stop the peel
  * and resurrect the duplicate with a green suite. Every assertion below reddens
@@ -47,7 +47,7 @@ describe("the web rule copy matches the domain pack's canonical copy", () => {
     expect(CHAIN_WARNINGS.en).not.toBe(WARNINGS.en);
   });
 
-  it("pins the ADR-0006 MT label to the assembler's constant", () => {
+  it("pins the ADR-0073 MT label to the assembler's constant", () => {
     expect(MACHINE_TRANSLATION_LABEL).toBe(ASSEMBLER_LABEL);
   });
 

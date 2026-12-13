@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { KitabParseError } from "./kitab-error";
 import { parseKitabText } from "./kitab-parse";
+import { KITAB_COVERAGE_FLOOR } from "./kitab-coverage";
 import {
   KITAB_WORKS,
   getKitabWork,
   kitabVolumeCount,
+  kitabVolumeVerified,
   statedVolumeCount,
   type KitabWorkId,
 } from "./kitab-source";
@@ -113,6 +115,7 @@ describe("kitab registry", () => {
       expect(work.author.length, key).toBeGreaterThan(0);
       expect(work.rights.workPublicDomain, key).toBe(true);
       expect(work.rights.transcriptionLicence, key).toBe("none-declared");
+      expect(work.coverage, key).toBe(KITAB_COVERAGE_FLOOR);
       expect(work.textLayers, key).toContain("matn");
       expect(work.edition.marker.title.length, key).toBeGreaterThan(0);
       expect(work.edition.marker.publisher.length, key).toBeGreaterThan(0);
@@ -129,6 +132,13 @@ describe("kitab registry", () => {
         expect(work.volumes.evidence.length, key).toBeGreaterThan(0);
         expect(work.volumes.reason.length, key).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it("declares the same citable-share floor on every title", () => {
+    for (const [key, work] of Object.entries(KITAB_WORKS)) {
+      expect(work.coverage, key).toBe(KITAB_COVERAGE_FLOOR);
+      expect(work.coverage.minimumCitableShare, key).toBe(0.5);
     }
   });
 
@@ -223,6 +233,14 @@ describe("kitab volume set declarations", () => {
     expect(getKitabWork("musnad-ahmad").volumes.headerStatement).toBeNull();
   });
 
+  it("reports a set as unverified when the header states no count", () => {
+    const mudawwana = getKitabWork("mudawwana");
+    expect(kitabVolumeVerified(mudawwana, null)).toBe(false);
+    expect(kitabVolumeVerified(mudawwana, "16*6")).toBe(true);
+    expect(kitabVolumeVerified(getKitabWork("al-umm"), null)).toBe(false);
+    expect(kitabVolumeVerified(getKitabWork("al-umm"), "8")).toBe(true);
+  });
+
   it("requires the header to state the count the registry took from the header", () => {
     const withoutVolumes = { ...HEADERS.darimi };
     delete withoutVolumes["022.BookVOLS"];
@@ -242,13 +260,13 @@ describe("kitab volume set declarations", () => {
   it("refuses a transcription whose page markers cover only a small share of its text", () => {
     const body = [
       "# PageV01P001",
-      "### | [مسند أحمد]",
+      "### | [الموطأ]",
       `# ${"كلمة ".repeat(60)}`,
       "# PageV00P000",
       "# نص",
       "# PageV01P002",
     ].join("\n");
-    const refused = failure(header(HEADERS["musnad-ahmad"]) + body, "musnad-ahmad");
+    const refused = failure(header(HEADERS.muwatta) + body, "muwatta");
     expect(refused.reason).toBe("coverage-insufficient");
     expect(refused.message).toContain("% of the transcription's text");
     expect(refused.message).toContain("What would unblock it");

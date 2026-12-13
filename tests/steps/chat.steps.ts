@@ -21,7 +21,7 @@ const ANSWER_FIXTURE = [
   // Multi-line payloads ride one `data:` line per raw line (the route's
   // sseFrame escaping) — a literal blank line would terminate the frame.
   `event: delta\ndata: [QS. 2:255].\ndata: \ndata: ${DISCLAIMER}\n\n`,
-  'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":true,"source":"Al-Baqarah"}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}]}\n\n',
   // The route selected quran + hadith and then gave the source dimension up, so
   // its row names the route's SELECTION, not a restriction the search dropped.
   'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"skip","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
@@ -36,7 +36,7 @@ const FOLLOW_UP_ANSWER_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-follow-up","traceId":"tr-follow-up"}\n\n',
   "event: delta\ndata: Dalilnya adalah ayat kursi, ",
   "event: delta\ndata: [QS. 2:255].\n\n",
-  'event: citations\ndata: {"messageId":"m-follow-up","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":true,"source":"Al-Baqarah"}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-follow-up","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}]}\n\n',
   'event: trace\ndata: {"messageId":"m-follow-up","sources":[{"id":"chunk-1","source":"Al-Baqarah"}],"technical":{"intent":"factual","subQueries":["Apa dalilnya?","dalil ayat kursi"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}]}}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
@@ -52,7 +52,7 @@ const MD_ANSWER =
 const MD_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-md","traceId":"tr-md"}\n\n',
   `event: delta\ndata: ${MD_ANSWER.replaceAll("\n", "\ndata: ")}\n\n`,
-  'event: citations\ndata: {"messageId":"m-md","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":true,"source":"Al-Baqarah"}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-md","refusal":false,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}]}\n\n',
   `event: done\ndata: {}\n\n`,
 ].join("");
 
@@ -188,7 +188,7 @@ const HYBRID_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-hybrid","traceId":"tr-hybrid"}\n\n',
   "event: delta\ndata: Allah Mahahidup sebagaimana firman-Nya ",
   `event: delta\ndata: [QS. 2:255].\ndata: \ndata: Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.\ndata: \ndata: ${DISCLAIMER}\n\n`,
-  'event: citations\ndata: {"messageId":"m-hybrid","refusal":true,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":true,"source":"Al-Baqarah"}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-hybrid","refusal":true,"dhaifWarning":false,"citations":[{"label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}]}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
 
@@ -212,7 +212,7 @@ const TRANSCRIPT_FIXTURE = {
             label: "QS. 2:255",
             arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
             translation: "Allah, tidak ada tuhan selain Dia.",
-            machineTranslated: true,
+            machineTranslated: false,
             source: "Al-Baqarah",
           },
         ],
@@ -259,7 +259,7 @@ const TURNED_TRANSCRIPT_FIXTURE = {
             label: "QS. 2:255",
             arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
             translation: "Allah, tidak ada tuhan selain Dia.",
-            machineTranslated: true,
+            machineTranslated: false,
             source: "Al-Baqarah",
           },
         ],
@@ -750,7 +750,8 @@ Then("tapping the chip shows the Arabic original", async ({ page }) => {
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId("citation-arabic")).toContainText("اللَّهُ");
   await expect(sheet.getByTestId("citation-translation")).toBeVisible();
-  await expect(sheet.getByTestId("citation-mt-label")).toBeVisible();
+  // The Quran translation is human-made; the machine label is absent.
+  await expect(sheet.getByTestId("citation-mt-label")).toHaveCount(0);
   await expect(sheet.getByTestId("citation-source")).toHaveText("Al-Baqarah");
 });
 

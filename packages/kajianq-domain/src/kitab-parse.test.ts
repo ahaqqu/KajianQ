@@ -71,12 +71,22 @@ describe("kitab document parse", () => {
   });
 
   it("leaves a section unanchored rather than fabricating a volume-0 page", () => {
+    // A citable prelude keeps the file above the coverage floor; the section
+    // itself has no citable passage, so it must stay unanchored.
     const parsed = parseKitabText(
-      "# PageV01P001\n# PageV00P000\n### | [كتاب الطهارة]\n# نص\n# PageV00P005\n",
+      [
+        "### | [كتاب الطهارة]",
+        "# نص",
+        "# PageV00P005",
+        "# PageV01P001",
+        "### | [كتاب آخر]",
+        `# ${"كلمة ".repeat(60)}`,
+        "# PageV01P002",
+      ].join("\n"),
       "al-umm",
     );
-    expect(parsed.passages.every((passage) => !passage.citable)).toBe(true);
     expect(parsed.sections[0]).toMatchObject({ volume: 0, page: 0 });
+    expect(parsed.sections[1]).toMatchObject({ volume: 1, page: 2 });
   });
 
   it("keeps two fragments of one printed paragraph on their own pages", async () => {

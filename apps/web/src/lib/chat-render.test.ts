@@ -189,7 +189,7 @@ describe("renderBodyBlocks", () => {
 });
 
 // The trailing rule run — the shapes, orders, and repeats of `[warning]`,
-// `[disclaimer]`, and the ADR-0006 MT label — has its own spec:
+// `[disclaimer]`, and the ADR-0073 MT label — has its own spec:
 // `chat-render.dhaif-tail.test.ts`.
 describe("splitAnswerBlocks", () => {
   it("peels the disclaimer into its own block (ID copy)", () => {
@@ -224,7 +224,7 @@ describe("splitAnswerBlocks", () => {
     expect(splitAnswerBlocks(`Jawaban.\n\n${prose}`).disclaimer).toBeNull();
   });
 
-  it("the MT label stays the language-invariant ADR-0006 constant", () => {
+  it("the MT label stays the language-invariant ADR-0073 constant", () => {
     expect(MACHINE_TRANSLATION_LABEL).toBe("Terjemahan mesin — lihat teks Arab asli");
     expect(WARNING_MARKERS).toEqual(["[Peringatan]", "[Warning]"]);
   });

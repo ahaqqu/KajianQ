@@ -88,12 +88,13 @@ export async function deriveFeedbackCitations(input: {
 /**
  * Is the anchor grounded? A chunk id must be a trace retrieval ref; a
  * citation/translation/grade label must be a label of the derived citations
- * frame — and translation/grade additionally require the cited sheet to
- * actually carry that layer (flagging a translation that does not exist is
- * itself malformed). A grade anchor is valid only for a citation that renders
- * the flattened grade (no per-chain rows, not unread); a chain anchor must name
- * a row the citation actually rendered, at that position and with that row's
- * own grade and grader.
+ * frame. A translation anchor requires the citation's machine-provenance flag,
+ * not merely a translation layer: every stored translation is human-made unless
+ * a producer marks otherwise (ADR-0073), and flagging a human translation as a
+ * bad machine translation is a claim the server must not store. A grade anchor
+ * is valid only for a citation that renders the flattened grade (no per-chain
+ * rows, not unread); a chain anchor must name a row the citation actually
+ * rendered, at that position and with that row's own grade and grader.
  */
 export function validateFeedbackAnchor(input: {
   anchor: FeedbackAnchor;
@@ -105,7 +106,7 @@ export function validateFeedbackAnchor(input: {
   if (citations === null) return false;
   const citation = citations.citations.find((c) => c.label === anchor.id);
   if (citation === undefined) return false;
-  if (anchor.type === "translation") return citation.translation !== undefined;
+  if (anchor.type === "translation") return citation.machineTranslated;
   if (anchor.type === "chain") {
     const chain = citation.chains?.[anchor.chainIndex];
     return chain !== undefined && chain.grade === anchor.grade && chain.grader === anchor.grader;

@@ -284,7 +284,7 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
       label: "QS. 2:255",
       arabic: "النص العربي",
       translation: "Terjemahan Indonesia.",
-      machineTranslated: true,
+      machineTranslated: false,
       source: "Sumber Tampilan",
     });
   });
@@ -651,17 +651,35 @@ describe("answerFramesFor — the live route's entry (one shared store read, the
     expect(rows[0]).toMatchObject({ textAr: "النص العربي", parentTitle: "Sumber Tampilan" });
   });
 
-  it("the wire flag agrees with the assembler's machine-translation label (thermo-review A3)", () => {
-    // The same logical chunk as the assembler's renderer and the citation derive see it.
-    const bothLayers = chunk("c1", "QS. 2:255");
-    const evidence: Chunk = {
+  it("the wire flag agrees with the assembler's label on machine provenance", () => {
+    // A human translation: the same logical chunk sees no label and no wire claim.
+    const human = chunk("c1", "QS. 2:255");
+    const humanEvidence: Chunk = {
       id: "c1",
-      text: bothLayers.textAr,
-      metadata: { citation: "QS. 2:255", textAr: bothLayers.textAr, textId: bothLayers.textId },
+      text: human.textAr,
+      metadata: { citation: "QS. 2:255", textAr: human.textAr, textId: human.textId },
     };
-    expect(renderEvidenceChunk(evidence)).toContain(MACHINE_TRANSLATION_LABEL);
-    const frame = frameOf(traceWithChunks(["c1"]), "Ayat [QS. 2:255].", [bothLayers]);
-    expect(frame.citations[0]?.machineTranslated).toBe(true);
+    expect(renderEvidenceChunk(humanEvidence)).not.toContain(MACHINE_TRANSLATION_LABEL);
+    const humanFrame = frameOf(traceWithChunks(["c1"]), "Ayat [QS. 2:255].", [human]);
+    expect(humanFrame.citations[0]?.machineTranslated).toBe(false);
+
+    // A chunk a producer marked machine-made: both surfaces switch together.
+    const machine = chunk("c3", "QS. 2:255", {
+      metadata: { citation: "QS. 2:255", machineTranslated: true },
+    });
+    const machineEvidence: Chunk = {
+      id: "c3",
+      text: machine.textAr,
+      metadata: {
+        citation: "QS. 2:255",
+        textAr: machine.textAr,
+        textId: machine.textId,
+        machineTranslated: true,
+      },
+    };
+    expect(renderEvidenceChunk(machineEvidence)).toContain(MACHINE_TRANSLATION_LABEL);
+    const machineFrame = frameOf(traceWithChunks(["c3"]), "Ayat [QS. 2:255].", [machine]);
+    expect(machineFrame.citations[0]?.machineTranslated).toBe(true);
 
     // Arabic original only: neither surface claims a translation at all.
     const arabicOnly = chunk("c2", "QS. 112:1", { textId: null });

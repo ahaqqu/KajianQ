@@ -98,7 +98,7 @@ export type ScopeExpansion = {
 /**
  * Build one deterministic-expansion chunk. The text-layer metadata comes from
  * the shared `withTextLayers` owner — the same function the fused path calls —
- * so the assembler's Arabic + labeled-translation rule (ADR-0006) cannot go
+ * so the assembler's Arabic + labeled-translation rule (ADR-0073) cannot go
  * dead on exactly the chunks these features add, and the rule has one
  * implementation.
  *

@@ -138,7 +138,7 @@ export type KitabWork = {
    * below it is refused rather than cited for the work; a transcription that
    * clears it is ingested.
    */
-  coverage?: {
+  coverage: {
     minimumCitableShare: number;
     /** What a transcription that clears the floor would carry. */
     unblockedBy: string;
@@ -217,7 +217,6 @@ export function kitabCoverageRefusal(
   passages: readonly { text: string; citable: boolean }[],
 ): string | null {
   const floor = work.coverage;
-  if (floor === undefined) return null;
   const total = passages.reduce((n, passage) => n + passage.text.length, 0);
   const citable = passages.reduce((n, p) => n + (p.citable ? p.text.length : 0), 0);
   const share = total === 0 ? 0 : citable / total;

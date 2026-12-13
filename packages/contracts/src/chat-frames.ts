@@ -37,6 +37,11 @@ export const ChatCitationSchema = v.object({
    * not the rows nobody read.
    */
   chainsUnread: v.optional(v.boolean()),
+  /**
+   * True only when the chunk carries producer-marked machine provenance; an
+   * absent flag is false. No corpus producer sets it, so a human translation
+   * is never labelled machine-made.
+   */
   machineTranslated: v.boolean(),
   source: v.optional(v.pipe(v.string(), v.minLength(1))),
 });

@@ -202,6 +202,16 @@ whose set is unestablished is **refused by name**, and the refusal states what t
 file does carry, because a citation would otherwise have to invent the volume it
 renders.
 
+**A different producer schema is not admitted by a separator change.** Some
+OpenITI files (the ShamAY Musnad exports, for example) use Shamela's own key
+vocabulary — `Lng:`, `auth:`, `عدد الأجزاء:` — and carry no canonical
+`022.BookVOLS` or `043.EdPUBLISHER`, so `meta.present` never becomes true and the
+lexer refuses the line as `unclassified-line`: loud, not silent. Their
+per-paragraph page markers also repeat pages, which the strictly increasing
+page-order rule refuses even if the header were read. A producer adapter — a
+header key map plus a non-decreasing page policy — is a follow-up decision, not
+a lexer tweak; until then, such a file is not admitted.
+
 The pass writes the **Arabic track and nothing else**: no translation is
 requested, loaded or attached (ADR-0073), so `text_id` and `embedding_fallback`
 stay null on every row and the Indonesian rendering is written when an answer is
@@ -217,7 +227,7 @@ bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<
 
 It re-reads the transcription exactly as `--check` did, so a refused file writes
 nothing; archives the raw bytes to R2 through the `ObjectStore` seam
-(`kitab/openiti/<work>/<fingerprint>/`, ADR-0006); then runs the standard
+(`kitab/openiti/<work>/<fingerprint>/`, ADR-0073); then runs the standard
 `runIngestion` path — one section-summary call per parent, one embedding track of
 every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
 counts, the quarantine (passages, characters and first source line per reason:

@@ -1,4 +1,5 @@
 import type { KitabWork } from "./kitab-source";
+import { KITAB_COVERAGE_FLOOR } from "./kitab-coverage";
 import { noLicence } from "./kitab-rights";
 
 /**
@@ -45,6 +46,7 @@ export const AL_UMM: KitabWork = {
     headerStatement: null,
     note: null,
   },
+  coverage: KITAB_COVERAGE_FLOOR,
   rights: noLicence("OpenITI and Shamela", 204),
   textLayers: ["matn"],
   upstream: {
@@ -85,6 +87,7 @@ export const TAHDHIB_AKHLAQ: KitabWork = {
     headerStatement: null,
     note: null,
   },
+  coverage: KITAB_COVERAGE_FLOOR,
   rights: noLicence("OpenITI and Shamela", 421),
   textLayers: ["matn"],
   upstream: {
