@@ -116,6 +116,9 @@ export function normalizeCitationLabel(label: string): string {
 export function citationCandidatesIn(text: string): string[] {
   return scanCitations(text).map((citation) => citation.label);
 }
+/** A citation-shaped span: its offsets in the text and its comparison form. One
+ * shape for the grammar scan and every scan that composes with it. */
+export type CitationSpan = { start: number; end: number; label: string };
 /**
  * The same scan as {@link citationCandidatesIn}, but carrying each span's
  * offsets in the original text and ordered by **position in the text** rather
@@ -128,7 +131,7 @@ export function citationCandidatesIn(text: string): string[] {
  * middle of a citation. Both exports read the one scan, so the grammar,
  * the normalization, and the de-duplication rule cannot drift between them.
  */
-export function citationSpansIn(text: string): { start: number; end: number; label: string }[] {
+export function citationSpansIn(text: string): CitationSpan[] {
   return scanCitations(text)
     .map((citation) => ({ ...citation }))
     .sort((a, b) => a.start - b.start);
@@ -239,8 +242,8 @@ export function citationSpansIn(text: string): { start: number; end: number; lab
  * separator or the dot, or when a draft can carry an uninterrupted non-address
  * tail longer than the scan can read.
  */
-function scanCitations(text: string): { start: number; end: number; label: string }[] {
-  const found: { start: number; end: number; label: string }[] = [];
+function scanCitations(text: string): CitationSpan[] {
+  const found: CitationSpan[] = [];
   const seen = new Set<string>();
   const { text: scanned, offsets } = stripCitationFormattingWithOffsets(text);
   for (const grammar of CITATION_GRAMMARS) {

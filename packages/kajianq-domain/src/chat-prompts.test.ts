@@ -320,6 +320,30 @@ describe("the directed reread decision", () => {
     expect(noAddress).toBeNull();
     expect(absentAddress).toBeNull();
   });
+
+  it("directs the reread for a prose-named hadith the context carries", () => {
+    // The addressed-evidence read joins identity pairs, not the label spelling: a
+    // question naming "Bukhari 735" in prose must reach the directed reading when
+    // the assembled context carries that hadith.
+    const hadith: Chunk = {
+      id: "c-hr-bukhari-735",
+      text: "HR. Bukhari no. 735 — sanad",
+      metadata: {
+        citation: "HR. Bukhari no. 735",
+        sourceType: "hadith",
+        collection: "bukhari",
+        hadithNo: "735",
+      },
+    };
+    const reread = addressedReread({
+      question: "Jelaskan sanad Bukhari 735.",
+      context: hadith.text,
+      chunks: [hadith],
+      language: "id",
+    });
+    expect(reread?.purpose).toBe(ADDRESSED_REREAD_PURPOSE);
+    expect(reread?.addressed).toEqual(["HR. Bukhari no. 735"]);
+  });
 });
 
 /**
