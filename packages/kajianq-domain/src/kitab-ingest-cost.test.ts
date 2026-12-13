@@ -57,6 +57,14 @@ describe("kitab paid-run estimate", () => {
     }
   });
 
+  it("charges no summarizer leg when the flag disables summaries", () => {
+    const estimate = estimateKitabPaidRun(input({ parents: 0, summaryCharsPerParent: 0 }));
+    expect(estimate.summaryInputTokens).toBe(0);
+    expect(estimate.summaryOutputTokens).toBe(0);
+    expect(estimate.summarizerMicroUsd).toBe(0);
+    expect(estimate.totalMicroUsd).toBe(estimate.embeddingMicroUsd);
+  });
+
   it("rounds a partial token up, because a partial token is still billed", () => {
     const estimate = estimateKitabPaidRun(
       input({ citableChars: 1, parents: 0, summaryCharsPerParent: 0, charsPerParent: 0 }),

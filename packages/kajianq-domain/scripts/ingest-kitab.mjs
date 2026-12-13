@@ -4,7 +4,7 @@
  *
  *   bun run ingest:kitab -- --work <id> --source <path> --check       # free: read + report
  *   bun run ingest:kitab -- --work <id> --source <path> --estimate    # free: the paid pass's arithmetic
- *   bun run ingest:kitab -- --work <id> --source <path> --snapshot <label>   # the paid pass
+ *   bun run ingest:kitab -- --work <id> --source <path> --snapshot <label> [--no-summaries]   # the paid pass
  *
  * Source: the staged OpenITI transcription of the work (`--source`, a local file;
  * raw bytes belong in R2 per ADR-0073, never in the repo). The archived bytes are
@@ -21,6 +21,13 @@
  * The run writes the Arabic track and nothing else: no translation is requested,
  * loaded or attached (ADR-0073), so every row's `text_id` and `embedding_fallback`
  * stay null and the Indonesian wording is produced when an answer is written.
+ *
+ * `--no-summaries` drops the section-summary leg from the paid pass: the
+ * summarizer role is never resolved and no summary call is made, so a run with
+ * only the embedder configured can ingest the embeddings. Parents are then
+ * written without a summary in their metadata — absent, not an empty placeholder.
+ * The section summary has no reader yet, so the corpus can be embedded now and
+ * the summaries deferred until a consumer exists.
  */
 import * as app from "@app/infra";
 import * as ingest from "@app/rag-ingest";
@@ -30,6 +37,7 @@ import {
   parseKitabArgs,
   readTranscription,
   requireSnapshot,
+  resolveKitabSummarizer,
 } from "./kitab-pass.mjs";
 
 const R2_PREFIX = "kitab/openiti";
@@ -95,17 +103,18 @@ if (cli.mode === "estimate") {
     return { modelId, in: Number(prices.in ?? 0), out: Number(prices.out ?? 0) };
   };
   const embed = priceOf("embedder");
-  const summarize = priceOf("summarizer");
+  const summarize = cli.noSummaries ? { modelId: null, in: 0, out: 0 } : priceOf("summarizer");
 
   const citableChars = read.chunking.parents
     .flatMap((parent) => parent.children)
     .reduce((n, child) => n + child.textPrimary.length, 0);
   const parents = read.chunking.parents.length;
+  const summarizedParents = cli.noSummaries ? 0 : parents;
   const estimate = domain.estimateKitabPaidRun({
     citableChars,
-    parents,
+    parents: summarizedParents,
     charsPerToken: 2.5,
-    summaryCharsPerParent: 400,
+    summaryCharsPerParent: cli.noSummaries ? 0 : 400,
     charsPerParent: parents === 0 ? 0 : Math.ceil(citableChars / parents),
     prices: {
       embedIn: embed.in,
@@ -117,8 +126,9 @@ if (cli.mode === "estimate") {
     inputs: {
       citableChars,
       parents,
+      summarizeParents: !cli.noSummaries,
       charsPerToken: 2.5,
-      summaryCharsPerParent: 400,
+      summaryCharsPerParent: cli.noSummaries ? 0 : 400,
     },
     models: { embedder: embed.modelId, summarizer: summarize.modelId },
     pricesMicroUsdPerMTok: {
@@ -159,12 +169,17 @@ const { provider: embedder } = app.resolveRole(config, "embedder", {
   env: process.env,
   retrySchedule: app.batchRetrySchedule,
 });
-const { provider: summarizerProvider, missingKeys } = app.resolveRole(config, "summarizer", {
-  env: process.env,
-  retrySchedule: app.batchRetrySchedule,
-});
-if (missingKeys.length > 0) {
-  fail(`no API key for the summarizer role: ${missingKeys.join(", ")}`);
+let summarizerProvider;
+try {
+  summarizerProvider = resolveKitabSummarizer({
+    config,
+    env: process.env,
+    retrySchedule: app.batchRetrySchedule,
+    resolveRole: app.resolveRole,
+    noSummaries: cli.noSummaries,
+  });
+} catch (error) {
+  fail(error.message);
 }
 
 // Archive the raw transcription before persisting derived rows (ADR-0073).
@@ -183,7 +198,8 @@ const result = await ingest.runIngestion(
   {
     store,
     embedder,
-    summarizer: domain.kitabSectionSummarizer(summarizerProvider),
+    summarizer:
+      summarizerProvider === null ? null : domain.kitabSectionSummarizer(summarizerProvider),
     embedBatchSize: 64,
     writeBatchSize: 64,
   },

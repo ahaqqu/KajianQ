@@ -222,22 +222,28 @@ The paid pass is one command, and it is gated on the verified pre-ingest snapsho
 of §1 — it refuses to start without the label:
 
 ```bash
-bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<…>
+bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<…> [--no-summaries]
 ```
+
+Add `--no-summaries` to embed the corpus without the section-summary leg: the
+summarizer role is not resolved and no summary call is made, so the pass needs
+only the embedder credential, and parents are written without a summary field.
+The summary has no reader yet, so the default keeps summaries on and this flag
+defers them until something consumes them.
 
 It re-reads the transcription exactly as `--check` did, so a refused file writes
 nothing; archives the raw bytes to R2 through the `ObjectStore` seam
 (`kitab/openiti/<work>/<fingerprint>/`, ADR-0073); then runs the standard
-`runIngestion` path — one section-summary call per parent, one embedding track of
-every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
+`runIngestion` path — one section-summary call per parent when summaries are on,
+one embedding track of every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
 counts, the quarantine (passages, characters and first source line per reason:
 unheaded opening, unpaged placeholder, sharh) and the cost.
 
-**What the staged Al-Umm costs** (measured on the transcription itself: 2,234 page
-markers, 1,946 sections, 1,924 parents, 7,009 chunks, 5,949,009 characters of
-citable Arabic, nothing quarantined; prices read from
-`packages/infra/src/providers/models.json` at run time, and `--estimate` prints
-the model ids it used):
+**What the staged Al-Umm costs on the default run** (measured on the transcription
+itself: 2,234 page markers, 1,946 sections, 1,924 parents, 7,009 chunks, 5,949,009
+characters of citable Arabic, nothing quarantined; prices read from
+`packages/infra/src/providers/models.json` at run time, `--estimate` prints the
+model ids it used, and `--no-summaries` removes the summary row):
 
 | Step                             | Tokens                     | Price (micro-USD/MTok) | Cost (micro-USD)    |
 | -------------------------------- | -------------------------- | ---------------------- | ------------------- |
