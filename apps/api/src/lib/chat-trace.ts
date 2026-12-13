@@ -8,6 +8,7 @@ import {
 import type { DocChildById, RagStore } from "@app/infra";
 import { CITATION_SUPPORT_PURPOSE, type StoreBridge } from "@app/kajianq-domain";
 import { traceModelsOf } from "./chat-trace-models";
+import { projectRefusal, refusalEventOf } from "./chat-trace-refusal";
 export {
   citationEvidenceFor,
   citedSourcesOf,
@@ -90,32 +91,11 @@ export function traceChunkIds(trace: Trace): string[] {
 }
 
 /**
- * True when the trace records a refusal decision — a `refusal` event with its
- * trigger, the same signal the eval harness's refusal detection reads
- * (ADR-0007). ONE owner for "is the delivered text the product's own rather
- * than a draft?": both the citations frame's flag (`chat-citations.ts`) and the
- * route's chunking branch (`chat.ts`) ask it, so the two spellings cannot drift
- * apart. The writer is not always the reviewer: a run whose route carries no
- * question is declined by the runner and records the same event kind, because
- * the fact the kind carries — the user gets product copy, not a model's draft —
- * is the same one.
- *
- * The trigger→delivery map this predicate relies on, stated once here for every
- * reader of it (`chat.ts`'s chunking branch included): a `generator_refusal`
- * returns the draft — the pure refusal unchanged, the hybrid through the Always
- * rules — so the settled text must be chunked; **anything else REPLACES the
- * delivered text with product copy** and must not replay the vendor's deltas.
- * The replacement triggers today are `ungrounded_citation` (the deterministic
- * gate), `reviewer_fail` (the paid reviewer), `asserting_refusal_draft` (the
- * decline backstop) and `content_free_decline` (the runner's decline of a route
- * that carries no question at all); adding one keeps this invariant, which is
- * why the route asks this predicate rather than the trigger value. The
- * vocabulary itself has one owner: `RefusalTrigger` in `@app/kajianq-domain`
- * (`chat-refusal.ts`).
+ * Re-exported so this module stays the one import site for the frame, the
+ * citations flag and the route's chunking branch. The reader lives in
+ * `chat-trace-refusal.ts` with the projection it serves.
  */
-export function traceRefused(trace: Trace): boolean {
-  return trace.events.some((event) => event.kind === "refusal");
-}
+export { projectRefusal, refusalEventOf, traceRefused } from "./chat-trace-refusal";
 
 /** The chunk's display title, when the store row resolves with a non-empty one. */
 function sourceTitleOf(row: DocChildById | undefined): string | undefined {
@@ -225,6 +205,12 @@ export function deriveTraceFrame(input: {
   // threshold. Absent when the run never reached the pre-gate (a refusal, a
   // validator failure, an unwired decider) — absence is never "cleared".
   const reviewerEvent = trace.events.findLast(isReviewerDecision);
+  // The refusal the run settled on, when it recorded one — the reason a reader
+  // is looking at product copy or a declined draft instead of an answer. The
+  // block's presence is the signal: it is omitted on a real answer, never
+  // emitted empty, so "an answer" and "a refusal with no recorded trigger"
+  // stay distinguishable.
+  const refusalEvent = refusalEventOf(trace);
   return {
     messageId,
     sources: [...input.citedSources],
@@ -265,6 +251,7 @@ export function deriveTraceFrame(input: {
             },
           }
         : {}),
+      ...(refusalEvent !== undefined ? { refusal: projectRefusal(refusalEvent) } : {}),
     },
   };
 }
