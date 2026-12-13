@@ -733,6 +733,60 @@ describe("ChatTraceFrameSchema", () => {
     });
   });
 
+  /**
+   * The refusal block is the answer to "why is there no answer?": the trigger is
+   * the domain pack's opaque vocabulary and the stage names the slot the delivered
+   * text occupies. Its PRESENCE is the signal — an answer carries none — and a
+   * trigger the frame has not learned yet still parses, so a new vocabulary member
+   * reaches the panel instead of failing the payload.
+   */
+  describe("the refusal block", () => {
+    const refusalBlock = (value: unknown) => ({
+      ...FRAME,
+      technical: { ...FRAME.technical, refusal: value },
+    });
+
+    it("accepts a trigger and its stage", () => {
+      const parsed = v.parse(
+        ChatTraceFrameSchema,
+        refusalBlock({ stage: "generator", trigger: "ungrounded_citation" }),
+      );
+      expect(parsed.technical.refusal).toEqual({
+        stage: "generator",
+        trigger: "ungrounded_citation",
+      });
+    });
+
+    it("accepts a trace that recorded the refusal but no trigger", () => {
+      const parsed = v.parse(ChatTraceFrameSchema, refusalBlock({ stage: "reviewer" }));
+      expect(parsed.technical.refusal?.trigger).toBeUndefined();
+    });
+
+    it("accepts a trigger this contract has no vocabulary for (opaque, like a source type)", () => {
+      expect(
+        v.safeParse(ChatTraceFrameSchema, refusalBlock({ stage: "generator", trigger: "future" }))
+          .success,
+      ).toBe(true);
+    });
+
+    it("rejects a block with no stage: the slot the text occupies is the record", () => {
+      for (const stage of [undefined, "", 1, null]) {
+        expect(v.safeParse(ChatTraceFrameSchema, refusalBlock({ stage })).success).toBe(false);
+      }
+    });
+
+    it("rejects an empty trigger rather than reading it as a recorded one", () => {
+      expect(
+        v.safeParse(ChatTraceFrameSchema, refusalBlock({ stage: "generator", trigger: "" }))
+          .success,
+      ).toBe(false);
+    });
+
+    it("accepts a frame with no refusal block (an answer, and older traces alike)", () => {
+      expect(v.parse(ChatTraceFrameSchema, FRAME).technical.refusal).toBeUndefined();
+    });
+  });
+
   it("accepts a session message carrying the optional trace frame, and a user turn without one", () => {
     const parsed = v.parse(ChatSessionMessagesSchema, {
       sessionId: "s1",
