@@ -1,5 +1,5 @@
 import type { Chunk } from "@app/rag-core";
-import { citationSpansIn } from "./chat-citation-normalize";
+import { questionCitationSpans } from "./chat-citation-prose";
 import { citationLabelsOf } from "./chat-citation-validator";
 import { parseHadithCitation } from "./hadith-source";
 import { parseQuranCitation } from "./quran-source";
@@ -10,12 +10,15 @@ import { parseQuranCitation } from "./quran-source";
  * A citation label is an **identifier**, not a topic: `HR. <collection> no. <n>`
  * names one stored passage whether or not its wording resembles the question,
  * so retrieval has to recognise the label the caller wrote and read its
- * address rather than hope dense similarity surfaces it. Detection therefore
- * uses the same grammar scan the citation gate uses — a label the question
- * spells is the label the gate will later compare — and maps each parsed
- * address onto the **metadata identity the corpus wrote at ingest**: a hadith's
- * collection and number, an ayah's surah and ayah. Those pairs are what the
- * store's generic metadata read matches; the engine never learns what they mean.
+ * address rather than hope dense similarity surfaces it. Detection reads the
+ * grammar's own spans plus the **prose forms a reader writes** and the grammar
+ * cannot spell (`Bukhari 735`, `Sahih al-Bukhari 735`) — a prose reading is a
+ * RETRIEVAL reading only, so it widens which stored rows are read and never
+ * what the gate grounds, and a draft still grounds solely on a label the grammar
+ * compares. Each parsed address is mapped onto **the metadata identity the
+ * corpus wrote at ingest**: a hadith's collection and number, an ayah's surah and
+ * ayah. Those pairs are what the store's generic metadata read matches; the
+ * engine never learns what they mean.
  *
  * The reference is read off the **verbatim question**, never off a router
  * sub-query, so a paraphrase cannot move it. A form whose identity is not a
@@ -132,7 +135,9 @@ function writtenSpan(sourceText: string, start: number, end: number): string {
 export function citationLabelScan(sourceText: string): CitationLabelScan {
   const references: CitationReference[] = [];
   const dropped: DroppedCitationLabel[] = [];
-  for (const span of citationSpansIn(sourceText)) {
+  // The grammar's readings plus the prose forms it cannot spell: the lookup must
+  // recognise a source a reader names the way a reader names it.
+  for (const span of questionCitationSpans(sourceText)) {
     const hadith = parseHadithCitation(span.label);
     if (hadith !== null) {
       if (DASH_JOINED.test(hadith.hadithNo)) {
