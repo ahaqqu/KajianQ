@@ -1,11 +1,12 @@
 /**
  * kitab-pass.mjs — the CLI-side I/O of the `ingest:kitab` pass, kept in one module
  * so the composition root stays a thin script within the agentic import cap and
- * so the two rules that must never be skipped — the snapshot gate and the
- * translation-map contract — are testable on their own.
+ * so the rules that must never be skipped — the snapshot gate and the argument
+ * contract — are testable on their own.
  *
- * The raw transcription, the snapshot check and the archive put all live here;
- * everything Islamic-domain about the run stays in the pack's TypeScript modules.
+ * The raw transcription, the snapshot check, the argument parsing and the
+ * archive put all live here; everything Islamic-domain about the run stays in
+ * the pack's TypeScript modules.
  */
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -42,19 +43,53 @@ export function requireSnapshot(label, run = runSnapshotRequire) {
   }
 }
 
+/** The arguments a mode accepts as `<flag> <value>`. */
+const VALUE_FLAGS = new Set(["--source", "--work", "--snapshot"]);
+const MODE_FLAGS = new Set(["--check", "--estimate"]);
+
 /**
- * The paid translation step's output: a JSON object of chunk key → Indonesian
- * text. Empty and non-string entries are dropped rather than written, so a chunk
- * with no translation keeps an empty secondary track instead of an empty string.
+ * Parse the pass's arguments, rejecting every flag the pass does not own.
+ *
+ * `--translations` is refused by name rather than ignored: the corpus never
+ * holds a machine translation of a primary text (ADR-0073), so a file that used
+ * to attach one must fail loudly instead of appearing to be applied.
  */
-export function loadTranslations(path) {
-  const map = new Map();
-  if (!path) return map;
-  const parsed = JSON.parse(readFileSync(path, "utf8"));
-  for (const [key, text] of Object.entries(parsed)) {
-    if (typeof text === "string" && text.trim().length > 0) map.set(key, text);
+export function parseKitabArgs(argv) {
+  const values = new Map();
+  const modes = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--translations") {
+      throw new Error(
+        "kitab ingestion writes no translation: a stored translation exists only where a human made one (ADR-0073), so --translations is not a mode this pass accepts",
+      );
+    }
+    if (MODE_FLAGS.has(arg)) {
+      modes.push(arg);
+      continue;
+    }
+    if (VALUE_FLAGS.has(arg)) {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error(`${arg} needs a value`);
+      }
+      values.set(arg, value);
+      index += 1;
+      continue;
+    }
+    throw new Error(
+      `unknown flag "${arg}"; the pass accepts --source, --work, --check, --estimate, --snapshot`,
+    );
   }
-  return map;
+  if (modes.length > 1) throw new Error("--check and --estimate are separate modes; pass one");
+  const source = values.get("--source") ?? "";
+  if (source === "") throw new Error("--source <path> is required (the staged transcription file)");
+  return {
+    source,
+    workId: values.get("--work") ?? "al-umm",
+    snapshot: values.get("--snapshot") ?? "",
+    mode: modes[0] === "--check" ? "check" : modes[0] === "--estimate" ? "estimate" : "paid",
+  };
 }
 
 /** Where one transcription's bytes are archived: prefix + content fingerprint. */

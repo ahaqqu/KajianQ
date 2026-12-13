@@ -32,6 +32,14 @@ import {
  * passage count, character count and first source line, so the loss is auditable
  * before a paid run.
  *
+ * **No chunk carries a translation.** A stored translation exists only where a
+ * human made one, and no kitab title in this corpus ships one (ADR-0073), so
+ * every child's secondary track stays empty and the store's `text_id` and
+ * `embedding_fallback` stay null for these rows. The Arabic is the evidence; the
+ * Indonesian rendering is written while the answer is, never stored and never
+ * quoted as the source's words. There is no translation step to forget to skip:
+ * the chunker has no input for one.
+ *
  * A paragraph is never split for length: a paragraph longer than the target is
  * its own chunk, because cutting one would cut a ruling or a transmission chain.
  */
@@ -41,13 +49,6 @@ export const KITAB_CHUNK_MAX_CHARS = 1200;
 
 export type KitabChunkOptions = {
   maxChars?: number;
-  /**
-   * Indonesian translations keyed by {@link kitabChunkKey} — the paid translation
-   * step's output, joined here so a chunk's secondary track is the translation
-   * of exactly that chunk. Absent means "not translated yet": the secondary
-   * track stays empty and the chunk is never labeled as machine-translated.
-   */
-  translations?: ReadonlyMap<string, string>;
 };
 
 /** One reason a span is held back, with enough of its size to audit the loss. */
@@ -61,8 +62,10 @@ export type KitabQuarantine = {
 };
 
 export type KitabQuarantineStats = {
-  /** Passages the edition prints before its pagination (volume 0 / page 0). */
-  unpagedOpening: KitabQuarantine;
+  /** Front matter printed before the work's first heading, with no bab to belong to. */
+  unheadedOpening: KitabQuarantine;
+  /** Passages no closing marker places on a printed page (the volume-0 placeholder). */
+  unpaged: KitabQuarantine;
   /** Passages whose layer the work does not carry (sharh in a matn-only work). */
   sharh: KitabQuarantine;
 };
@@ -72,7 +75,6 @@ export type KitabChunking = {
   quarantined: KitabQuarantineStats;
   stats: {
     chunks: number;
-    translatedChunks: number;
     longestChunkChars: number;
     /**
      * Sections that produced no parent row: a heading closed by the next heading
@@ -184,14 +186,22 @@ export function chunkKitabPassages(
     parsed.sections.map((section) => [sectionKey(section.volume, section.seq), section]),
   );
   const quarantined: KitabQuarantineStats = {
-    unpagedOpening: emptyQuarantine(),
+    unheadedOpening: emptyQuarantine(),
+    unpaged: emptyQuarantine(),
     sharh: emptyQuarantine(),
   };
   const parents: ParsedParent[] = [];
-  let translatedChunks = 0;
   let longestChunkChars = 0;
 
-  for (const [key, passages] of groupBySection(parsed.passages)) {
+  // Front matter takes no chunk: it sits under no bab, so a citation of it could
+  // name no section the reader can turn to. It is counted, not dropped quietly.
+  const body = parsed.passages.filter((passage) => passage.sectionSeq !== 0);
+  recordQuarantine(
+    quarantined.unheadedOpening,
+    parsed.passages.filter((passage) => passage.sectionSeq === 0),
+  );
+
+  for (const [key, passages] of groupBySection(body)) {
     const section = byKey.get(key);
     const first = passages[0];
     if (section === undefined || first === undefined) continue;
@@ -204,7 +214,7 @@ export function chunkKitabPassages(
       const passage = head.passage;
       if (!passage.citable) {
         recordQuarantine(
-          quarantined.unpagedOpening,
+          quarantined.unpaged,
           chunk.map((entry) => entry.passage),
         );
         continue;
@@ -218,16 +228,12 @@ export function chunkKitabPassages(
       }
       const text = chunk.map((entry) => entry.passage.text).join("\n");
       const ordinal = children.length;
-      const translation = options.translations?.get(kitabChunkKey(parentSourceKey, ordinal));
-      const secondary =
-        translation !== undefined && translation.trim().length > 0 ? translation : null;
-      if (secondary !== null) translatedChunks += 1;
       longestChunkChars = Math.max(longestChunkChars, text.length);
       children.push({
         sourceKey: kitabChunkKey(parentSourceKey, ordinal),
         textRaw: chunk.map((entry) => entry.passage.raw).join("\n"),
         textPrimary: text,
-        textSecondary: secondary,
+        textSecondary: null,
         citation: {
           sourceType: KITAB_SOURCE_TYPE,
           work: workId,
@@ -245,7 +251,6 @@ export function chunkKitabPassages(
           sectionSeq: section.seq,
           sectionKind: section.kind,
           textLayer: head.layer,
-          machineTranslated: secondary !== null,
           // A passage that sits directly under a book heading names no bab: the
           // heading is the kitab it belongs to, not a chapter under itself.
           citation: formatKitabCitation({
@@ -282,8 +287,7 @@ export function chunkKitabPassages(
     parents,
     quarantined,
     stats: {
-      chunks: parents.reduce((n, p) => n + p.children.length, 0),
-      translatedChunks,
+      chunks: parents.reduce((n, parent) => n + parent.children.length, 0),
       longestChunkChars,
       childlessSections: parsed.sections.length - parents.length,
     },

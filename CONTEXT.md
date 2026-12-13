@@ -16,6 +16,10 @@ _Avoid_: the chatbot, the app (ambiguous — say KajianQ)
 A classical Islamic source text (author died pre-600 H) ingested from Shamela/OpenITI, cited as Kitab, Author, Volume, Page, Bab.
 _Avoid_: book (ambiguous with generic books)
 
+**Volume set**:
+The printed volumes a title's pagination covers, and therefore the volume numbers a kitab citation may name. Recorded once per title and established either from the transcription's own header statement or from the volumes its page markers name; a title whose set cannot be established is refused rather than cited with an invented volume.
+_Avoid_: jilid count, volume count (when it is really the set), number of books (ambiguous with kitab sections)
+
 **Madzhab**:
 One of the four Sunni legal schools, a four-value enum the router classifies into: `hanafi | maliki | syafii | hambali`. The classification lands on the Trace and is neither a retrieval filter nor a comparison axis while stored rows carry no such key (ADR-0071).
 _Avoid_: sect, denomination, school (unqualified)

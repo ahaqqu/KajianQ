@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { chunkKitabPassages, KITAB_CHUNK_MAX_CHARS } from "./kitab-chunk";
 import { parseKitabText } from "./kitab-parse";
-import { formatKitabCitation, kitabChunkKey, kitabParentSourceKey } from "./kitab-source";
+import { formatKitabCitation } from "./kitab-source";
 
 /**
  * The chunker against the real opening excerpt of Al-Umm.
@@ -96,7 +96,7 @@ describe("kitab chunking", () => {
 
   it("writes the opening to the page its closing marker names, never to page zero", async () => {
     const { parsed, chunking } = await chunkOpening();
-    expect(chunking.quarantined.unpagedOpening.passages).toBe(0);
+    expect(chunking.quarantined.unpaged.passages).toBe(0);
     expect(chunking.quarantined.sharh.passages).toBe(0);
     const opening = parsed.passages.filter((passage) => passage.line < 70);
     expect(opening.length).toBeGreaterThan(0);
@@ -151,27 +151,44 @@ describe("kitab chunking", () => {
     expect(chunking.parents).toHaveLength(0);
   });
 
-  it("attaches a translation to the chunk it translates and labels it as machine translation", () => {
+  it("writes no secondary track: a kitab holds no machine translation (ADR-0073)", () => {
     const parsed = parseKitabText("### | [كتاب الصلاة]\n# نص المتن\n# PageV01P001\n", "al-umm");
-    const parentKey = kitabParentSourceKey("al-umm", 1, 1);
-    const key = kitabChunkKey(parentKey, 0);
-    const chunking = chunkKitabPassages(parsed, {
-      translations: new Map([[key, "teks terjemahan"]]),
-    });
+    // The chunker takes no translation input at all, so there is no option that
+    // could attach one; the field exists on the engine's shape and stays null.
+    const options = { maxChars: KITAB_CHUNK_MAX_CHARS };
+    const chunking = chunkKitabPassages(parsed, options);
     const child = chunking.parents[0]?.children[0];
     if (child === undefined) throw new Error("expected a chunk");
-    expect(child.textSecondary).toBe("teks terjemahan");
-    expect((child.metadata as { machineTranslated: boolean }).machineTranslated).toBe(true);
-    expect(chunking.stats.translatedChunks).toBe(1);
+    expect(child.textSecondary).toBeNull();
+    const metadata = child.metadata as Record<string, unknown>;
+    expect("machineTranslated" in metadata).toBe(false);
+    expect("translatedChunks" in chunking.stats).toBe(false);
+  });
 
-    // Without a translation the secondary track stays empty — never fabricated.
-    const untranslated = chunkKitabPassages(parsed);
-    const untranslatedChild = untranslated.parents[0]?.children[0];
-    if (untranslatedChild === undefined) throw new Error("expected a chunk");
-    expect(untranslatedChild.textSecondary).toBeNull();
-    expect((untranslatedChild.metadata as { machineTranslated: boolean }).machineTranslated).toBe(
-      false,
+  it("quarantines front matter with no bab instead of writing a chunk that names none", () => {
+    const parsed = parseKitabText(
+      "#META# 020.BookTITLE\t:: الأم\n#META# 022.BookVOLS\t:: 8\n#META#Header#End#\n# عنوان المقدمة\n# PageV01P001\n# | كتاب الطهارة\n# نص الباب\n# PageV01P002\n",
+      "al-umm",
     );
+    const chunking = chunkKitabPassages(parsed);
+    expect(chunking.quarantined.unheadedOpening.passages).toBe(1);
+    expect(chunking.quarantined.unheadedOpening.firstLine).toBe(4);
+    const written = chunking.parents.flatMap((parent) => parent.children.map((c) => c.textPrimary));
+    expect(written).toEqual(["نص الباب"]);
+  });
+
+  it("writes no parent anchored to the volume-0 placeholder", () => {
+    const parsed = parseKitabText(
+      "# PageV00P000\n### | [كتاب الطهارة]\n# نص أول\n# PageV00P001\n# نص ثانٍ\n# PageV01P001\n",
+      "al-umm",
+    );
+    const chunking = chunkKitabPassages(parsed);
+    expect(chunking.parents).toHaveLength(1);
+    const metadata = chunking.parents[0]?.metadata as { volume: number; sectionLabel: string };
+    expect(metadata.volume).toBe(1);
+    expect(metadata.sectionLabel).toBe("كتاب الطهارة");
+    const written = chunking.parents.flatMap((parent) => parent.children.map((c) => c.textPrimary));
+    expect(written).toEqual(["نص ثانٍ"]);
   });
 
   it("renders the citation the reader can turn to, bab included only when there is one", async () => {

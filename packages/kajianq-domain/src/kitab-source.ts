@@ -1,4 +1,5 @@
 import type { Madzhab, TextLayer } from "./filters";
+import { KITAB_WORKS } from "./kitab-works";
 
 /**
  * The kitab registry: one entry per classical work that enters the corpus, and
@@ -11,29 +12,71 @@ import type { Madzhab, TextLayer } from "./filters";
  * `#META#` header only has to *confirm* the edition recorded here — the parser
  * refuses a file whose header disagrees rather than letting two paginations mix.
  *
+ * **The volume set is declared, never derived from a loose file.** A citation
+ * renders a volume number, so the set of volumes a title's pagination covers is
+ * a fact about the print. Where the header states it as a plain count, that
+ * count is the registry entry and the header is checked against it. Where the
+ * header states prose, an expression, or nothing, the count is established from
+ * the transcription's own page markers and recorded with that provenance — or it
+ * is declared unestablished and the title is refused. An expression's leading
+ * count is a cross-check; with no header statement the set is the file's own
+ * floor, reported as unverified rather than as the print's.
+ *
  * **Rights follow the work.** A classical work is public domain, and a provider
  * that declares no terms leaves the transcription's status unstated. That gap is
  * recorded on the entry and flagged in `NOTICES/DATASETS.md`; it is never
  * presented as a grant.
  */
 
+/** Where a title's volume count was established. */
+export type KitabVolumeProvenance = "header" | "page-markers";
+
+/**
+ * The volumes a title's pagination covers. A citation's volume number names one
+ * of these; the parser refuses a marker outside the set and reports a volume no
+ * marker reaches.
+ */
+export type KitabVolumes =
+  | {
+      kind: "numbered";
+      /** Volumes 1..count are the ones the printed pagination covers. */
+      count: number;
+      /** Whether the header stated the count or the page markers established it. */
+      provenance: KitabVolumeProvenance;
+      /** The header's own `022.BookVOLS` text when it is not a plain count. */
+      headerStatement: string | null;
+      /** Why a non-numeric header statement did not become the count. */
+      note: string | null;
+    }
+  | {
+      kind: "unestablished";
+      /** The header's own `022.BookVOLS` text, verbatim. */
+      headerStatement: string | null;
+      /** What the transcription does carry instead, stated as evidence. */
+      evidence: string;
+      /** Whether the title is ingested without a volume set, and on what grounds. */
+      disposition: "accepted" | "refused";
+      reason: string;
+    };
+
 /** The pagination-bearing edition a work is cited against. */
 export type KitabEdition = {
   publisher: string;
-  place: string;
-  /** Hijri year as the printed edition states it. */
-  yearHijri: string;
-  /** Gregorian year as the printed edition states it. */
-  yearCe: string;
-  volumes: number;
+  /** The place the header prints; null when it states none, never inferred. */
+  place: string | null;
+  /** Hijri year as the printed edition states it; null when the header omits it. */
+  yearHijri: string | null;
+  /** Gregorian year as the printed edition states it; null when the header omits it. */
+  yearCe: string | null;
   /** The edition's own caveat, when it prints one (e.g. an unstated edition number). */
   note: string | null;
   /**
-   * Substrings the transcription's `#META#` block must carry for this edition.
-   * Matched as substrings because the header prints publisher and year with
-   * their own punctuation and ordering.
+   * What the transcription's `#META#` block must carry for this edition. The
+   * publisher and title are matched as substrings because the header prints them
+   * with its own punctuation and ordering; the years must each appear in the
+   * header's edition statement.
    */
-  marker: { publisher: string; year: string };
+  marker: { title: string; publisher: string; years: readonly string[] };
 };
 
 /** What the provider declared about the transcription (never inferred). */
@@ -51,10 +94,18 @@ export type KitabUpstream = {
   corpus: string;
   uri: string;
   library: string;
-  libraryUrl: string;
+  /** The library's own page, when it prints one (an OpenITI-only file has none). */
+  libraryUrl: string | null;
 };
 
-export type KitabWorkId = "al-umm";
+export type KitabWorkId =
+  | "al-umm"
+  | "muwatta"
+  | "mudawwana"
+  | "musnad-ahmad"
+  | "darimi"
+  | "tahdhib-akhlaq"
+  | "ihya";
 
 export type KitabWork = {
   id: KitabWorkId;
@@ -66,12 +117,32 @@ export type KitabWork = {
   authorAr: string;
   authorDiedHijri: number;
   /**
+   * The author death year the transcription's own header prints. Normally
+   * {@link authorDiedHijri}; it differs where the file's author line names the
+   * transmitter of the work rather than its author, and the difference is
+   * declared here with {@link attributionNote} instead of being resolved by
+   * rewriting either the header or the citation.
+   */
+  headerAuthorDiedHijri: number;
+  /**
    * The author's school — a fact about the work, not a per-passage
    * classification, so it is written as data and is not a retrieval filter
-   * while stored kitab rows carry no per-passage school.
+   * while stored kitab rows carry no per-passage school. Null when the work
+   * belongs to no one of the four schools.
    */
-  madzhab: Madzhab;
+  madzhab: Madzhab | null;
   edition: KitabEdition;
+  volumes: KitabVolumes;
+  /**
+   * A floor on how much of a transcription must close on a printed page. A file
+   * below it is refused rather than cited for the work; a transcription that
+   * clears it is ingested.
+   */
+  coverage?: {
+    minimumCitableShare: number;
+    /** What a transcription that clears the floor would carry. */
+    unblockedBy: string;
+  };
   rights: KitabRights;
   /**
    * The text layers this transcription carries. A work that is its author's own
@@ -80,55 +151,15 @@ export type KitabWork = {
    */
   textLayers: readonly TextLayer[];
   upstream: KitabUpstream;
+  /** The register-facing explanation when the header's attribution differs. */
+  attributionNote: string | null;
 };
 
 /** The `sourceType` every kitab row carries (`filters.ts` names the routable set). */
 export const KITAB_SOURCE_TYPE = "kitab";
 
-/**
- * Al-Umm — al-Shafiʿi (d. 204 H), Dār al-Maʿrifa, Beirut, 1410 H / 1990 CE,
- * 8 volumes, typed transcription of Shamela book 1655.
- *
- * **Matn without sharh.** Al-Umm is al-Shafiʿi's own text, transmitted by
- * al-Rabiʿ ibn Sulaymān: the transmission frame (`أخبرنا الربيع بن سليمان قال`
- * and the `(قال الشافعي)` resumption) is the isnad of *this* matn, so it stays
- * inside the passage rather than being split off as a second voice. The
- * commentaries written on al-Umm are other authors' separate works and are not
- * in this transcription, so the entry declares the matn layer alone.
- */
-export const AL_UMM: KitabWork = {
-  id: "al-umm",
-  title: "Al-Umm",
-  titleAr: "الأم",
-  author: "Imam Syafi'i",
-  authorAr: "محمد بن إدريس الشافعي",
-  authorDiedHijri: 204,
-  madzhab: "syafii",
-  edition: {
-    publisher: "دار المعرفة - بيروت",
-    place: "بيروت",
-    yearHijri: "1410",
-    yearCe: "1990",
-    volumes: 8,
-    note: "بدون طبعة",
-    marker: { publisher: "المعرفة", year: "1410" },
-  },
-  rights: {
-    workPublicDomain: true,
-    transcriptionLicence: "none-declared",
-    note: "OpenITI and Shamela declare no licence for the transcription; the underlying work is public domain (author d. 204 H). Recorded as a flagged residual in NOTICES/DATASETS.md — not a grant.",
-  },
-  textLayers: ["matn"],
-  upstream: {
-    corpus: "OpenITI RELEASE",
-    uri: "0204Shafici.Umm.Shamela0001655-ara1",
-    library: "Shamela book 1655",
-    libraryUrl: "http://shamela.ws/book/1655",
-  },
-};
-
 /** Every work the registry carries, keyed by id. */
-export const KITAB_WORKS: Readonly<Record<KitabWorkId, KitabWork>> = { "al-umm": AL_UMM };
+export { KITAB_WORKS };
 
 export function isKitabWorkId(value: string): value is KitabWorkId {
   return Object.hasOwn(KITAB_WORKS, value);
@@ -140,6 +171,64 @@ export function getKitabWork(workId: string): KitabWork {
     throw new Error(`kitab registry: unknown work "${workId}"`);
   }
   return KITAB_WORKS[workId];
+}
+
+/**
+ * The volume count a citation of this work may name, or null when the title's
+ * volume set could not be established. Null is a refusal to guess, so every
+ * caller that would number a volume must handle it rather than fall back to one.
+ */
+export function kitabVolumeCount(work: KitabWork): number | null {
+  return work.volumes.kind === "numbered" ? work.volumes.count : null;
+}
+
+/** The reason a title is refused for its volume set, or null when it is not. */
+export function kitabVolumeRefusal(work: KitabWork): string | null {
+  if (work.volumes.kind !== "unestablished") return null;
+  return work.volumes.disposition === "refused" ? work.volumes.reason : null;
+}
+
+/** A volume statement that is itself a plain count, or null when it is not. */
+export function plainVolumeCount(statement: string | null): number | null {
+  return statement !== null && /^\d+$/u.test(statement) ? Number(statement) : null;
+}
+
+/** The leading count of an `N*M` volume statement, or null when it has none. */
+export function statedVolumeCount(statement: string | null): number | null {
+  if (statement === null) return null;
+  const match = /^(\d+)\s*\*/u.exec(statement);
+  return match?.[1] === undefined ? null : Number(match[1]);
+}
+
+/** True when the file's own header independently states the declared count. */
+export function kitabVolumeVerified(work: KitabWork, headerStatement: string | null): boolean {
+  const declared = kitabVolumeCount(work);
+  if (declared === null) return false;
+  return (plainVolumeCount(headerStatement) ?? statedVolumeCount(headerStatement)) === declared;
+}
+
+/**
+ * Refuse a transcription too small a share of which closes on a printed page:
+ * a work the file carries only an eighth of cannot answer for the rest. The
+ * message states the measured share and what would unblock the title.
+ */
+export function kitabCoverageRefusal(
+  work: KitabWork,
+  passages: readonly { text: string; citable: boolean }[],
+): string | null {
+  const floor = work.coverage;
+  if (floor === undefined) return null;
+  const total = passages.reduce((n, passage) => n + passage.text.length, 0);
+  const citable = passages.reduce((n, p) => n + (p.citable ? p.text.length : 0), 0);
+  const share = total === 0 ? 0 : citable / total;
+  if (share >= floor.minimumCitableShare) return null;
+  const held = passages.filter((passage) => !passage.citable).length;
+  const percent = (share * 100).toFixed(1);
+  const setNote =
+    work.volumes.kind === "numbered" && work.volumes.provenance === "page-markers"
+      ? `Its ${work.volumes.count}-volume set is the file's own floor, unverified against the print. `
+      : "";
+  return `${work.title}: only ${percent}% of the transcription's text (${citable.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} characters) closes on a printed page; ${held.toLocaleString("en-US")} passages are quarantined instead of cited. ${setNote}What would unblock it: ${floor.unblockedBy}.`;
 }
 
 /**
@@ -181,6 +270,7 @@ export function formatKitabCitation(input: {
 /** The edition facts stamped on every row of the work, so a citation is checkable. */
 export function kitabEditionMetadata(workId: KitabWorkId): Record<string, unknown> {
   const work = getKitabWork(workId);
+  const volumes = work.volumes;
   return {
     work: work.id,
     title: work.title,
@@ -192,9 +282,13 @@ export function kitabEditionMetadata(workId: KitabWorkId): Record<string, unknow
       place: work.edition.place,
       yearHijri: work.edition.yearHijri,
       yearCe: work.edition.yearCe,
-      volumes: work.edition.volumes,
       note: work.edition.note,
     },
+    // The volume set travels with the rows: a citation renders a volume from the
+    // set the registry declared, and its provenance says how it was established.
+    volumes: kitabVolumeCount(work),
+    volumeSource: volumes.kind === "numbered" ? volumes.provenance : null,
+    volumeStatement: volumes.headerStatement,
     // The rights flag travels with the rows too: an answer rendered from them can
     // never claim a licence the register does not carry.
     transcriptionLicence: work.rights.transcriptionLicence,

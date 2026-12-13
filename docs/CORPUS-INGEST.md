@@ -160,41 +160,68 @@ the two queries make it _visible_ if it happened by any other route.
 A kitab is ingested from a **typed transcription that carries the printed
 edition's own page markers**, not from an OCR of a scan (ADR-0072). One title's
 pagination belongs to exactly one edition, so a pass is per title and never
-blends a second digitization into it. Read first, spend after:
+blends a second digitization into it. Every pass names the registry entry the
+file is read as (`--work`); the entry carries the printed edition and the volume
+set a citation renders. Read first, spend after:
 
 ```bash
 # 1. Read + integrity check. Free: no store write, no provider call. It refuses a
 #    transcription it cannot bind to a page (the marker closes the page it names,
 #    so a span after the last marker has no page and must never inherit the one
-#    above it) or whose header does not confirm the recorded edition; a whole-work
-#    pass also refuses a file whose markers do not cover every declared volume.
+#    above it), a file whose header does not confirm the recorded edition, and a
+#    title whose volume set the registry could not establish, and a title whose
+#    page markers close too small a share of the file. The read is whole-work by
+#    default: it refuses a file whose markers do not cover every declared volume.
 #    It reports what the file holds, including what it quarantined.
-bun run ingest:kitab -- --source <path-to-transcription> --check
+bun run ingest:kitab -- --work <work-id> --source <path-to-transcription> --check
 
 # 2. The paid pass's arithmetic, priced from models.json. Free: no provider call.
-bun run ingest:kitab -- --source <path> --estimate
+bun run ingest:kitab -- --work <work-id> --source <path> --estimate
 ```
+
+`--work` is one of the registry's ids. The header-confirms-the-edition gate reads
+the file's own `#META#` block and refuses a mismatch on the title, the publisher,
+the years the edition statement prints, the author death line, and the volume
+statement where this title has a rule to read one. The free read also refuses a
+transcription whose printed pagination runs backwards, a page marker outside the
+declared volume set, a declared volume the file never reaches, and a title whose
+registry declares a coverage floor the file falls below (the measured share is
+in the refusal). `Pages` counts only markers that name a printed page, never the
+volume-0 placeholder.
+
+**The volume set is a registry fact with a provenance.** It is `header` when the
+file's own `022.BookVOLS` is a plain count and the entry records it, `page-markers`
+when the header states prose, an expression or nothing and the entry records the
+volumes the page markers name, and `unestablished` when neither can establish it.
+A marker-derived set is the file's own floor, not the print's: a readable
+expression (`16*6`) is compared against it, and where the header states nothing
+the report records `volumeVerified: false` instead of claiming completeness.
+A statement no rule can read is carried verbatim in the report and never becomes
+a number, and the completeness check stays on in every numbered case. A title
+whose set is unestablished is **refused by name**, and the refusal states what the
+file does carry, because a citation would otherwise have to invent the volume it
+renders.
+
+The pass writes the **Arabic track and nothing else**: no translation is
+requested, loaded or attached (ADR-0073), so `text_id` and `embedding_fallback`
+stay null on every row and the Indonesian rendering is written when an answer is
+written, never stored and never quoted as the source's words. `--translations` is
+refused by name rather than ignored.
 
 The paid pass is one command, and it is gated on the verified pre-ingest snapshot
 of §1 — it refuses to start without the label:
 
 ```bash
-bun run ingest:kitab -- --source <path> --snapshot pre-ingest-<…>
+bun run ingest:kitab -- --work <work-id> --source <path> --snapshot pre-ingest-<…>
 ```
 
 It re-reads the transcription exactly as `--check` did, so a refused file writes
 nothing; archives the raw bytes to R2 through the `ObjectStore` seam
-(`kitab/openiti/al-umm/<fingerprint>/`, ADR-0006); then runs the standard
-`runIngestion` path — one section-summary call per parent, both embedding tracks
-of every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
-counts, the quarantine (passages, characters and first source line per reason)
-and the cost.
-
-`--translations <path>` attaches the paid translation step's output: a JSON
-object of **chunk key → Indonesian text**. A chunk's secondary track is then the
-translation of exactly that chunk, and the row is labeled `machineTranslated`.
-Without the file every chunk keeps an empty secondary track and is **not**
-labeled — the gap stays visible rather than being papered over.
+(`kitab/openiti/<work>/<fingerprint>/`, ADR-0006); then runs the standard
+`runIngestion` path — one section-summary call per parent, one embedding track of
+every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
+counts, the quarantine (passages, characters and first source line per reason:
+unheaded opening, unpaged placeholder, sharh) and the cost.
 
 **What the staged Al-Umm costs** (measured on the transcription itself: 2,234 page
 markers, 1,946 sections, 1,924 parents, 7,009 chunks, 5,949,009 characters of
@@ -202,27 +229,18 @@ citable Arabic, nothing quarantined; prices read from
 `packages/infra/src/providers/models.json` at run time, and `--estimate` prints
 the model ids it used):
 
-| Step                             | Tokens                       | Price (micro-USD/MTok) | Cost (micro-USD)      |
-| -------------------------------- | ---------------------------- | ---------------------- | --------------------- |
-| Embedding, one track             | 2,379,604 in                 | 150,000                | 356,941               |
-| Translation to Indonesian        | 2,379,604 in / 2,855,525 out | 150,000 / 500,000      | 1,784,704             |
-| Section summaries, 1,924 parents | 2,381,912 in / 307,840 out   | 150,000 / 500,000      | 511,207               |
-| **Total**                        |                              |                        | **2,652,852 ≈ $2.65** |
+| Step                             | Tokens                     | Price (micro-USD/MTok) | Cost (micro-USD)    |
+| -------------------------------- | -------------------------- | ---------------------- | ------------------- |
+| Embedding, one track             | 2,379,604 in               | 150,000                | 356,941             |
+| Section summaries, 1,924 parents | 2,381,912 in / 307,840 out | 150,000 / 500,000      | 511,207             |
+| **Total**                        |                            |                        | **868,148 ≈ $0.87** |
 
 The arithmetic is `tokens / 1_000_000 × price`, with tokens estimated as
-`characters / 2.5` and translation output assumed at 1.2× the input tokens. Both
-ratios are **planning assumptions, not measurements of a tokenizer**: the
-character ratio is a deliberately conservative Arabic budget and the output ratio
-a planning figure, so the total is an order-of-magnitude bound to be replaced by
-the report's own `costMicroUsd` after the first pass. Two further caveats:
-
-- **The table prices one embedding track.** A translated corpus embeds the
-  Indonesian track too, so with a translation attached the embedding line roughly
-  doubles (+356,941 micro-USD, ≈$3.01 total).
-- **No translation role exists in the model config yet.** The issue names Qwen3
-  Max, which `models.json` does not carry, so the translation leg is priced on the
-  ingest summarizer row until a translation role is added by decision.
-  `KITAB_TRANSLATION_ROLE` overrides which role the estimate reads.
+`characters / 2.5` and summary output planned at 400 characters per parent. The
+character ratio is a **planning assumption, not a measurement of a tokenizer**: a
+deliberately conservative Arabic budget, so the total is an order-of-magnitude
+bound to be replaced by the report's own `costMicroUsd` after the first pass.
+The table prices **one** embedding track, because one is all the run writes.
 
 No paid kitab pass has been run: the snapshot gate of §1 and the owner's decision
 on the estimate above are the precondition, and the run record in §4 gains its row

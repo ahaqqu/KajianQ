@@ -1,7 +1,7 @@
 import type { SourceInput, SourceParser } from "@app/rag-ingest";
 import { chunkKitabPassages, type KitabChunkOptions, type KitabChunking } from "./kitab-chunk";
 import { parseKitabText, type KitabParse, type KitabParseOptions } from "./kitab-parse";
-import { getKitabWork, type KitabWorkId } from "./kitab-source";
+import { getKitabWork, type KitabWork, type KitabWorkId } from "./kitab-source";
 
 /**
  * The kitab side of the ingestion seams: decode the archived transcription bytes,
@@ -12,6 +12,11 @@ import { getKitabWork, type KitabWorkId } from "./kitab-source";
  * The archived bytes are the single source of truth: the parser re-reads the
  * transcription it was given and derives everything from it, so a run is
  * reproducible from the archive alone.
+ *
+ * The parser writes the Arabic track only. No translation is loaded, requested
+ * or attached (ADR-0073): a work is stored with a translation only where a human
+ * made one, and no title here ships one, so `text_id` and `embedding_fallback`
+ * stay null for every row this path writes.
  */
 
 export type KitabIngestOptions = KitabChunkOptions &
@@ -49,8 +54,8 @@ export function kitabSourceInput(text: string, archiveKey: string): SourceInput 
  *
  * The edition gate is on by default because this is the path that writes rows:
  * a file whose header never confirmed the registry's edition cannot be stamped
- * with it. Whole-work coverage is opt-in ({@link KitabParseOptions.requireVolumes})
- * so a real excerpt can still be read in tests; the paid CLI requires it.
+ * with it. Whole-work coverage is on by default too; an excerpt opts out with
+ * {@link KitabParseOptions.requireVolumes} set to false.
  */
 export function readKitabTranscription(
   input: SourceInput,
@@ -58,20 +63,26 @@ export function readKitabTranscription(
 ): { parsed: KitabParse; chunking: KitabChunking } {
   const parsed = parseKitabText(decodeKitabArchive(input), options.workId, {
     requireEdition: options.requireEdition ?? true,
-    requireVolumes: options.requireVolumes ?? false,
+    requireVolumes: options.requireVolumes ?? true,
   });
   return { parsed, chunking: chunkKitabPassages(parsed, options) };
 }
 
-/**
- * The domain `SourceParser` for `runIngestion`.
- *
- * `translations` is the paid translation step's output keyed by chunk identity;
- * without it every chunk keeps an empty secondary track, which is the honest
- * state before translation rather than a fabricated one.
- */
+/** The domain `SourceParser` for `runIngestion`. */
 export function kitabSourceParser(options: KitabIngestOptions): SourceParser {
   return async (input) => readKitabTranscription(input, options).chunking.parents;
+}
+
+/** The edition as one operator-facing line: what the rows are cited against. */
+function editionLine(work: KitabWork): string {
+  const publisher = work.edition.publisher.replace(/\s*-\s*/u, ", ");
+  const parts = [publisher];
+  if (work.edition.place !== null && !publisher.includes(work.edition.place)) {
+    parts.push(work.edition.place);
+  }
+  if (work.edition.yearHijri !== null) parts.push(`${work.edition.yearHijri} H`);
+  if (work.edition.yearCe !== null) parts.push(work.edition.yearCe);
+  return parts.join(", ");
 }
 
 /**
@@ -81,6 +92,9 @@ export function kitabSourceParser(options: KitabIngestOptions): SourceParser {
  * reason carries its passage count, its character count and its first source
  * line — enough for an operator to see the size of the loss, not only that one
  * exists.
+ *
+ * The volume set is reported beside its provenance, because a count established
+ * from page markers is not the same claim as a count the printed edition states.
  */
 export function kitabIngestionStats(
   parsed: KitabParse,
@@ -90,27 +104,38 @@ export function kitabIngestionStats(
   const quarantine = Object.values(chunking.quarantined);
   return {
     work: work.id,
-    edition: `${work.edition.publisher.replace(/\s*-\s*/u, ", ")} ${work.edition.yearHijri} H / ${work.edition.yearCe}`,
+    edition: editionLine(work),
     editionConfirmed: parsed.editionConfirmed,
     transcriptionLicence: work.rights.transcriptionLicence,
+    attributionNote: work.attributionNote,
     pages: parsed.stats.pages,
     sections: parsed.stats.sections,
     kitabSections: parsed.stats.kitabSections,
     babSections: parsed.stats.babSections,
     paragraphs: parsed.stats.paragraphs,
     volumes: parsed.stats.volumes,
+    volumeSetKind: parsed.stats.volumeSet.kind,
+    volumeCount: parsed.stats.volumeSet.count,
+    volumeProvenance: parsed.stats.volumeSet.provenance,
+    volumeHeaderStatement: parsed.stats.volumeSet.headerStatement,
     missingVolumes: parsed.stats.missingVolumes,
-    unpagedOpeningPassages: parsed.stats.unpagedOpeningPassages,
+    volumeVerified: parsed.stats.volumeVerified,
+    unheadedOpeningPassages: parsed.stats.unheadedOpeningPassages,
+    unpagedPassages: parsed.stats.unpagedPassages,
     emptyHeadings: parsed.stats.emptyHeadings,
+    emptyParagraphs: parsed.stats.emptyParagraphs,
+    barePageMarkers: parsed.stats.barePageMarkers,
     cleanedEmptyParagraphs: parsed.stats.cleanedEmpty,
     parents: chunking.parents.length,
     childlessSections: chunking.stats.childlessSections,
     chunks: chunking.stats.chunks,
-    translatedChunks: chunking.stats.translatedChunks,
     longestChunkChars: chunking.stats.longestChunkChars,
-    quarantinedUnpagedOpening: chunking.quarantined.unpagedOpening.passages,
-    quarantinedUnpagedOpeningChars: chunking.quarantined.unpagedOpening.chars,
-    quarantinedUnpagedOpeningFirstLine: chunking.quarantined.unpagedOpening.firstLine,
+    quarantinedUnheadedOpening: chunking.quarantined.unheadedOpening.passages,
+    quarantinedUnheadedOpeningChars: chunking.quarantined.unheadedOpening.chars,
+    quarantinedUnheadedOpeningFirstLine: chunking.quarantined.unheadedOpening.firstLine,
+    quarantinedUnpaged: chunking.quarantined.unpaged.passages,
+    quarantinedUnpagedChars: chunking.quarantined.unpaged.chars,
+    quarantinedUnpagedFirstLine: chunking.quarantined.unpaged.firstLine,
     quarantinedSharh: chunking.quarantined.sharh.passages,
     quarantinedSharhChars: chunking.quarantined.sharh.chars,
     quarantinedSharhFirstLine: chunking.quarantined.sharh.firstLine,
