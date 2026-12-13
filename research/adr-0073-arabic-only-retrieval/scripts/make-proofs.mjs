@@ -25,14 +25,6 @@ const rows = readFileSync(CHUNKS, "utf8")
   .map((line) => JSON.parse(line));
 const byId = new Map(rows.map((row) => [row.id, row]));
 
-const questions = readFileSync(
-  "research/adr-0073-arabic-only-retrieval/data/questions.jsonl",
-  "utf8",
-)
-  .split("\n")
-  .filter(Boolean)
-  .map((line) => JSON.parse(line));
-
 const proofs = [];
 
 /**

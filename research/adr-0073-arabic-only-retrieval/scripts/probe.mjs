@@ -32,7 +32,7 @@ for (let i = 0; i < rows.length && sample.length < sampleSize; i += stride) samp
 
 const texts = sample.map((row) => row.text);
 const first = await embedBatch(embedder, texts.slice(0, Math.ceil(texts.length / 2)));
-const second = await embedBatch(embedder, texts.slice(Math.ceil(texts.length / 2)));
+await embedBatch(embedder, texts.slice(Math.ceil(texts.length / 2)));
 // The embeddings wire reports no `usage`; the vendor's own countTokens is the
 // tokenizer behind the invoice, so the projection uses it rather than a guess.
 const tokens = await countTokens(embedder, texts);
