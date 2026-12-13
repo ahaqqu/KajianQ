@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Chunk } from "@app/rag-core";
 import { proseHadithSpansIn, questionCitationSpans } from "./chat-citation-prose";
-import { citationLabelScan } from "./chat-citation-reference";
+import { addressedEvidenceIn, citationLabelScan } from "./chat-citation-reference";
 import { validateCitations } from "./chat-citation-validator";
 
 /** A retrieved chunk carrying the rendered citation the corpus wrote at ingest. */
@@ -98,5 +98,27 @@ describe("grounding does not widen with retrieval", () => {
       chunk("HR. Bukhari no. 735"),
     ]);
     expect(grounded).toEqual(["HR. Bukhari no. 735"]);
+  });
+});
+
+describe("addressedEvidence — the reread reads the prose form too", () => {
+  it("joins a prose-named hadith to the context chunk that carries it", () => {
+    // ADR-0055's reread is told which passages the question named. A question
+    // that named its source in prose must reach that signal, or the passage it
+    // asked for is in context and the reread still cannot point at it.
+    const evidence: Chunk = {
+      id: "c-735",
+      text: "evidence",
+      // The identity pairs ingest writes: the join reads these, not the label.
+      metadata: {
+        citation: "HR. Bukhari no. 735",
+        sourceType: "hadith",
+        collection: "bukhari",
+        hadithNo: "735",
+      },
+    };
+    expect(addressedEvidenceIn("Jelaskan sanad Bukhari 735.", [evidence])).toEqual([
+      "HR. Bukhari no. 735",
+    ]);
   });
 });
