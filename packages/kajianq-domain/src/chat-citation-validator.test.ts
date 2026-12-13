@@ -1276,6 +1276,10 @@ describe("validateCitations — the kitab label the ingester prints", () => {
       grounded: [],
       ungrounded: ["HR. Bukhari no. 99999"],
     });
+    // A match the grammar cannot reduce to an address is not an address to add: a
+    // label that merely contains one keeps its own single entry.
+    const note = chunk("Catatan, HR. Bukhari no. abc");
+    expect(citationLabelsOf(note)).toEqual(["Catatan, HR. Bukhari no. abc"]);
   });
 });
 
