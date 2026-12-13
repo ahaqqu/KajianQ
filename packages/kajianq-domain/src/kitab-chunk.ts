@@ -1,0 +1,214 @@
+import type { ParsedChild, ParsedParent } from "@app/rag-ingest";
+import { classifyTextLayer, layerCarriedBy } from "./kitab-layers";
+import type { KitabParse, KitabPassage, KitabSection } from "./kitab-parse";
+import {
+  formatKitabCitation,
+  getKitabWork,
+  KITAB_SOURCE_TYPE,
+  kitabChunkKey,
+  kitabEditionMetadata,
+  kitabParentSourceKey,
+  type KitabWorkId,
+} from "./kitab-source";
+
+/**
+ * Chunk a parsed kitab into the store's parent/child shape: one parent per
+ * section (kitab or bab), one child per few paragraphs of one printed page.
+ *
+ * **A chunk never spans a page.** Paragraphs are the unit and a page break is a
+ * hard boundary, because a chunk that covered two pages could only carry one
+ * page number and would render a quote from the other page as a citation the
+ * reader cannot verify. A page break can therefore fall mid-sentence; that is
+ * the printed page's own seam and the tradeoff the exact citation is worth.
+ *
+ * **A chunk never spans a bab**, so the bab in a citation is always the heading
+ * the passage actually sits under.
+ *
+ * A paragraph is never split for length: a paragraph longer than the target is
+ * its own chunk, because cutting one would cut a ruling or a transmission chain.
+ */
+
+/** Target chunk size in characters; a paragraph is atomic, so a chunk can exceed it. */
+export const KITAB_CHUNK_MAX_CHARS = 1200;
+
+export type KitabChunkOptions = {
+  maxChars?: number;
+  /**
+   * Indonesian translations keyed by {@link kitabChunkKey} — the paid translation
+   * step's output, joined here so a chunk's secondary track is the translation
+   * of exactly that chunk. Absent means "not translated yet": the secondary
+   * track stays empty and the chunk is never labeled as machine-translated.
+   */
+  translations?: ReadonlyMap<string, string>;
+};
+
+export type KitabQuarantineStats = {
+  /** Passages the edition gives no printed page (volume 0 / page 0). */
+  frontMatter: number;
+  /** Passages whose text layer the work does not carry (sharh in a matn-only work). */
+  sharh: number;
+};
+
+export type KitabChunking = {
+  parents: readonly ParsedParent[];
+  quarantined: KitabQuarantineStats;
+  stats: { chunks: number; translatedChunks: number; longestChunkChars: number };
+};
+
+/** The identity a section's parent row is upserted on. */
+function sectionKey(volume: number, seq: number): string {
+  return `${volume}:${seq}`;
+}
+
+/** Group passages by the section they sit under, preserving document order. */
+function groupBySection(passages: readonly KitabPassage[]): Map<string, KitabPassage[]> {
+  const groups = new Map<string, KitabPassage[]>();
+  for (const passage of passages) {
+    const key = sectionKey(passage.sectionVolume, passage.sectionSeq);
+    const group = groups.get(key) ?? [];
+    group.push(passage);
+    groups.set(key, group);
+  }
+  return groups;
+}
+
+/** Split one section's passages into page- and size-bounded chunks. */
+function chunksOfSection(
+  passages: readonly KitabPassage[],
+  maxChars: number,
+): readonly (readonly KitabPassage[])[] {
+  const chunks: KitabPassage[][] = [];
+  let current: KitabPassage[] = [];
+  let size = 0;
+  for (const passage of passages) {
+    const previous = current[current.length - 1];
+    const samePage =
+      previous !== undefined &&
+      previous.volume === passage.volume &&
+      previous.page === passage.page;
+    const nextSize = size + passage.text.length + 1;
+    if (current.length > 0 && (!samePage || nextSize > maxChars)) {
+      chunks.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(passage);
+    size += passage.text.length + 1;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Build the parents and children for one parsed transcription.
+ *
+ * Idempotency is structural: a section's parent key is its volume and its
+ * per-volume heading ordinal, and a child's ordinal is its position under that
+ * parent, so re-running over the same bytes addresses the same rows. Quarantined
+ * spans take no ordinal, so the numbers a run wrote are never re-pointed at a
+ * different chunk by a later run over the same input.
+ */
+export function chunkKitabPassages(
+  parsed: KitabParse,
+  options: KitabChunkOptions = {},
+): KitabChunking {
+  const maxChars = options.maxChars ?? KITAB_CHUNK_MAX_CHARS;
+  const workId: KitabWorkId = parsed.workId;
+  const work = getKitabWork(workId);
+  const byKey = new Map<string, KitabSection>(
+    parsed.sections.map((section) => [sectionKey(section.volume, section.seq), section]),
+  );
+  const quarantined: KitabQuarantineStats = { frontMatter: 0, sharh: 0 };
+  const parents: ParsedParent[] = [];
+  let translatedChunks = 0;
+  let longestChunkChars = 0;
+
+  for (const [key, passages] of groupBySection(parsed.passages)) {
+    const section = byKey.get(key);
+    const first = passages[0];
+    if (section === undefined || first === undefined) continue;
+    const parentSourceKey = kitabParentSourceKey(workId, section.volume, section.seq);
+    const children: ParsedChild[] = [];
+
+    for (const chunk of chunksOfSection(passages, maxChars)) {
+      const head = chunk[0];
+      if (head === undefined) continue;
+      if (!head.citable) {
+        quarantined.frontMatter += chunk.length;
+        continue;
+      }
+      const text = chunk.map((p) => p.text).join("\n");
+      const layer = classifyTextLayer({ text, section: section.label });
+      if (!layerCarriedBy(work, layer)) {
+        quarantined.sharh += chunk.length;
+        continue;
+      }
+      const ordinal = children.length;
+      const translation = options.translations?.get(kitabChunkKey(parentSourceKey, ordinal));
+      const secondary =
+        translation !== undefined && translation.trim().length > 0 ? translation : null;
+      if (secondary !== null) translatedChunks += 1;
+      longestChunkChars = Math.max(longestChunkChars, text.length);
+      children.push({
+        sourceKey: kitabChunkKey(parentSourceKey, ordinal),
+        textRaw: chunk.map((p) => p.raw).join("\n"),
+        textPrimary: text,
+        textSecondary: secondary,
+        citation: {
+          sourceType: KITAB_SOURCE_TYPE,
+          work: workId,
+          volume: head.volume,
+          page: head.page,
+          bab: section.label,
+        },
+        metadata: {
+          ...kitabEditionMetadata(workId),
+          sourceType: KITAB_SOURCE_TYPE,
+          volume: head.volume,
+          page: head.page,
+          kitab: head.kitab,
+          bab: section.label,
+          sectionSeq: section.seq,
+          sectionKind: section.kind,
+          textLayer: layer,
+          machineTranslated: secondary !== null,
+          citation: formatKitabCitation({
+            workId,
+            volume: head.volume,
+            page: head.page,
+            bab: section.label,
+          }),
+        },
+        ordinal,
+      });
+    }
+
+    if (children.length === 0) continue;
+    parents.push({
+      sourceKey: parentSourceKey,
+      title: `${work.title} — Jilid ${section.volume} — ${section.label}`,
+      metadata: {
+        ...kitabEditionMetadata(workId),
+        sourceType: KITAB_SOURCE_TYPE,
+        volume: section.volume,
+        kitab: section.kitab,
+        sectionSeq: section.seq,
+        sectionKind: section.kind,
+        sectionLabel: section.label,
+        textLayers: work.textLayers,
+        chunkCount: children.length,
+      },
+      children,
+    });
+  }
+
+  return {
+    parents,
+    quarantined,
+    stats: {
+      chunks: parents.reduce((n, p) => n + p.children.length, 0),
+      translatedChunks,
+      longestChunkChars,
+    },
+  };
+}

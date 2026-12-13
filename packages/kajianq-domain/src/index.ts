@@ -20,3 +20,4 @@ export * from "./surface-hadith";
 export * from "./surface-bench";
 export * from "./surface-chat";
 export * from "./surface-scoped-reads";
+export * from "./surface-kitab";
