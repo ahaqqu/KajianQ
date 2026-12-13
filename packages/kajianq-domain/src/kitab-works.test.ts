@@ -5,7 +5,7 @@ import {
   KITAB_WORKS,
   getKitabWork,
   kitabVolumeCount,
-  type KitabWork,
+  statedVolumeCount,
   type KitabWorkId,
 } from "./kitab-source";
 
@@ -207,12 +207,47 @@ describe("kitab volume set declarations", () => {
     });
     expect(Number(mudawwana.meta.volumeStatement)).toBeNaN();
     expect(mudawwana.meta.volumeStatement).toBe("16*6");
+    // The leading number is a cross-check of the pinned count, not the count.
+    expect(statedVolumeCount(mudawwana.meta.volumeStatement)).toBe(16);
+    expect(mudawwana.stats.volumeVerified).toBe(true);
 
     const musnad = parseKitabText(header(HEADERS["musnad-ahmad"]) + BODY, "musnad-ahmad");
     expect(musnad.stats.volumeSet.count).toBe(45);
     expect(musnad.stats.volumeSet.provenance).toBe("page-markers");
     expect(musnad.meta.volumeStatement).toBeNull();
+    expect(musnad.stats.volumeVerified).toBe(false);
     expect(getKitabWork("musnad-ahmad").volumes.headerStatement).toBeNull();
+  });
+
+  it("requires the header to state the count the registry took from the header", () => {
+    const withoutVolumes = { ...HEADERS.darimi };
+    delete withoutVolumes["022.BookVOLS"];
+    const refused = failure(header(withoutVolumes) + BODY, "darimi");
+    expect(refused.reason).toBe("edition-mismatch");
+    expect(refused.message).toContain("022.BookVOLS");
+  });
+
+  it("refuses a marker-derived title whose header drops the statement it records", () => {
+    const withoutStatement = { ...HEADERS.mudawwana };
+    delete withoutStatement["022.BookVOLS"];
+    const refused = failure(header(withoutStatement) + BODY, "mudawwana");
+    expect(refused.reason).toBe("edition-mismatch");
+    expect(refused.message).toContain("16*6");
+  });
+
+  it("refuses a transcription whose page markers cover only a small share of its text", () => {
+    const body = [
+      "# PageV01P001",
+      "### | [مسند أحمد]",
+      `# ${"كلمة ".repeat(60)}`,
+      "# PageV00P000",
+      "# نص",
+      "# PageV01P002",
+    ].join("\n");
+    const refused = failure(header(HEADERS["musnad-ahmad"]) + body, "musnad-ahmad");
+    expect(refused.reason).toBe("coverage-insufficient");
+    expect(refused.message).toContain("% of the transcription's text");
+    expect(refused.message).toContain("What would unblock it");
   });
 
   it("refuses a header whose volume statement differs from the one the title records", () => {

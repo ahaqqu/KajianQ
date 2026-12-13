@@ -167,14 +167,28 @@ describe("kitab chunking", () => {
 
   it("quarantines front matter with no bab instead of writing a chunk that names none", () => {
     const parsed = parseKitabText(
-      "#META# 020.BookTITLE\t:: الأم\n#META#Header#End#\n# عنوان المقدمة\n# PageV01P001\n# | كتاب الطهارة\n# نص الباب\n# PageV01P002\n",
+      "#META# 020.BookTITLE\t:: الأم\n#META# 022.BookVOLS\t:: 8\n#META#Header#End#\n# عنوان المقدمة\n# PageV01P001\n# | كتاب الطهارة\n# نص الباب\n# PageV01P002\n",
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
     expect(chunking.quarantined.unheadedOpening.passages).toBe(1);
-    expect(chunking.quarantined.unheadedOpening.firstLine).toBe(3);
+    expect(chunking.quarantined.unheadedOpening.firstLine).toBe(4);
     const written = chunking.parents.flatMap((parent) => parent.children.map((c) => c.textPrimary));
     expect(written).toEqual(["نص الباب"]);
+  });
+
+  it("writes no parent anchored to the volume-0 placeholder", () => {
+    const parsed = parseKitabText(
+      "# PageV00P000\n### | [كتاب الطهارة]\n# نص أول\n# PageV00P001\n# نص ثانٍ\n# PageV01P001\n",
+      "al-umm",
+    );
+    const chunking = chunkKitabPassages(parsed);
+    expect(chunking.parents).toHaveLength(1);
+    const metadata = chunking.parents[0]?.metadata as { volume: number; sectionLabel: string };
+    expect(metadata.volume).toBe(1);
+    expect(metadata.sectionLabel).toBe("كتاب الطهارة");
+    const written = chunking.parents.flatMap((parent) => parent.children.map((c) => c.textPrimary));
+    expect(written).toEqual(["نص ثانٍ"]);
   });
 
   it("renders the citation the reader can turn to, bab included only when there is one", async () => {

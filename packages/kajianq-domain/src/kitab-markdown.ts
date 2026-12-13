@@ -20,19 +20,16 @@ export type { KitabFileMeta } from "./kitab-header";
  * passage that silently disappears is a corpus the reader cannot audit.
  *
  * **A heading is either marked or printed as a chapter title.** The `###` form
- * is explicit; the other is a paragraph whose body opens with `|`
- * (`# | كتاب العلم`), how the al-Jāmiʿ al-Kabīr transcriptions print every
- * chapter title. A heading may be wrapped, so it is read whole while its
- * bracketed label is open or the following line carries only markup.
+ * is explicit; the other is a paragraph whose body opens with `|`, how the
+ * al-Jāmiʿ al-Kabīr files print every chapter title. A heading is read whole
+ * while its bracketed label is open, within a bound; a paragraph must close it.
  *
  * A **page marker** is a milestone, not content: it ends the paragraph before it
- * and starts the next page, and is never written into the reading text. Its
- * shape is fixed (zero-padded 2–3 digit volume, 3-digit page), and
- * marker-shaped text of another shape fails the parse rather than inheriting a
- * neighbour's page. A marker printed without `# ` is still that marker.
+ * and starts the next page. Its shape is fixed (2–3 digit volume, 3-digit page),
+ * and marker-shaped text of another shape fails the parse rather than inheriting
+ * a neighbour's page. A marker printed without `# ` is still that marker.
  *
- * `raw` is the verbatim span (the immutable evidence); the cleaned text is the
- * reading track with the format's markers, folio markers and stray markup gone.
+ * `raw` is the verbatim evidence; the reading track drops the format's markers.
  */
 
 /** One structural mark of the document, in document order. */
@@ -70,14 +67,13 @@ const EMPTY_PARAGRAPH_LINE = /^#\s*$/u;
 const CONTINUATION_LINE = /^~~(.*)$/u;
 const HEADER_END = /^#META#Header#End#\s*$/u;
 const FORMAT_LINE = /^######/u;
+const MAX_HEADING_WRAP = 6;
 
 /** A heading that starts with `|` is a chapter title printed in the text stream. */
 function isChapterTitle(body: string): boolean {
   return body.trimStart().startsWith("|");
 }
 
-/** Read a heading whole, including the lines it was wrapped over while its
- * brackets are open or a line carries only markup. */
 function readHeading(
   lines: readonly string[],
   start: number,
@@ -97,7 +93,13 @@ function readHeading(
     const body = nextHeading?.[1] ?? nextParagraph?.[1] ?? nextContinuation?.[1];
     if (body === undefined) break;
     const content = body.replace(/^\|\s?/u, "");
-    if (unclosedBrackets(label) <= 0 && !isMarkupOnly(content)) break;
+    const open = unclosedBrackets(label);
+    // A paragraph that does not close the bracket is body text; a heading may continue.
+    if (open > 0 && !isMarkupOnly(content)) {
+      if (nextHeading === null && unclosedBrackets(`${label} ${content}`) >= open) break;
+    }
+    if (open <= 0 && !isMarkupOnly(content)) break;
+    if (end - start >= MAX_HEADING_WRAP) break;
     label = `${label} ${content}`;
     end = j;
   }

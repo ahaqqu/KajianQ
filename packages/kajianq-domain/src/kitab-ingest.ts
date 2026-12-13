@@ -54,8 +54,8 @@ export function kitabSourceInput(text: string, archiveKey: string): SourceInput 
  *
  * The edition gate is on by default because this is the path that writes rows:
  * a file whose header never confirmed the registry's edition cannot be stamped
- * with it. Whole-work coverage is opt-in ({@link KitabParseOptions.requireVolumes})
- * so a real excerpt can still be read in tests; the paid CLI requires it.
+ * with it. Whole-work coverage is on by default too; an excerpt opts out with
+ * {@link KitabParseOptions.requireVolumes} set to false.
  */
 export function readKitabTranscription(
   input: SourceInput,
@@ -63,7 +63,7 @@ export function readKitabTranscription(
 ): { parsed: KitabParse; chunking: KitabChunking } {
   const parsed = parseKitabText(decodeKitabArchive(input), options.workId, {
     requireEdition: options.requireEdition ?? true,
-    requireVolumes: options.requireVolumes ?? false,
+    requireVolumes: options.requireVolumes ?? true,
   });
   return { parsed, chunking: chunkKitabPassages(parsed, options) };
 }
@@ -119,6 +119,7 @@ export function kitabIngestionStats(
     volumeProvenance: parsed.stats.volumeSet.provenance,
     volumeHeaderStatement: parsed.stats.volumeSet.headerStatement,
     missingVolumes: parsed.stats.missingVolumes,
+    volumeVerified: parsed.stats.volumeVerified,
     unheadedOpeningPassages: parsed.stats.unheadedOpeningPassages,
     unpagedPassages: parsed.stats.unpagedPassages,
     emptyHeadings: parsed.stats.emptyHeadings,

@@ -169,9 +169,10 @@ set a citation renders. Read first, spend after:
 #    transcription it cannot bind to a page (the marker closes the page it names,
 #    so a span after the last marker has no page and must never inherit the one
 #    above it), a file whose header does not confirm the recorded edition, and a
-#    title whose volume set the registry could not establish. A whole-work pass
-#    also refuses a file whose markers do not cover every declared volume. It
-#    reports what the file holds, including what it quarantined.
+#    title whose volume set the registry could not establish, and a title whose
+#    page markers close too small a share of the file. The read is whole-work by
+#    default: it refuses a file whose markers do not cover every declared volume.
+#    It reports what the file holds, including what it quarantined.
 bun run ingest:kitab -- --work <work-id> --source <path-to-transcription> --check
 
 # 2. The paid pass's arithmetic, priced from models.json. Free: no provider call.
@@ -183,13 +184,18 @@ the file's own `#META#` block and refuses a mismatch on the title, the publisher
 the years the edition statement prints, the author death line, and the volume
 statement where this title has a rule to read one. The free read also refuses a
 transcription whose printed pagination runs backwards, a page marker outside the
-declared volume set, and — on the whole-work pass — a declared volume the file
-never reaches.
+declared volume set, a declared volume the file never reaches, and a title whose
+registry declares a coverage floor the file falls below (the measured share is
+in the refusal). `Pages` counts only markers that name a printed page, never the
+volume-0 placeholder.
 
 **The volume set is a registry fact with a provenance.** It is `header` when the
 file's own `022.BookVOLS` is a plain count and the entry records it, `page-markers`
 when the header states prose, an expression or nothing and the entry records the
 volumes the page markers name, and `unestablished` when neither can establish it.
+A marker-derived set is the file's own floor, not the print's: a readable
+expression (`16*6`) is compared against it, and where the header states nothing
+the report records `volumeVerified: false` instead of claiming completeness.
 A statement no rule can read is carried verbatim in the report and never becomes
 a number, and the completeness check stays on in every numbered case. A title
 whose set is unestablished is **refused by name**, and the refusal states what the

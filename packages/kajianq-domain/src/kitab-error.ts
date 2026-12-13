@@ -18,6 +18,7 @@ export type KitabParseErrorReason =
   | "edition-unconfirmed"
   | "volume-set-unestablished"
   | "volume-coverage"
+  | "coverage-insufficient"
   | "empty-work";
 
 /** A parse failure that names what could not be established, so it never becomes a guess. */

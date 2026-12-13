@@ -110,9 +110,10 @@ export const MUWATTA: KitabWork = {
  * 1421 H / 2001 CE, edited by Shuʿayb al-Arnaʾūṭ and others.
  *
  * The header states `NODATA` for the volume count, so the 45 volumes are the
- * ones the page markers name. Most of the transcription's paragraphs are closed
- * by the `PageV00P000` placeholder rather than a printed page; the report shows
- * that quarantine and it is not repaired by guessing a page.
+ * ones the page markers name — the file's own floor, not the print's set. Most
+ * paragraphs close on the `PageV00P000` placeholder rather than a printed page:
+ * the file is an eighth of the work, so it is refused rather than ingested with
+ * a coverage note that would not remove the doubt.
  */
 export const MUSNAD_AHMAD: KitabWork = {
   id: "musnad-ahmad",
@@ -136,7 +137,15 @@ export const MUSNAD_AHMAD: KitabWork = {
     count: 45,
     provenance: "page-markers",
     headerStatement: null,
-    note: "the header states NODATA; the 45 volumes are the ones the page markers name",
+    note: "the header states NODATA; the 45 volumes are the ones the page markers name, so the set is the file's own floor and is reported unverified",
+  },
+  // Most of this transcription's paragraphs close on the volume-0 placeholder,
+  // so the file carries an eighth of the work. A work cannot answer for the
+  // rest, and a coverage note beside a citation would not remove the doubt.
+  coverage: {
+    minimumCitableShare: 0.5,
+    unblockedBy:
+      "a digitization whose page markers span the matn rather than only the front matter",
   },
   rights: noLicence("OpenITI and Shamela", 241),
   textLayers: ["matn"],

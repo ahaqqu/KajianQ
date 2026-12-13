@@ -8,8 +8,12 @@ import {
 } from "./kitab-binding";
 import {
   getKitabWork,
+  kitabCoverageRefusal,
   kitabVolumeCount,
   kitabVolumeRefusal,
+  kitabVolumeVerified,
+  plainVolumeCount,
+  statedVolumeCount,
   type KitabVolumeProvenance,
   type KitabWorkId,
 } from "./kitab-source";
@@ -21,28 +25,18 @@ export type { KitabPassage, KitabSection, KitabSectionKind } from "./kitab-bindi
  * headings, in the work's own order) and its passages (one paragraph, bound to
  * one printed page).
  *
- * **The page binding is the point of the parser.** The transcription's producer
- * appends each page marker after the page it names, so a passage belongs to the
- * page whose marker closes it, never the marker above it. A span that no closing
- * marker follows cannot be cited, so the parser refuses it rather than letting
- * it inherit the page above — which would make every citation one page low.
+ * **The page binding is the point.** The producer appends each page marker after
+ * the page it names, so a passage belongs to the page whose marker closes it,
+ * never the marker above; a span no marker closes is refused rather than cited.
  *
- * The edition the registry names is the authority for the pagination; the
- * transcription's header only has to confirm it. A file whose header disagrees
- * with the registry is refused, because two paginations mixed into one title
- * make every citation in it unverifiable. The header's title, publisher, year
- * statement, author death and volume statement are checked; the place is
- * recorded but not gated, because most of these headers leave `044.EdPLACE`
- * `NODATA` and a place carries no pagination.
+ * The edition the registry names is the authority: a header that disagrees is
+ * refused, because two paginations mixed into one title make every citation
+ * unverifiable. Title, publisher, year, author death and volume statement are
+ * checked; the place is recorded but not gated (most headers leave it NODATA).
  *
- * **The volume set is checked against the declared one, never against the file's
- * own shape.** A marker outside volumes 1..N is refused, and a whole-work pass
- * refuses a declared volume with no marker. When the registry could not
- * establish a set, the title is refused here by name — an unparseable volume
- * statement never becomes a number and never turns the completeness check off.
- *
- * The body must carry the pagination too. The volumes seen and the declared
- * volumes missed are reported either way.
+ * **The volume set is checked against the declared one, never the file's own
+ * shape.** A marker outside 1..N is refused, a whole-work pass refuses a missing
+ * declared volume, and a title whose set cannot be established is refused.
  */
 
 export type KitabParseStats = {
@@ -59,6 +53,8 @@ export type KitabParseStats = {
   volumes: number[];
   /** Declared volumes 1..N with no marker at all; empty when no set is declared. */
   missingVolumes: number[];
+  /** True when the file's own header states the declared volume count. */
+  volumeVerified: boolean;
   /** The volume set the registry declares, and how it was established. */
   volumeSet: {
     kind: "numbered" | "unestablished";
@@ -109,11 +105,6 @@ function lexStats(
   };
 }
 
-/** The header's volume statement as a plain count, or null when it is not one. */
-function plainVolumeCount(statement: string | null): number | null {
-  return statement !== null && /^\d+$/u.test(statement) ? Number(statement) : null;
-}
-
 /** Refuse a header whose recorded edition is not the edition the registry cites. */
 function assertEdition(workId: KitabWorkId, meta: KitabFileMeta): boolean {
   if (!meta.present) return false;
@@ -136,6 +127,22 @@ function assertEdition(workId: KitabWorkId, meta: KitabFileMeta): boolean {
   const declared = kitabVolumeCount(work);
   const headerCount = plainVolumeCount(meta.volumeStatement);
   const expectedStatement = work.volumes.headerStatement;
+  const needsStatement =
+    work.volumes.kind === "numbered" &&
+    (work.volumes.provenance === "header" || expectedStatement !== null);
+  if (needsStatement && meta.volumeStatement === null) {
+    problems.push(
+      expectedStatement === null
+        ? "no 022.BookVOLS line confirming the declared volume count"
+        : `no 022.BookVOLS line stating "${expectedStatement}"`,
+    );
+  }
+  const stated = statedVolumeCount(meta.volumeStatement);
+  if (stated !== null && declared !== null && stated !== declared) {
+    problems.push(
+      `volumes "${meta.volumeStatement}" names ${stated}, not the declared ${declared}`,
+    );
+  }
   if (meta.volumeStatement !== null) {
     if (expectedStatement !== null && meta.volumeStatement !== expectedStatement) {
       problems.push(`volumes "${meta.volumeStatement}"`);
@@ -185,10 +192,11 @@ export function parseKitabText(
   }
   assertKitabPageOrder(lex.marks);
   const pageMarks = lex.marks.filter((mark) => mark.kind === "page");
-  if (pageMarks.length === 0) {
+  const printedPageMarks = pageMarks.filter((mark) => mark.volume >= 1 && mark.page >= 1);
+  if (printedPageMarks.length === 0) {
     throw new KitabParseError(
       "no-pages",
-      "the transcription carries no page marker, so no passage can be cited to a page",
+      "the transcription carries no page marker naming a printed page, so no passage can be cited to a page",
     );
   }
 
@@ -223,7 +231,12 @@ export function parseKitabText(
     throw new KitabParseError("empty-work", "the transcription carries no body text");
   }
 
-  const volumesSeen = new Set(pageMarks.map((mark) => mark.volume));
+  const coverageRefusal = kitabCoverageRefusal(work, passages);
+  if (coverageRefusal !== null) {
+    throw new KitabParseError("coverage-insufficient", coverageRefusal);
+  }
+
+  const volumesSeen = new Set(printedPageMarks.map((mark) => mark.volume));
   const volumes = [...volumesSeen].sort((a, b) => a - b);
   const unpagedPassages = passages.filter((passage) => !passage.citable).length;
   // A title whose volume set the registry could not establish is refused here,
@@ -242,9 +255,7 @@ export function parseKitabText(
   const missingVolumes =
     declaredVolumes === null ? [] : declaredVolumes.filter((volume) => !volumesSeen.has(volume));
   if (declaredVolumes !== null) {
-    const unexpectedVolumes = volumes.filter(
-      (volume) => volume !== 0 && !declaredVolumes.includes(volume),
-    );
+    const unexpectedVolumes = volumes.filter((volume) => !declaredVolumes.includes(volume));
     if (unexpectedVolumes.length > 0) {
       throw new KitabParseError(
         "volume-coverage",
@@ -266,7 +277,7 @@ export function parseKitabText(
     sections,
     passages,
     stats: {
-      pages: pageMarks.length,
+      pages: printedPageMarks.length,
       sections: sections.length,
       kitabSections: sections.filter((section) => section.kind === "kitab").length,
       babSections: sections.filter((section) => section.kind === "bab").length,
@@ -275,6 +286,7 @@ export function parseKitabText(
       unpagedPassages,
       volumes,
       missingVolumes,
+      volumeVerified: kitabVolumeVerified(work, lex.meta.volumeStatement),
       volumeSet: {
         kind: work.volumes.kind,
         count: declared,

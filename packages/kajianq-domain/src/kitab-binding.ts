@@ -182,7 +182,9 @@ export function bindKitabMarks(marks: readonly KitabMark[]): {
       );
     }
     const first = firstBinding[sectionIndex];
-    if (first === null || first === undefined) firstBinding[sectionIndex] = binding;
+    if ((first === null || first === undefined) && binding.volume >= 1 && binding.page >= 1) {
+      firstBinding[sectionIndex] = binding;
+    }
     passages.push({
       volume: binding.volume,
       page: binding.page,
@@ -198,13 +200,17 @@ export function bindKitabMarks(marks: readonly KitabMark[]): {
     passageSection.push(sectionIndex);
   }
 
-  // A section's volume comes from its first passage: a heading can be printed at
-  // the end of one volume while the text it opens continues in the next, so the
-  // marker above the heading names the wrong volume.
+  // A section's volume comes from its first citable passage: a heading can be
+  // printed at the end of one volume while its text continues in the next, and
+  // the volume-0 placeholder is no page a citation can name.
   for (let index = 0; index < sections.length; index += 1) {
     const target = sections[index];
     if (target === undefined) continue;
-    const binding = firstBinding[index] ?? headingBinding[index] ?? null;
+    const first = firstBinding[index] ?? null;
+    const heading = headingBinding[index] ?? null;
+    const citableHeading =
+      heading !== null && heading.volume >= 1 && heading.page >= 1 ? heading : null;
+    const binding = first ?? citableHeading;
     if (binding === null) continue;
     target.volume = binding.volume;
     target.page = binding.page;

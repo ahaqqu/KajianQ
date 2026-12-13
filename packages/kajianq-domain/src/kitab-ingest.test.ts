@@ -49,7 +49,7 @@ describe("kitab ingestion through the runner", () => {
   it("writes page-bound children carrying the citation triple and the edition", async () => {
     const store = createMemoryRagStore();
     const result = await runIngestion(
-      kitabSourceParser({ workId: "al-umm" }),
+      kitabSourceParser({ workId: "al-umm", requireVolumes: false }),
       await openingInput(),
       {
         store,
@@ -99,7 +99,7 @@ describe("kitab ingestion through the runner", () => {
   it("re-running the same transcription updates the same rows instead of duplicating them", async () => {
     const store = createMemoryRagStore();
     const embedder = createCrossLingualEmbedder({});
-    const parser = kitabSourceParser({ workId: "al-umm" });
+    const parser = kitabSourceParser({ workId: "al-umm", requireVolumes: false });
     const input = await openingInput();
 
     const first = await runIngestion(parser, input, { store, embedder, summarizer: null });
@@ -125,12 +125,15 @@ describe("kitab ingestion through the runner", () => {
 
   it("reports a fully bound excerpt with nothing quarantined", async () => {
     const input = await openingInput();
-    const { parsed, chunking } = readKitabTranscription(input, { workId: "al-umm" });
+    const { parsed, chunking } = readKitabTranscription(input, {
+      workId: "al-umm",
+      requireVolumes: false,
+    });
     const stats = kitabIngestionStats(parsed, chunking);
-    expect(stats.pages).toBe(3);
+    expect(stats.pages).toBe(2);
     expect(stats.editionConfirmed).toBe(true);
     expect(stats.chunks).toBeGreaterThan(0);
-    expect(stats.volumes).toEqual([0, 1]);
+    expect(stats.volumes).toEqual([1]);
     expect(stats.missingVolumes).toEqual([2, 3, 4, 5, 6, 7, 8]);
     // Every passage in the excerpt is closed by a page, including the opening.
     expect(stats.unpagedPassages).toBe(0);
@@ -140,16 +143,17 @@ describe("kitab ingestion through the runner", () => {
   });
 
   it("reports a held-back opening with its size and first source line", () => {
-    const text = "### | [كتاب الطهارة]\n# نص بلا صفحة\n# PageV00P005\n";
+    const text = "### | [كتاب الطهارة]\n# PageV01P001\n# نص بلا صفحة\n# PageV00P005\n";
     const { parsed, chunking } = readKitabTranscription(kitabSourceInput(text, "synthetic"), {
       workId: "al-umm",
       requireEdition: false,
+      requireVolumes: false,
     });
     const stats = kitabIngestionStats(parsed, chunking);
     expect(stats.unpagedPassages).toBe(1);
     expect(stats.quarantinedUnpaged).toBe(1);
     expect(stats.quarantinedUnpagedChars).toBe("نص بلا صفحة".length);
-    expect(stats.quarantinedUnpagedFirstLine).toBe(2);
+    expect(stats.quarantinedUnpagedFirstLine).toBe(3);
     expect(stats.quarantinedChars).toBe("نص بلا صفحة".length);
   });
 
@@ -161,7 +165,7 @@ describe("kitab ingestion through the runner", () => {
       .join("\n");
     await expect(
       runIngestion(
-        kitabSourceParser({ workId: "al-umm" }),
+        kitabSourceParser({ workId: "al-umm", requireVolumes: false }),
         kitabSourceInput(text, kitabArchiveLabel("al-umm")),
         { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
       ),
@@ -175,7 +179,7 @@ describe("kitab ingestion through the runner", () => {
     const text = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV01P002\n";
     await expect(
       runIngestion(
-        kitabSourceParser({ workId: "al-umm" }),
+        kitabSourceParser({ workId: "al-umm", requireVolumes: false }),
         kitabSourceInput(text, kitabArchiveLabel("al-umm")),
         { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
       ),
@@ -221,7 +225,7 @@ describe("kitab ingestion through the runner", () => {
   it("refuses an empty archive rather than ingesting nothing quietly", async () => {
     await expect(
       runIngestion(
-        kitabSourceParser({ workId: "al-umm" }),
+        kitabSourceParser({ workId: "al-umm", requireVolumes: false }),
         kitabSourceInput("   \n\n", kitabArchiveLabel("al-umm")),
         deps(),
       ),

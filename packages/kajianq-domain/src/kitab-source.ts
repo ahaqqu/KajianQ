@@ -18,9 +18,9 @@ import { KITAB_WORKS } from "./kitab-works";
  * count is the registry entry and the header is checked against it. Where the
  * header states prose, an expression, or nothing, the count is established from
  * the transcription's own page markers and recorded with that provenance — or it
- * is declared unestablished and the title is refused. A statement no rule can
- * read is never quietly turned into a number and never becomes a skipped
- * completeness check.
+ * is declared unestablished and the title is refused. An expression's leading
+ * count is a cross-check; with no header statement the set is the file's own
+ * floor, reported as unverified rather than as the print's.
  *
  * **Rights follow the work.** A classical work is public domain, and a provider
  * that declares no terms leaves the transcription's status unstated. That gap is
@@ -133,6 +133,16 @@ export type KitabWork = {
   madzhab: Madzhab | null;
   edition: KitabEdition;
   volumes: KitabVolumes;
+  /**
+   * A floor on how much of a transcription must close on a printed page, for a
+   * title whose staged file cannot carry the work. A file below the floor is
+   * refused at ingest; a repaired transcription that clears it passes.
+   */
+  coverage?: {
+    minimumCitableShare: number;
+    /** What a transcription that clears the floor would carry. */
+    unblockedBy: string;
+  };
   rights: KitabRights;
   /**
    * The text layers this transcription carries. A work that is its author's own
@@ -176,6 +186,49 @@ export function kitabVolumeCount(work: KitabWork): number | null {
 export function kitabVolumeRefusal(work: KitabWork): string | null {
   if (work.volumes.kind !== "unestablished") return null;
   return work.volumes.disposition === "refused" ? work.volumes.reason : null;
+}
+
+/** A volume statement that is itself a plain count, or null when it is not. */
+export function plainVolumeCount(statement: string | null): number | null {
+  return statement !== null && /^\d+$/u.test(statement) ? Number(statement) : null;
+}
+
+/** The leading count of an `N*M` volume statement, or null when it has none. */
+export function statedVolumeCount(statement: string | null): number | null {
+  if (statement === null) return null;
+  const match = /^(\d+)\s*\*/u.exec(statement);
+  return match?.[1] === undefined ? null : Number(match[1]);
+}
+
+/** True when the file's own header independently states the declared count. */
+export function kitabVolumeVerified(work: KitabWork, headerStatement: string | null): boolean {
+  const declared = kitabVolumeCount(work);
+  if (declared === null) return false;
+  return (plainVolumeCount(headerStatement) ?? statedVolumeCount(headerStatement)) === declared;
+}
+
+/**
+ * Refuse a transcription too small a share of which closes on a printed page:
+ * a work the file carries only an eighth of cannot answer for the rest. The
+ * message states the measured share and what would unblock the title.
+ */
+export function kitabCoverageRefusal(
+  work: KitabWork,
+  passages: readonly { text: string; citable: boolean }[],
+): string | null {
+  const floor = work.coverage;
+  if (floor === undefined) return null;
+  const total = passages.reduce((n, passage) => n + passage.text.length, 0);
+  const citable = passages.reduce((n, p) => n + (p.citable ? p.text.length : 0), 0);
+  const share = total === 0 ? 0 : citable / total;
+  if (share >= floor.minimumCitableShare) return null;
+  const held = passages.filter((passage) => !passage.citable).length;
+  const percent = (share * 100).toFixed(1);
+  const setNote =
+    work.volumes.kind === "numbered" && !kitabVolumeVerified(work, work.volumes.headerStatement)
+      ? `Its ${work.volumes.count}-volume set is the file's own floor, unverified against the print. `
+      : "";
+  return `${work.title}: only ${percent}% of the transcription's text (${citable.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} characters) closes on a printed page; ${held.toLocaleString("en-US")} passages are quarantined instead of cited. ${setNote}What would unblock it: ${floor.unblockedBy}.`;
 }
 
 /**

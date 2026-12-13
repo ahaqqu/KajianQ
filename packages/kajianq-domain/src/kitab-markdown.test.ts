@@ -60,6 +60,34 @@ describe("kitab mARkdown lexer", () => {
     expect(withFolio.raw).toContain("~~");
   });
 
+  it("strips depth pipes and escaped markup from a heading label", () => {
+    const lex = lexKitabText(
+      "### ||| حديث السقيفة\n### || تعريف النفس&lt;/\n# نص\n# PageV01P001\n",
+    );
+    const labels = lex.marks
+      .filter((mark) => mark.kind === "heading")
+      .map((mark) => (mark.kind === "heading" ? mark.label : ""));
+    expect(labels).toEqual(["حديث السقيفة", "تعريف النفس"]);
+  });
+
+  it("does not let an unmatched bracket swallow the body text after a heading", () => {
+    const lex = lexKitabText("### | [باب بلا إغلاق\n# نص أول\n# نص ثانٍ\n# PageV01P001\n");
+    const labels = lex.marks
+      .filter((mark) => mark.kind === "heading")
+      .map((mark) => (mark.kind === "heading" ? mark.label : ""));
+    expect(labels).toEqual(["باب بلا إغلاق"]);
+    expect(lex.marks.filter((mark) => mark.kind === "text")).toHaveLength(2);
+  });
+
+  it("reads a wrapped heading closed by the paragraph that carries the bracket", () => {
+    const lex = lexKitabText("### | [أكل الضب\n# ع]</span>\n# نص\n# PageV01P001\n");
+    const labels = lex.marks
+      .filter((mark) => mark.kind === "heading")
+      .map((mark) => (mark.kind === "heading" ? mark.label : ""));
+    expect(labels).toEqual(["أكل الضب ع"]);
+    expect(lex.marks.filter((mark) => mark.kind === "text")).toHaveLength(1);
+  });
+
   it("reads a heading the conversion wrapped across lines as one heading", async () => {
     const lex = lexKitabText(await read("al-umm-heading-continuation.txt"));
     const headings = lex.marks.filter((m) => m.kind === "heading");

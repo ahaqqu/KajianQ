@@ -48,7 +48,18 @@ export function unclosedBrackets(text: string): number {
   }, 0);
 }
 
-/** The heading label without its pipe, its wrapping brackets, or its markup. */
+/** Depth pipes are hierarchy markup (`### |||` is a level), and `&lt;/` is a
+ * broken tag the conversion left in the label. Neither is the printed heading. */
+const HEADING_DEPTH_PIPES = /^\s*\|+\s*/u;
+const ESCAPED_MARKUP = /&(?:lt|gt|quot|apos);\/?|&amp;/gu;
+
+/** The heading label without its pipes, wrapping brackets, entities or markup. */
 export function cleanHeadingLabel(text: string): string {
-  return text.replace(MARKUP_TAG, " ").replace(/[[\]]/gu, " ").replace(/\s+/gu, " ").trim();
+  return text
+    .replace(MARKUP_TAG, " ")
+    .replace(ESCAPED_MARKUP, " ")
+    .replace(/[[\]]/gu, " ")
+    .replace(HEADING_DEPTH_PIPES, "")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
