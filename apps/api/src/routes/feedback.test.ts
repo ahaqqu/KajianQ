@@ -63,7 +63,12 @@ async function wiredStore() {
 async function seedAnswer(
   store: ReturnType<typeof createMemoryRagStore>,
   userId: string,
-  opts: { chunkCount?: number; grade?: string; chains?: { grade: string; grader: string }[] } = {},
+  opts: {
+    chunkCount?: number;
+    grade?: string;
+    chains?: { grade: string; grader: string }[];
+    machineTranslated?: boolean;
+  } = {},
 ): Promise<string> {
   const sessionId = await runStoreEffect<string>(store.createChatSession({ userId }));
   const parentId = await runStoreEffect<string>(
@@ -90,6 +95,7 @@ async function seedAnswer(
             sourceType: "quran",
             citation: `QS. 2:${255 + i}`,
             ...(opts.grade !== undefined && i === 0 ? { grade: opts.grade } : {}),
+            ...(opts.machineTranslated === true && i === 0 ? { machineTranslated: true } : {}),
           },
           ordinal: i,
         }),
@@ -365,7 +371,10 @@ describe("POST /v1/feedback", () => {
 
   it("stores citation/translation/grade flags anchored to labels the trace grounds", async () => {
     const { store, userId, token } = await wiredStore();
-    const messageId = await seedAnswer(store, userId, { grade: "hasan" });
+    const messageId = await seedAnswer(store, userId, {
+      grade: "hasan",
+      machineTranslated: true,
+    });
     for (const anchor of [
       { type: "citation", category: "wrong_citation", id: "QS. 2:255" },
       { type: "translation", category: "bad_machine_translation", id: "QS. 2:255" },
@@ -423,6 +432,18 @@ describe("POST /v1/feedback", () => {
       expect(rejected.status).toBe(422);
     }
     expect(store.allFeedback()).toHaveLength(2);
+  });
+
+  it("rejects a machine-translation flag on a human translation (422, nothing stored)", async () => {
+    const { store, userId, token } = await wiredStore();
+    const messageId = await seedAnswer(store, userId);
+    const res = await post(token, {
+      messageId,
+      anchor: { type: "translation", category: "bad_machine_translation", id: "QS. 2:255" },
+    });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "invalid_anchor" });
+    expect(store.allFeedback()).toHaveLength(0);
   });
 
   it("rejects a translation/grade flag on a cited label that lacks the layer (422)", async () => {
