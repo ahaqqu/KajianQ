@@ -79,6 +79,7 @@ export function kitabIngestionStats(
     emptyHeadings: parsed.stats.emptyHeadings,
     cleanedEmptyParagraphs: parsed.stats.cleanedEmpty,
     parents: chunking.parents.length,
+    childlessSections: chunking.stats.childlessSections,
     chunks: chunking.stats.chunks,
     translatedChunks: chunking.stats.translatedChunks,
     longestChunkChars: chunking.stats.longestChunkChars,

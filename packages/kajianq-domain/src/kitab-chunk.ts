@@ -52,7 +52,13 @@ export type KitabQuarantineStats = {
 export type KitabChunking = {
   parents: readonly ParsedParent[];
   quarantined: KitabQuarantineStats;
-  stats: { chunks: number; translatedChunks: number; longestChunkChars: number };
+  stats: {
+    chunks: number;
+    translatedChunks: number;
+    longestChunkChars: number;
+    /** Sections whose every passage was quarantined, or that were headings only. */
+    childlessSections: number;
+  };
 };
 
 /** The identity a section's parent row is upserted on. */
@@ -120,6 +126,7 @@ export function chunkKitabPassages(
   );
   const quarantined: KitabQuarantineStats = { frontMatter: 0, sharh: 0 };
   const parents: ParsedParent[] = [];
+  let childlessSections = 0;
   let translatedChunks = 0;
   let longestChunkChars = 0;
 
@@ -172,21 +179,26 @@ export function chunkKitabPassages(
           sectionKind: section.kind,
           textLayer: layer,
           machineTranslated: secondary !== null,
+          // A passage that sits directly under a book heading names no bab: the
+          // heading is the kitab it belongs to, not a chapter under itself.
           citation: formatKitabCitation({
             workId,
             volume: head.volume,
             page: head.page,
-            bab: section.label,
+            bab: section.kind === "bab" ? section.label : null,
           }),
         },
         ordinal,
       });
     }
 
-    if (children.length === 0) continue;
+    if (children.length === 0) {
+      childlessSections += 1;
+      continue;
+    }
     parents.push({
       sourceKey: parentSourceKey,
-      title: `${work.title} — Jilid ${section.volume} — ${section.label}`,
+      title: `${work.title} — ${section.label}`,
       metadata: {
         ...kitabEditionMetadata(workId),
         sourceType: KITAB_SOURCE_TYPE,
@@ -209,6 +221,7 @@ export function chunkKitabPassages(
       chunks: parents.reduce((n, p) => n + p.children.length, 0),
       translatedChunks,
       longestChunkChars,
+      childlessSections,
     },
   };
 }
