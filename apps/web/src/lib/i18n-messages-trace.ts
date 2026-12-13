@@ -7,6 +7,18 @@
 export const traceMessages = {
   en: {
     traceToggle: "See how this answer came together",
+    traceRefusalLabel: "Why this answer stopped",
+    traceRefusalGeneratorRefusal:
+      "The evidence retrieved for this question was judged insufficient, so no answer was given.",
+    traceRefusalUngroundedCitation:
+      "The draft cited a source that was not among the evidence retrieved for this question.",
+    traceRefusalReviewerFail: "The independent review rejected the draft.",
+    traceRefusalAssertingRefusalDraft:
+      "The draft declined to answer without the evidence to support one.",
+    traceRefusalContentFreeDecline:
+      "The question carried no letters or digits, so the product's own decline was given.",
+    traceRefusalUnknown:
+      "This answer is a refusal, and the run did not record which check stopped it.",
     traceSourcesLabel: "Sources cited",
     traceNoSources: "No sources were recorded for this answer.",
     traceNoCitedSources: "No cited source could be shown for this answer.",
@@ -43,6 +55,17 @@ export const traceMessages = {
   },
   id: {
     traceToggle: "Lihat bagaimana jawaban ini disusun",
+    traceRefusalLabel: "Mengapa jawaban ini berhenti",
+    traceRefusalGeneratorRefusal:
+      "Bukti yang diambil untuk pertanyaan ini dinilai tidak memadai, sehingga tidak ada jawaban.",
+    traceRefusalUngroundedCitation:
+      "Draf mengutip sumber yang tidak termasuk bukti yang diambil untuk pertanyaan ini.",
+    traceRefusalReviewerFail: "Tinjauan independen menolak draf tersebut.",
+    traceRefusalAssertingRefusalDraft: "Draf menolak menjawab tanpa bukti yang mendukungnya.",
+    traceRefusalContentFreeDecline:
+      "Pertanyaan tidak memuat huruf atau angka, sehingga penolakan resmi produk yang disampaikan.",
+    traceRefusalUnknown:
+      "Jawaban ini adalah penolakan, dan proses tidak mencatat pemeriksaan mana yang menghentikannya.",
     traceSourcesLabel: "Sumber yang dikutip",
     traceNoSources: "Tidak ada sumber yang tercatat untuk jawaban ini.",
     traceNoCitedSources: "Tidak ada sumber kutipan yang bisa ditampilkan untuk jawaban ini.",
