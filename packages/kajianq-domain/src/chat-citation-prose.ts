@@ -36,10 +36,11 @@ import { parseQuranCitation } from "./quran-source";
  * numbers constantly ("the year 735") and the lookup's trace must not fill with
  * forms the question never wrote as citations. A number is a plain address only
  * as a whole number: a digit run continued by a separator and another digit is
- * a decimal, thousands or section number (`7.272`, `1.500`), and one followed
- * by a Hijri or Masehi year marker is a year (`194 H`, `194 M`, `1365 Hijriah`).
- * Neither names a hadith number, so both yield nothing rather than the leading
- * digits.
+ * a decimal, thousands, section or list number, or a slash-joined range
+ * (`7.272`, `1.500`, `735,736`, `735/736`), and one followed by a Hijri or
+ * Masehi year marker is a year (`194 H`, `194 M`, `1365 Hijriah`, `256 AH`,
+ * `256 CE`, `256 SM`). Neither names a hadith number, so both yield nothing
+ * rather than the leading digits.
  */
 
 /**
@@ -52,12 +53,13 @@ import { parseQuranCitation } from "./quran-source";
 const PROSE_HADITH = /\b([\p{L}'-]+(?:\s+[\p{L}'-]+)?)\s+(?:no\.?\s*|nomor\s*|#\s*)?(\d{1,6})\b/giu;
 
 /** A digit run that a separator continues with another digit is part of a
- * longer number — a decimal, thousands or section number — not an address. */
-const NUMBER_CONTINUATION = /^[\d.,]\d/u;
+ * longer number — a decimal, thousands, section or list number, or a
+ * slash-joined range — not an address. */
+const NUMBER_CONTINUATION = /^[\d.,/]\d/u;
 
 /** A Hijri or Masehi year marker after the number. A hadith number never
  * carries one, so the run is a year rather than an address. */
-const YEAR_MARKER = /^\s*(?:[hm]|hijri(?:yah|ah)?|masehi)\b/iu;
+const YEAR_MARKER = /^\s*(?:[hm]|ah|ad|ce|bc|bce|sm|hijri(?:yah|ah)?|hijrah|masehi)\b/iu;
 
 /** Words that introduce an address rather than name a collection. The name group
  * is greedy enough to swallow one ("Bukhari nomor 735"), so a trailing connector

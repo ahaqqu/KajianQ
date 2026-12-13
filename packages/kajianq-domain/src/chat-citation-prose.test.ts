@@ -22,6 +22,15 @@ function expectOneSpan(text: string, written: string, label: string): void {
   expect(text.slice(span.start, span.end), text).toBe(written);
 }
 
+/** The rejected form mints no span and no reference on its own, and the scan
+ * still reads the reference written after it — with the same slice discipline,
+ * so a shifted offset or a swallowed match fails here. */
+function expectRejectedThenResolved(rejected: string, later: string, label: string): void {
+  expect(proseHadithSpansIn(rejected), rejected).toEqual([]);
+  expect(citationLabelScan(rejected).references, rejected).toEqual([]);
+  expectOneSpan(`${rejected}, kemudian ${later} tentang wudu.`, later, label);
+}
+
 describe("proseHadithSpansIn — a source named the way a reader names it", () => {
   it("resolves the collection and address to the corpus's own label", () => {
     expectOneSpan(
@@ -34,6 +43,10 @@ describe("proseHadithSpansIn — a source named the way a reader names it", () =
   it("reads a two-word collection name as one name", () => {
     expectOneSpan("Lihat Abu Dawud 1420 tentang …", "Abu Dawud 1420", "HR. Abu Dawud no. 1420");
     expectOneSpan("Menurut Ibn Majah 224 …", "Ibn Majah 224", "HR. Ibn Majah no. 224");
+  });
+
+  it("resolves a connector spelling for another collection", () => {
+    expectOneSpan("hadis Muslim 8 tentang wudu", "Muslim 8", "HR. Muslim no. 8");
   });
 
   it("accepts the sahih and connector spellings readers use", () => {
@@ -76,6 +89,33 @@ describe("proseHadithSpansIn — a source named the way a reader names it", () =
     }
   });
 
+  it("mints nothing from the English era spellings of the same year", () => {
+    for (const text of ["Imam Bukhari 194 AD", "Imam Bukhari 194 BC", "Imam Bukhari 194 BCE"]) {
+      expect(proseHadithSpansIn(text), text).toEqual([]);
+      expect(citationLabelScan(text).references, text).toEqual([]);
+    }
+  });
+
+  it("mints nothing from a year marker spelled AH", () => {
+    expectRejectedThenResolved("Imam Bukhari 256 AH wafat", "Muslim 8", "HR. Muslim no. 8");
+  });
+
+  it("mints nothing from a year marker spelled Hijrah", () => {
+    expectRejectedThenResolved("Imam Bukhari 256 Hijrah", "Muslim 8", "HR. Muslim no. 8");
+  });
+
+  it("mints nothing from a Masehi year marker spelled CE", () => {
+    expectRejectedThenResolved("Imam Bukhari 256 CE", "Muslim 8", "HR. Muslim no. 8");
+  });
+
+  it("mints nothing from a Masehi year marker spelled SM", () => {
+    expectRejectedThenResolved("Imam Bukhari 256 SM", "Muslim 8", "HR. Muslim no. 8");
+  });
+
+  it("mints nothing from a slash-joined address", () => {
+    expectRejectedThenResolved("Bukhari 735/736", "Muslim 8", "HR. Muslim no. 8");
+  });
+
   it("does not read a collection name with no address after it", () => {
     expect(proseHadithSpansIn("Which Bukhari book covers divorce?")).toEqual([]);
   });
@@ -107,9 +147,10 @@ describe("questionCitationSpans — one owner for what the question named", () =
 
 describe("citationLabelScan — the retrieval read sees the prose form", () => {
   it("resolves the Golden Set question's own phrasing to a stored identity", () => {
-    const scan = citationLabelScan(
-      "Trace the chain of transmission for Bukhari 735, the report that the Prophet raised his hands in prayer.",
-    );
+    const text =
+      "Trace the chain of transmission for Bukhari 735, the report that the Prophet raised his hands in prayer.";
+    expectOneSpan(text, "Bukhari 735", "HR. Bukhari no. 735");
+    const scan = citationLabelScan(text);
     expect(scan.dropped).toEqual([]);
     expect(scan.references).toEqual([
       {
