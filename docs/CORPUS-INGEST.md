@@ -155,6 +155,79 @@ SELECT metadata->>'collection', max(created_at) FROM doc_children GROUP BY 1;
 The `--only-missing` guard makes a mistaken re-pay _impossible from the CLI_;
 the two queries make it _visible_ if it happened by any other route.
 
+## 2c. The kitab pass — a page-bound title
+
+A kitab is ingested from a **typed transcription that carries the printed
+edition's own page markers**, not from an OCR of a scan (ADR-0072). One title's
+pagination belongs to exactly one edition, so a pass is per title and never
+blends a second digitization into it. Read first, spend after:
+
+```bash
+# 1. Read + integrity check. Free: no store write, no provider call. It refuses a
+#    transcription it cannot bind to a page (the marker closes the page it names,
+#    so a span after the last marker has no page and must never inherit the one
+#    above it) or whose header does not confirm the recorded edition; a whole-work
+#    pass also refuses a file whose markers do not cover every declared volume.
+#    It reports what the file holds, including what it quarantined.
+bun run ingest:kitab -- --source <path-to-transcription> --check
+
+# 2. The paid pass's arithmetic, priced from models.json. Free: no provider call.
+bun run ingest:kitab -- --source <path> --estimate
+```
+
+The paid pass is one command, and it is gated on the verified pre-ingest snapshot
+of §1 — it refuses to start without the label:
+
+```bash
+bun run ingest:kitab -- --source <path> --snapshot pre-ingest-<…>
+```
+
+It re-reads the transcription exactly as `--check` did, so a refused file writes
+nothing; archives the raw bytes to R2 through the `ObjectStore` seam
+(`kitab/openiti/al-umm/<fingerprint>/`, ADR-0006); then runs the standard
+`runIngestion` path — one section-summary call per parent, both embedding tracks
+of every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
+counts, the quarantine (passages, characters and first source line per reason)
+and the cost.
+
+`--translations <path>` attaches the paid translation step's output: a JSON
+object of **chunk key → Indonesian text**. A chunk's secondary track is then the
+translation of exactly that chunk, and the row is labeled `machineTranslated`.
+Without the file every chunk keeps an empty secondary track and is **not**
+labeled — the gap stays visible rather than being papered over.
+
+**What the staged Al-Umm costs** (measured on the transcription itself: 2,234 page
+markers, 1,946 sections, 1,924 parents, 7,009 chunks, 5,949,009 characters of
+citable Arabic, nothing quarantined; prices read from
+`packages/infra/src/providers/models.json` at run time, and `--estimate` prints
+the model ids it used):
+
+| Step                             | Tokens                       | Price (micro-USD/MTok) | Cost (micro-USD)      |
+| -------------------------------- | ---------------------------- | ---------------------- | --------------------- |
+| Embedding, one track             | 2,379,604 in                 | 150,000                | 356,941               |
+| Translation to Indonesian        | 2,379,604 in / 2,855,525 out | 150,000 / 500,000      | 1,784,704             |
+| Section summaries, 1,924 parents | 2,381,912 in / 307,840 out   | 150,000 / 500,000      | 511,207               |
+| **Total**                        |                              |                        | **2,652,852 ≈ $2.65** |
+
+The arithmetic is `tokens / 1_000_000 × price`, with tokens estimated as
+`characters / 2.5` and translation output assumed at 1.2× the input tokens. Both
+ratios are **planning assumptions, not measurements of a tokenizer**: the
+character ratio is a deliberately conservative Arabic budget and the output ratio
+a planning figure, so the total is an order-of-magnitude bound to be replaced by
+the report's own `costMicroUsd` after the first pass. Two further caveats:
+
+- **The table prices one embedding track.** A translated corpus embeds the
+  Indonesian track too, so with a translation attached the embedding line roughly
+  doubles (+356,941 micro-USD, ≈$3.01 total).
+- **No translation role exists in the model config yet.** The issue names Qwen3
+  Max, which `models.json` does not carry, so the translation leg is priced on the
+  ingest summarizer row until a translation role is added by decision.
+  `KITAB_TRANSLATION_ROLE` overrides which role the estimate reads.
+
+No paid kitab pass has been run: the snapshot gate of §1 and the owner's decision
+on the estimate above are the precondition, and the run record in §4 gains its row
+when one runs.
+
 ## 3. After the passes
 
 1. **Post-ingest snapshot per pass** (or one after the final pass, per run

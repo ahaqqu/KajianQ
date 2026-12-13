@@ -155,15 +155,15 @@ and reclaimed by a retention window.
 
 ### 4.1 Sources (licensing duties noted)
 
-| Corpus                     | Source                                                   | Licensing duty                                                         |
-| -------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Quran (Uthmani + metadata) | Tanzil.net                                               | Public domain text; attribute                                          |
-| Terjemahan ID              | Kemenag via Tanzil                                       | **Verify terms**; attribute                                            |
-| Tafsir (planned)           | Tanzil / Quran.com (Ibnu Katsir, Jalalayn, Tabari)       | Attribute; prefer public-domain editions                               |
-| Hadith (v1)                | fawazahmed0/hadith-api (ADR-0026)                        | Unlicense (public domain); attribute + sunnah.com upstream             |
-| Hadith with isnad (v2)     | Sanadset 650K (Mendeley Data, DOI 10.17632/5xth87zwb5.5) | CC BY 4.0; attribute the authors                                       |
-| Hadith API                 | Sunnah.com                                               | Key request no longer blocks v1 (ADR-0026); enrichment only            |
-| Kitab                      | Shamela `.bok` / OpenITI TEI (typed, page-marked)        | Classical texts public domain; attribute Shamela/OpenITI; see ADR-0072 |
+| Corpus                     | Source                                                     | Licensing duty                                                         |
+| -------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Quran (Uthmani + metadata) | Tanzil.net                                                 | Public domain text; attribute                                          |
+| Terjemahan ID              | Kemenag via Tanzil                                         | **Verify terms**; attribute                                            |
+| Tafsir (planned)           | Tanzil / Quran.com (Ibnu Katsir, Jalalayn, Tabari)         | Attribute; prefer public-domain editions                               |
+| Hadith (v1)                | fawazahmed0/hadith-api (ADR-0026)                          | Unlicense (public domain); attribute + sunnah.com upstream             |
+| Hadith with isnad (v2)     | Sanadset 650K (Mendeley Data, DOI 10.17632/5xth87zwb5.5)   | CC BY 4.0; attribute the authors                                       |
+| Hadith API                 | Sunnah.com                                                 | Key request no longer blocks v1 (ADR-0026); enrichment only            |
+| Kitab                      | A typed transcription of one printed edition (page-marked) | Classical texts public domain; attribute Shamela/OpenITI; see ADR-0072 |
 
 All attributions ship in `NOTICES/DATASETS.md` (MIT repo).
 
@@ -177,7 +177,7 @@ Mudawwanah (Sahnun 240H), Al-Umm (Syafi'i 204H), Syarh Aqidah Thahawiyah (321H),
 
 - **Quran:** acquire the Uthmani Arabic text, the Indonesian translation, and the Arabic morphology → archive the raw bytes through the object-store seam → parse and integrity-check (every ayah, every surah, morphology coverage; the domain parser re-parses from the archived bundle, so the archived bytes are the single source of truth) → surah parents with summarizer-role summaries plus per-ayah children (dual embedding tracks per ADR-0013; lemma and root per Arabic token per ADR-0014) → persist the aligned (Arabic, Indonesian) pairs → persist an ingestion report through the store seam. Idempotent upserts by natural identifiers.
 - **Hadith:** acquire each collection's Arabic and Indonesian editions → archive the raw bytes → parse and integrity-check (edition shape; Arabic/Indonesian alignment on the source's own numbering — unmatched pairs and empty-Arabic rows are quarantined in the report, never force-merged) → per-book parents with summarizer-role summaries plus per-hadith children (dual embedding tracks; the consolidated grade is dhaif-wins per ADR-0026, with the raw per-grader array preserved) → persist the aligned pairs → persist the report. Citations render `HR. Collection no. N (Grade)` from stored fields.
-- **Kitab:** extract `.bok`/`.mdb` → clean (cheap tier) → extract metadata → **translate to Indonesian (labeled)** → hierarchical chunk (parent = bab with a summary; child = a few paragraphs, never cut mid-sentence or mid-sanad) → embed → insert. Raw text is always preserved and originals are archived.
+- **Kitab:** ingest a **typed transcription of one recorded edition**, never an OCR of a scan (ADR-0072) → confirm the transcription's own header against the edition the title records, refusing a file that disagrees or carries none → bind every passage to the printed volume and page its markers name and to the bab heading it sits under, refusing a transcription it cannot bind (a whole-work pass also refuses a declared volume with no marker) → clean (cheap tier) → **translate to Indonesian (labeled)** → hierarchical chunk (parent = bab with a summary; child = one printed page's paragraphs, never cut mid-sentence or mid-sanad and never spanning a page or a bab) → embed → insert. Raw text is always preserved and originals are archived. Matn and sharh are never mixed in one chunk: a title declares the layers its transcription carries, and a passage of a layer it does not carry is quarantined rather than written.
 
 ## 5. Cost Model
 

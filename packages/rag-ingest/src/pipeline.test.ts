@@ -634,6 +634,35 @@ describe("runIngestion", () => {
     ).rejects.toThrow(/duplicate parent sourceKey/);
   });
 
+  it("rejects a parser that repeats a child key (the pair upsert would overwrite)", async () => {
+    const f = fakeStore();
+    const bad = twoParents();
+    bad[0]!.children = [
+      bad[0]!.children[0]!,
+      { ...bad[0]!.children[1]!, sourceKey: bad[0]!.children[0]!.sourceKey },
+    ];
+    await expect(
+      runIngestion(
+        async () => bad,
+        { archiveKey: "k", raw: new Uint8Array() },
+        { store: f.store, embedder: fakeProvider(), summarizer: null },
+      ),
+    ).rejects.toThrow(/duplicate child sourceKey/);
+  });
+
+  it("rejects a fractional or negative child ordinal (no row a re-run can find)", async () => {
+    const f = fakeStore();
+    const bad = twoParents();
+    bad[0]!.children = [{ ...bad[0]!.children[0]!, ordinal: -1 }, ...bad[0]!.children.slice(1)];
+    await expect(
+      runIngestion(
+        async () => bad,
+        { archiveKey: "k", raw: new Uint8Array() },
+        { store: f.store, embedder: fakeProvider(), summarizer: null },
+      ),
+    ).rejects.toThrow(/invalid ordinal/);
+  });
+
   it("rejects a child with empty primary text (canonical evidence is mandatory)", async () => {
     const f = fakeStore();
     const bad = twoParents();

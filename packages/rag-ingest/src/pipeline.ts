@@ -42,7 +42,17 @@ export const runStoreEffect = <A>(effect: Effect.Effect<A, StoreError>): Promise
  * parser fails loudly at the seam instead of duplicating rows.
  */
 
-/** Assert a parser produced upsertable documents: unique keys, no empty primary text. */
+/**
+ * Assert a parser produced upsertable documents before anything is written.
+ *
+ * The keys are the run's identity, so a parser that repeats one fails here
+ * instead of writing two rows that claim to be the same provenance: a parent
+ * key is the store's upsert target, and a child key is also the aligned pair's
+ * key, so a repeat would silently overwrite the pair written for the first
+ * child. Ordinals are the child's upsert target under its parent, so they must
+ * be distinct non-negative integers — a negative or fractional one addresses no
+ * row a re-run could find again.
+ */
 function assertWellFormed(parents: readonly ParsedParent[]): void {
   const seen = new Set<string>();
   for (const parent of parents) {
@@ -54,13 +64,25 @@ function assertWellFormed(parents: readonly ParsedParent[]): void {
       throw new Error(`ingestion: parent "${parent.sourceKey}" has no children`);
     }
     const ordinals = new Set<number>();
+    const childKeys = new Set<string>();
     parent.children.forEach((child, i) => {
       if (child.textPrimary.trim().length === 0) {
         throw new Error(
           `ingestion: parent "${parent.sourceKey}" child ${i} has empty primary text`,
         );
       }
+      if (childKeys.has(child.sourceKey)) {
+        throw new Error(
+          `ingestion: parent "${parent.sourceKey}" has duplicate child sourceKey "${child.sourceKey}"`,
+        );
+      }
+      childKeys.add(child.sourceKey);
       const ordinal = child.ordinal ?? i;
+      if (!Number.isInteger(ordinal) || ordinal < 0) {
+        throw new Error(
+          `ingestion: parent "${parent.sourceKey}" child ${i} has invalid ordinal ${ordinal}`,
+        );
+      }
       if (ordinals.has(ordinal)) {
         throw new Error(`ingestion: parent "${parent.sourceKey}" has duplicate ordinal ${ordinal}`);
       }
