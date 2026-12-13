@@ -64,6 +64,13 @@ export {
   type KitabIngestOptions,
 } from "./kitab-ingest";
 export {
+  KITAB_SUMMARY_SAMPLE_CHUNKS,
+  kitabSectionSummarizer,
+  kitabSectionSummaryPrompt,
+  type KitabSummarizerProvider,
+  type KitabSummaryInput,
+} from "./kitab-llm";
+export {
   estimateKitabPaidRun,
   type KitabPaidRunEstimate,
   type KitabPaidRunInput,

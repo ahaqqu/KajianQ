@@ -19,6 +19,12 @@ export type KitabPaidRunInput = {
   citableChars: number;
   /** Chunks the run will embed, and therefore translate. */
   chunks: number;
+  /**
+   * Embedding tracks the run writes per chunk: 1 for Arabic alone, 2 when a
+   * translation is attached (the Indonesian track is embedded too). Its token
+   * count is approximated by the Arabic track's, which is the same passage.
+   */
+  embeddedTracks: number;
   /** Parent documents the run will summarize; 0 when the summarizer is not wired. */
   parents: number;
   /** Arabic characters per token, as the tokenizer budget assumes. */
@@ -67,8 +73,11 @@ function microUsd(tokenCount: number, pricePerMTok: number): number {
 
 /** Price one paid kitab pass: translation plus embedding, and the optional summaries. */
 export function estimateKitabPaidRun(input: KitabPaidRunInput): KitabPaidRunEstimate {
-  const embedInputTokens = tokens(input.citableChars, input.charsPerToken);
-  const translateInputTokens = embedInputTokens;
+  if (!Number.isInteger(input.embeddedTracks) || input.embeddedTracks < 1) {
+    throw new RangeError("kitab cost: embeddedTracks must be a positive integer");
+  }
+  const translateInputTokens = tokens(input.citableChars, input.charsPerToken);
+  const embedInputTokens = translateInputTokens * input.embeddedTracks;
   const translateOutputTokens = Math.ceil(translateInputTokens * input.outputToInputTokens);
   const summaryInputTokens = input.parents * tokens(input.charsPerParent, input.charsPerToken);
   const summaryOutputTokens =

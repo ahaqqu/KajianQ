@@ -56,7 +56,10 @@ export type KitabChunking = {
     chunks: number;
     translatedChunks: number;
     longestChunkChars: number;
-    /** Sections whose every passage was quarantined, or that were headings only. */
+    /**
+     * Sections that produced no parent row: a heading closed by the next heading
+     * before any of its own text, or one whose every passage was quarantined.
+     */
     childlessSections: number;
   };
 };
@@ -126,7 +129,6 @@ export function chunkKitabPassages(
   );
   const quarantined: KitabQuarantineStats = { frontMatter: 0, sharh: 0 };
   const parents: ParsedParent[] = [];
-  let childlessSections = 0;
   let translatedChunks = 0;
   let longestChunkChars = 0;
 
@@ -192,10 +194,7 @@ export function chunkKitabPassages(
       });
     }
 
-    if (children.length === 0) {
-      childlessSections += 1;
-      continue;
-    }
+    if (children.length === 0) continue;
     parents.push({
       sourceKey: parentSourceKey,
       title: `${work.title} — ${section.label}`,
@@ -221,7 +220,7 @@ export function chunkKitabPassages(
       chunks: parents.reduce((n, p) => n + p.children.length, 0),
       translatedChunks,
       longestChunkChars,
-      childlessSections,
+      childlessSections: parsed.sections.length - parents.length,
     },
   };
 }

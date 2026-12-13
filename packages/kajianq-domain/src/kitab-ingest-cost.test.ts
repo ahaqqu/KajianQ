@@ -22,6 +22,7 @@ function input(overrides: Partial<KitabPaidRunInput> = {}): KitabPaidRunInput {
   return {
     citableChars: 10_000,
     chunks: 8,
+    embeddedTracks: 1,
     parents: 2,
     charsPerToken: 2.5,
     outputToInputTokens: 1.2,
@@ -51,6 +52,15 @@ describe("kitab paid-run estimate", () => {
     expect(estimate.totalUsd).toBeCloseTo(0.0041, 10);
   });
 
+  it("prices the second embedding track when a translation is attached", () => {
+    const arabicOnly = estimateKitabPaidRun(input());
+    const translated = estimateKitabPaidRun(input({ embeddedTracks: 2 }));
+    expect(translated.embedInputTokens).toBe(arabicOnly.embedInputTokens * 2);
+    expect(translated.embeddingMicroUsd).toBe(arabicOnly.embeddingMicroUsd * 2);
+    // Translation is per passage, not per track: it does not double.
+    expect(translated.translateInputTokens).toBe(arabicOnly.translateInputTokens);
+  });
+
   it("rounds a partial token up, because a partial token is still billed", () => {
     const estimate = estimateKitabPaidRun(
       input({ citableChars: 1, parents: 0, summaryCharsPerParent: 0, charsPerParent: 0 }),
@@ -76,6 +86,7 @@ describe("kitab paid-run estimate", () => {
     expect(() => estimateKitabPaidRun(input({ prices: { ...PRICES, embedIn: -1 } }))).toThrow(
       /cannot be negative/u,
     );
+    expect(() => estimateKitabPaidRun(input({ embeddedTracks: 0 }))).toThrow(/embeddedTracks/u);
   });
 
   test.prop([fc.integer({ min: 0, max: 5_000_000 }), fc.integer({ min: 0, max: 5_000_000 })])(
