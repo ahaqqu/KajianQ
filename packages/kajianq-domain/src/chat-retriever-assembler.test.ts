@@ -126,7 +126,7 @@ describe("retriever → assembler (the cross-layer metadata contract)", () => {
     );
     const context = assemble(await retrieve(store));
     expect(context).toContain(ARABIC);
-    // No translation in hand → no provenance claim about one (ADR-0006).
+    // No translation in hand → no provenance claim about one (ADR-0073).
     expect(context).not.toContain(MACHINE_TRANSLATION_LABEL);
   });
 

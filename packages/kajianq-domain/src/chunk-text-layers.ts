@@ -1,9 +1,9 @@
 /**
- * The single owner of the chunk-metadata text-layer rule (ADR-0006).
+ * The single owner of the chunk-metadata text-layer rule (ADR-0073).
  *
- * The store's text columns are the only place the Arabic original and the
- * Indonesian translation exist, and the assembler's Arabic +
- * labeled-translation rule reads them off `metadata.textAr`/`metadata.textId`.
+ * The store's text columns are the only place the Arabic original and any stored
+ * translation exist, and the assembler's Arabic + labeled-translation rule reads
+ * them off `metadata.textAr`/`metadata.textId`.
  * Both retrieval paths — the fused RRF hits (`chat-retriever.ts`) and the
  * surah-scope expansion (`chat-scope-expansion.ts`) — therefore build their
  * metadata through this one function. Two copies would be two owners: a future

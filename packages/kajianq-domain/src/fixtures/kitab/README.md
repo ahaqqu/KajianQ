@@ -3,7 +3,7 @@
 Two verbatim excerpts of one staged transcription, committed at a few kilobytes so
 the parser and chunker are tested against the shape the corpus actually has. The
 full transcription (10.4 MB) is **not** in the repo: raw corpus bytes belong in
-R2 (ADR-0006), and no test may depend on a file that size.
+R2 (ADR-0073), and no test may depend on a file that size.
 
 | File                              | What it is                                                                                                                                                                                                                        |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

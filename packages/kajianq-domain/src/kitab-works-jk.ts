@@ -1,4 +1,5 @@
 import type { KitabWork } from "./kitab-source";
+import { KITAB_COVERAGE_FLOOR } from "./kitab-coverage";
 import { noLicence } from "./kitab-rights";
 
 /**
@@ -42,7 +43,8 @@ export const MUDAWWANA: KitabWork = {
     headerStatement: "16*6",
     note: "the header states 16*6, which is not a volume count; the 16 volumes are the ones the page markers name",
   },
-  rights: noLicence("OpenITI and Shamela", 240),
+  coverage: KITAB_COVERAGE_FLOOR,
+  rights: noLicence("OpenITI and al-Jāmiʿ al-Kabīr", 240),
   textLayers: ["matn"],
   upstream: {
     corpus: "OpenITI RELEASE",
@@ -87,7 +89,8 @@ export const MUWATTA: KitabWork = {
     headerStatement: null,
     note: null,
   },
-  rights: noLicence("OpenITI and Shamela", 179),
+  coverage: KITAB_COVERAGE_FLOOR,
+  rights: noLicence("OpenITI and al-Jāmiʿ al-Kabīr", 179),
   textLayers: ["matn"],
   upstream: {
     corpus: "OpenITI RELEASE",
@@ -105,7 +108,7 @@ export const MUWATTA: KitabWork = {
  * The six-volume Qurṭuba transcription replaces the Shamela file, whose
  * paragraphs mostly closed on the volume-0 placeholder. Every page marker here
  * names a volume in 1–6 and every passage closes on one; the header's `6` is the
- * set. The coverage floor stays on the title as a guard: this file clears it at
+ * set. Every title declares the same citable-share floor; this file clears it at
  * 100%, while a transcription carrying only an eighth would be refused.
  */
 export const MUSNAD_AHMAD: KitabWork = {
@@ -132,11 +135,8 @@ export const MUSNAD_AHMAD: KitabWork = {
     headerStatement: null,
     note: null,
   },
-  coverage: {
-    minimumCitableShare: 0.5,
-    unblockedBy: "a digitization whose page markers span the matn",
-  },
-  rights: noLicence("OpenITI and Shamela", 241),
+  coverage: KITAB_COVERAGE_FLOOR,
+  rights: noLicence("OpenITI and al-Jāmiʿ al-Kabīr", 241),
   textLayers: ["matn"],
   upstream: {
     corpus: "OpenITI RELEASE",
@@ -176,7 +176,8 @@ export const DARIMI: KitabWork = {
     headerStatement: null,
     note: null,
   },
-  rights: noLicence("OpenITI and Shamela", 255),
+  coverage: KITAB_COVERAGE_FLOOR,
+  rights: noLicence("OpenITI and al-Jāmiʿ al-Kabīr", 255),
   textLayers: ["matn"],
   upstream: {
     corpus: "OpenITI RELEASE",
@@ -218,7 +219,8 @@ export const IHYA: KitabWork = {
     headerStatement: null,
     note: null,
   },
-  rights: noLicence("OpenITI and Shamela", 505),
+  coverage: KITAB_COVERAGE_FLOOR,
+  rights: noLicence("OpenITI and al-Jāmiʿ al-Kabīr", 505),
   textLayers: ["matn"],
   upstream: {
     corpus: "OpenITI RELEASE",

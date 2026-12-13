@@ -98,7 +98,7 @@ export function kitabArchiveObjectKey(prefix, fingerprint) {
 }
 
 /**
- * Archive the raw transcription through the `ObjectStore` seam (ADR-0006). One
+ * Archive the raw transcription through the `ObjectStore` seam (ADR-0073). One
  * object per fingerprint, so a re-run over the same bytes re-puts the same key
  * instead of accumulating copies. Absent R2 credentials the pass reports that it
  * stored nothing — never that it stored something.

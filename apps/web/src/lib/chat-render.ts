@@ -6,7 +6,7 @@ import { LIST_LINE, STYLED_SPAN } from "./chat-markup";
  * from the server's structured frame — this module never decides what IS a
  * citation (no grammar parsing): it only LOCATES the frame's labels in the
  * answer text so they render as chips. The rule-peel half — the dhaif warning,
- * the ulama disclaimer and the ADR-0006 MT label, matched from the product's
+ * the ulama disclaimer and the ADR-0073 MT label, matched from the product's
  * canonical copy — lives in `chat-peel.ts`.
  *
  * Inline markdown: the model still spontaneously wraps spans in

@@ -9,7 +9,9 @@ import { messages } from "./i18n-messages";
  * `tests/parity/chat-rule-copy.test.mjs`.
  */
 
-/** The machine-translation label (ADR-0006) — one Indonesian constant, no EN variant. */
+/** The machine-translation label (ADR-0073) — one Indonesian constant, no EN
+ * variant; the corpus never triggers it today, so it stays the web guard for a
+ * future machine-made rendering. */
 export const MACHINE_TRANSLATION_LABEL = "Terjemahan mesin — lihat teks Arab asli";
 
 /**

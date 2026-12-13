@@ -8,6 +8,12 @@ alone, and the answer's rendering into the reader's language is produced when
 the answer is written, never stored as a corpus layer and never quoted as the
 source's words.
 
+The Arabic is canonical: the citation and its validation resolve against it,
+and a stored translation is a display layer beside the Arabic, never a peer or a
+basis for retrieval or scholarly reasoning. The raw source is immutable and is
+archived through the object-store seam; cleaning and translation write derived
+fields, never the source.
+
 The corpus never holds a machine translation of a primary text.
 
 ## Why
@@ -33,7 +39,8 @@ the product's voice, not the source's.
 
 The secondary text layer and the retrieval track built on it stay empty for
 such works; they remain part of the model for the works that do carry a human
-translation.
+translation. A stored translation's presence is a label, not a claim of
+authority: the Arabic is what an answer cites and what the validator checks.
 
 Retrieval for those works rests on the model reading the original directly for
 a question asked in another language. That is a claim about retrieval quality

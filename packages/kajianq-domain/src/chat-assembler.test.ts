@@ -11,7 +11,7 @@ import { routedQuery } from "./test-utils/routed-query";
 
 /**
  * The assembler's product rules: Arabic originals accompany every quoted
- * passage with a labeled machine translation (ADR-0006), and the caller's
+ * passage with a labeled machine translation (ADR-0073), and the caller's
  * earlier questions ride the prompt as a non-evidence reference so a follow-up
  * has context — never an earlier answer (ADR-0068). Deterministic, so these are
  * direct assertions on the assembled turns — no provider, no run.

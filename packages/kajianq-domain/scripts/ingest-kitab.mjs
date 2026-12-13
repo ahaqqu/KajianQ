@@ -7,7 +7,7 @@
  *   bun run ingest:kitab -- --work <id> --source <path> --snapshot <label>   # the paid pass
  *
  * Source: the staged OpenITI transcription of the work (`--source`, a local file;
- * raw bytes belong in R2 per ADR-0006, never in the repo). The archived bytes are
+ * raw bytes belong in R2 per ADR-0073, never in the repo). The archived bytes are
  * the single source of truth — the domain parser re-reads them and derives the
  * volume/page/bab of every chunk from the transcription's own page markers.
  * `--work` names the registry entry the file is read as; the entry's edition and
@@ -167,7 +167,7 @@ if (missingKeys.length > 0) {
   fail(`no API key for the summarizer role: ${missingKeys.join(", ")}`);
 }
 
-// Archive the raw transcription before persisting derived rows (ADR-0006).
+// Archive the raw transcription before persisting derived rows (ADR-0073).
 const archive = await archiveKitabTranscription({
   rawBytes,
   prefix: archiveKey,

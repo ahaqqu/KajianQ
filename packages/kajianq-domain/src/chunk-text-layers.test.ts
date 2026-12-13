@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { withTextLayers } from "./chunk-text-layers";
 
 /**
- * The one owner of the ADR-0006 text-layer metadata rule. The fused path and
+ * The one owner of the ADR-0073 text-layer metadata rule. The fused path and
  * the surah-scope expansion both call this, so the assertions here are the rule
  * for both paths: both layers attach, an absent translation is omitted (never
  * rendered as an empty labeled layer), and the store row's own metadata is

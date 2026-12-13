@@ -26,8 +26,9 @@ import type { KajianQFilters } from "./filters";
  *
  * Two product rules live here:
  *
- * - an Arabic original accompanies every quoted passage, and a machine translation is
- *   labelled as such (ADR-0006), so the model never reproduces Arabic from memory;
+ * - an Arabic original accompanies every quoted passage, and any machine-made
+ *   rendering is labelled as such (ADR-0073), so the model never reproduces Arabic
+ *   from memory;
  * - the caller's earlier questions are rendered ahead of the evidence as a reference
  *   block, so a follow-up resolves against what was already asked — an earlier
  *   answer never is, because its citation labels are not this run's evidence
@@ -49,7 +50,9 @@ function presentationRank(chunk: Chunk): number {
   return rank === -1 ? PRESENTATION_ORDER.length : rank;
 }
 
-/** The machine-translation label (ADR-0006). Domain vocabulary lives here. */
+/** The machine-translation label (ADR-0073). Domain vocabulary lives here; the
+ * corpus stores no machine-made translation today, so the constant is the guard
+ * for any future rendering a path marks as machine-made. */
 export const MACHINE_TRANSLATION_LABEL = "Terjemahan mesin — lihat teks Arab asli";
 
 /** The product's narrator line label, in the evidence block's own language. */

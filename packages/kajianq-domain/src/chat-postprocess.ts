@@ -30,7 +30,7 @@ export {
  *   evidence the answer states — warning about it would be a false claim about
  *   the answer.
  * - **Machine-translation label** — when the answer quotes a translated
- *   passage, the label travels with it (ADR-0006).
+ *   passage, the label travels with it (ADR-0073).
  * - **Ulama disclaimer** — an answer the rules decorate closes with the
  *   not-a-fatwa disclaimer.
  *
@@ -274,7 +274,7 @@ export function applyProductRules(
     // The label is a provenance claim about the text that follows it; if the
     // model dropped it, restore it as a standalone notice rather than
     // guessing which line it belonged to. The label is intentionally
-    // language-invariant (ADR-0006): one Indonesian constant, no EN variant.
+    // language-invariant (ADR-0073): one Indonesian constant, no EN variant.
     parts.push(`[${MACHINE_TRANSLATION_LABEL}]`);
     applied.push("machine_translation_label");
   }
