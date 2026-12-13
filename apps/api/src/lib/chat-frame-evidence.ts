@@ -187,8 +187,8 @@ export function citedSourcesOf(input: {
   const grounded = new Map<string, DocChildById>();
   for (const { id, text, metadata, chunk } of chunks) {
     for (const label of citationLabelsOf({ id, text, metadata }).map(normalizeCitationLabel)) {
-      if (label !== "" && knownLabels.has(label) && !grounded.has(label))
-        grounded.set(label, chunk);
+      if (label === "" || !knownLabels.has(label)) continue;
+      if (!grounded.has(label)) grounded.set(label, chunk);
     }
   }
   const known = new Set(grounded.keys());

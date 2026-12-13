@@ -70,7 +70,7 @@ export {
  * `candidate` is a normalized span (the grammar scan's output); `known` is the
  * retrieved set's normalized labels, built by {@link knownCitationLabels} — it
  * carries a label's embedded address, and leaves out an address more than one
- * retrieved label claims. All three rules run in the gate's order:
+ * retrieved work claims. All three rules run in the gate's order:
  *
  * 1. the span **is** a retrieved label (the ordinary case, and the address a
  *    single printed label embeds);
@@ -187,7 +187,7 @@ export function groundingLabelsFor(
  * with no list-valued form names one address and its dash-joined compound
  * stays the opaque whole it was, unchanged for hadith. The retrieved labels are
  * the set's own ({@link knownCitationLabels}): a kitab label's embedded address
- * grounds only while one retrieved label claims it, and an address two works
+ * grounds only while one retrieved work claims it, and an address two works
  * print grounds to neither.
  * The candidate label itself is untouched, so the refusal reason, the reviewer
  * pre-gate's claim spans and the citation the user reads keep naming what the

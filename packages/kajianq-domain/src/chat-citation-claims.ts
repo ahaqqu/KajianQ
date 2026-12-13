@@ -76,7 +76,7 @@ export function citationClaimsIn(draft: string): readonly { label: string; claim
  * Known label → the retrieved passages that carry it (in chunk order). Keyed by
  * the gate's own known labels ({@link knownCitationLabels}), which is the
  * comparison form it grounds against: a kitab label's embedded address maps to
- * the passage it prints, and an address more than one label claims has no entry
+ * the passage it prints, and an address more than one work claims has no entry
  * at all. A citation's own written form reaches its entries through
  * {@link passagesForCitation}, never by being looked up as written.
  */

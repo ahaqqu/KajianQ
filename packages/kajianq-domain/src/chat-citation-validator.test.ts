@@ -1220,7 +1220,7 @@ describe("validateCitations — the kitab label the ingester prints", () => {
     ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
   });
 
-  it("refuses an address two retrieved labels embed: it names neither work", () => {
+  it("refuses an address two retrieved works embed: it names neither work", () => {
     const both = [chunk(AL_UMM), chunk(MUDAWWANA)];
     expect(knownCitationLabels(both)).not.toContain(ADDRESS);
     // The bare address and either full label all scan to the same span, and it is

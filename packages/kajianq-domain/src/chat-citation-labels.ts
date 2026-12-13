@@ -23,7 +23,7 @@ import { normalizeCitationLabel } from "./chat-citation-normalize";
  * grammar reads inside one is added. This is the **source** a derived address is
  * claimed by: the printed label is what a reader is shown, and what
  * {@link knownCitationLabels} counts to decide whether an address names one
- * label or several.
+ * work or several.
  */
 function sourceCitationLabelsOf(chunk: Chunk): string[] {
   const meta = (chunk.metadata ?? {}) as Record<string, unknown>;
