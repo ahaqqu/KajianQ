@@ -358,6 +358,7 @@ export const CLAIM_ROOTS = [
   "tests",
   "NOTICES",
   "benchmarks",
+  "research",
 ];
 
 /** Directories and files whose code spans are records of a moment. */
