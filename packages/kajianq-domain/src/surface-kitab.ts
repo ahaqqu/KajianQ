@@ -36,6 +36,7 @@ export {
 export {
   parseKitabText,
   type KitabParse,
+  type KitabParseOptions,
   type KitabParseStats,
   type KitabPassage,
   type KitabSection,
@@ -46,17 +47,19 @@ export {
   chunkKitabPassages,
   type KitabChunkOptions,
   type KitabChunking,
+  type KitabQuarantine,
   type KitabQuarantineStats,
 } from "./kitab-chunk";
 export {
   SHARH_OPENINGS,
   SHARH_SECTION_PREFIXES,
+  classifySectionLayer,
   classifyTextLayer,
   layerCarriedBy,
 } from "./kitab-layers";
 export {
   decodeKitabArchive,
-  kitabArchiveKey,
+  kitabArchiveLabel,
   kitabIngestionStats,
   kitabSourceInput,
   kitabSourceParser,

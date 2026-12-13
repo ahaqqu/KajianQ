@@ -7,21 +7,25 @@
  * parse failure, never dropped — a passage that silently disappears is a corpus
  * the reader cannot audit.
  *
- * Two shapes are worth naming because they look like something else:
+ * A **page marker** is a milestone, not content: it can stand on its own line or
+ * fall inside a printed paragraph, so it ends the paragraph before it and starts
+ * the next page, and is never written into the reading text. Its shape is fixed
+ * (zero-padded 2–3 digit volume, 3-digit page); marker-shaped text of any other
+ * shape is a parse failure rather than a paragraph that inherits a neighbour's
+ * page.
  *
- * - A **page marker** is a milestone, not content: it can stand on its own line
- *   or fall in the middle of a printed paragraph (`# PageV01P016` between two
- *   halves of one sentence), so it ends the paragraph before it and starts the
- *   next page. It is never written into the reading text.
- * - A **heading** can be wrapped over several lines by the conversion, and the
- *   wrapped lines carry paragraph or heading markers of their own. A heading is
- *   read whole while its bracketed label is still open, and a following
- *   markup-only line belongs to it too.
+ * A **heading** can be wrapped over several lines, and the wrapped lines carry
+ * paragraph or heading markers of their own. A heading is read whole while its
+ * bracketed label is still open, and a following markup-only line belongs to it.
  *
  * The lexer produces raw and cleaned text together: `raw` is the verbatim span
  * (the immutable evidence) and the cleaned text is the reading track with the
  * format's own markers, manuscript folio markers and stray markup removed.
  */
+
+import { metaEntry, readMeta, type KitabFileMeta } from "./kitab-header";
+
+export type { KitabFileMeta } from "./kitab-header";
 
 /** Why a transcription could not be read as one document's page-marked text. */
 export type KitabParseErrorReason =
@@ -32,6 +36,8 @@ export type KitabParseErrorReason =
   | "unheaded-text"
   | "no-headings"
   | "edition-mismatch"
+  | "edition-unconfirmed"
+  | "volume-coverage"
   | "empty-work";
 
 /** A parse failure that names what could not be established, so it never becomes a guess. */
@@ -47,16 +53,6 @@ export class KitabParseError extends Error {
     this.line = line;
   }
 }
-
-/** The edition facts the transcription's own header prints. */
-export type KitabFileMeta = {
-  present: boolean;
-  titleAr: string | null;
-  authorDiedHijri: number | null;
-  publisher: string | null;
-  year: string | null;
-  volumes: number | null;
-};
 
 /** One structural mark of the document, in document order. */
 export type KitabMark =
@@ -76,11 +72,18 @@ export type KitabLexStats = {
 
 export type KitabLex = { meta: KitabFileMeta; marks: readonly KitabMark[]; stats: KitabLexStats };
 
-/** A printed page marker anywhere in a line — milestone form or inline. */
-const PAGE_MARKER = /PageV(\d{2,3})P(\d{3})/u;
+/** A printed page marker anywhere in a line — milestone form or inline. The
+ * widths are fixed: a zero-padded 2–3 digit volume and a 3-digit page. A
+ * truncated match would silently re-page the file (`PageV01P1234` read as page
+ * 123), so `(?!\d)` refuses a longer digit run instead of stopping inside it. */
+const PAGE_MARKER = /PageV(\d{2,3})P(\d{3})(?!\d)/u;
 
 /** A page marker standing alone on its own line. */
-const PAGE_LINE = /^#\s*PageV\d{2,3}P\d{3}\s*$/u;
+const PAGE_LINE = /^#\s*PageV\d{2,3}P\d{3}(?!\d)\s*$/u;
+
+/** Text that is trying to be a page marker, whether or not it is one: a
+ * malformed or unrecognised marker must never be read as the work's words. */
+const MARKER_SHAPED = /\bpagev[0-9a-z]*p/iu;
 
 /** A manuscript folio marker inserted by the digitization; not the work's words. */
 const FOLIO_MARKER = /\bms\d+\b/gu;
@@ -91,7 +94,6 @@ const MARKUP_TAG = /<\/?[a-zA-Z][^>]*>/gu;
 const HEADING_LINE = /^###(?!#)\s*(?:\|\s?)?(.*)$/u;
 const PARAGRAPH_LINE = /^#\s(.*)$/u;
 const CONTINUATION_LINE = /^~~(.*)$/u;
-const META_LINE = /^#META#\s*([^\t]+?)\s*::\s*(.*)$/u;
 const HEADER_END = /^#META#Header#End#\s*$/u;
 const FORMAT_LINE = /^######/u;
 
@@ -118,31 +120,6 @@ function unclosedBrackets(text: string): number {
 /** The heading label without its pipe, its wrapping brackets, or its markup. */
 export function cleanHeadingLabel(text: string): string {
   return text.replace(MARKUP_TAG, " ").replace(/[[\]]/gu, " ").replace(/\s+/gu, " ").trim();
-}
-
-/** Read one metadata line's key and value, or null when the line is not one. */
-function metaEntry(line: string): { key: string; value: string } | null {
-  const match = META_LINE.exec(line);
-  if (!match || match[1] === undefined) return null;
-  return { key: match[1].trim(), value: (match[2] ?? "").trim() };
-}
-
-function readMeta(entries: readonly { key: string; value: string }[]): KitabFileMeta {
-  const value = (prefix: string): string | null => {
-    const hit = entries.find((e) => e.key.startsWith(prefix));
-    const text = hit?.value ?? "";
-    return text.length > 0 && text !== "NODATA" && text !== "NOTGIVEN" ? text : null;
-  };
-  const died = value("011.AuthorDIED");
-  const volumes = value("022.BookVOLS");
-  return {
-    present: entries.length > 0,
-    titleAr: value("020.BookTITLE"),
-    authorDiedHijri: died !== null && /^\d+$/u.test(died) ? Number(died) : null,
-    publisher: value("043.EdPUBLISHER"),
-    year: value("045.EdYEAR"),
-    volumes: volumes !== null && /^\d+$/u.test(volumes) ? Number(volumes) : null,
-  };
 }
 
 /**
@@ -175,32 +152,59 @@ export function lexKitabText(source: string): KitabLex {
       stats.cleanedEmpty += 1;
       return;
     }
+    if (raw.trim().length === 0) {
+      throw new Error(
+        "kitab lexer: a passage with reading text has no raw span, so its evidence would be lost",
+      );
+    }
     marks.push({ kind: "text", text, raw, line });
+  };
+
+  /** Refuse marker-shaped text the canonical marker did not read: a line the
+   * lexer cannot place is a parse failure, never body text, and a page must
+   * never advance by a truncated marker or let the next one inherit this page. */
+  const assertNoStrayMarker = (body: string, lineNo: number): void => {
+    if (!MARKER_SHAPED.test(body)) return;
+    throw new KitabParseError(
+      "unclassified-line",
+      `marker-shaped text is not a page marker this format defines: ${body.trim().slice(0, 40)}`,
+      lineNo,
+    );
   };
 
   /** Take a body line into the open paragraph, ending it at an inline page marker. */
   const takeText = (body: string, rawLine: string, lineNo: number): void => {
     PAGE_MARKER.lastIndex = 0;
     const inline = PAGE_MARKER.exec(body);
-    if (inline !== null) {
-      const before = body.slice(0, inline.index);
+    if (inline === null) {
+      assertNoStrayMarker(body, lineNo);
       current ??= { text: [], raw: [], line: lineNo };
-      current.text.push(before);
+      current.text.push(body);
       current.raw.push(rawLine);
-      flush();
-      marks.push({
-        kind: "page",
-        volume: Number(inline[1]),
-        page: Number(inline[2]),
-        line: lineNo,
-      });
-      const after = body.slice(inline.index + inline[0].length);
-      if (after.trim().length > 0) current = { text: [after], raw: [], line: lineNo };
       return;
     }
+    const before = body.slice(0, inline.index);
+    const after = body.slice(inline.index + inline[0].length);
+    assertNoStrayMarker(before, lineNo);
+    assertNoStrayMarker(after, lineNo);
+    // The raw line is this line with its own format prefix removed, so the
+    // marker sits at the same offset after that prefix. Splitting there keeps
+    // each half's raw span to exactly the bytes that half was read from.
+    const markerStart = rawLine.length - body.length + inline.index;
+    const markerEnd = markerStart + inline[0].length;
     current ??= { text: [], raw: [], line: lineNo };
-    current.text.push(body);
-    current.raw.push(rawLine);
+    current.text.push(before);
+    current.raw.push(rawLine.slice(0, markerStart));
+    flush();
+    marks.push({
+      kind: "page",
+      volume: Number(inline[1]),
+      page: Number(inline[2]),
+      line: lineNo,
+    });
+    if (after.trim().length > 0) {
+      current = { text: [after], raw: [rawLine.slice(markerEnd)], line: lineNo };
+    }
   };
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -260,6 +264,7 @@ export function lexKitabText(source: string): KitabLex {
         stats.emptyHeadings += 1;
         continue;
       }
+      assertNoStrayMarker(label, lineNo);
       stats.headings += 1;
       marks.push({ kind: "heading", label: cleaned, line: lineNo });
       continue;

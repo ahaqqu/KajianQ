@@ -60,7 +60,11 @@ if (CHECK_ONLY && ESTIMATE_ONLY) fail("--check and --estimate are separate modes
 // holds, and stop before any store write.
 const rawBytes = readTranscription(SOURCE);
 const archiveKey = `${R2_PREFIX}/${WORK_ID}`;
-const options = { workId: WORK_ID };
+// The CLI reads the staged whole transcription, so it holds the read to the
+// whole-work guarantees: a header that confirms the registry's edition, and a
+// page marker in every declared volume. A partial or unconfirmed file is refused
+// before any store write or paid call.
+const options = { workId: WORK_ID, requireEdition: true, requireVolumes: true };
 
 let read;
 try {

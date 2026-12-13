@@ -165,7 +165,9 @@ blends a second digitization into it. Read first, spend after:
 ```bash
 # 1. Read + integrity check. Free: no store write, no provider call. It refuses a
 #    transcription it cannot bind to a page (a marker-less span must never become
-#    page 1) and reports what the file holds.
+#    page 1) or whose header does not confirm the recorded edition; a whole-work
+#    pass also refuses a file whose markers do not cover every declared volume.
+#    It reports what the file holds, including what it quarantined.
 bun run ingest:kitab -- --source <path-to-transcription> --check
 
 # 2. The paid pass's arithmetic, priced from models.json. Free: no provider call.
@@ -184,7 +186,8 @@ nothing; archives the raw bytes to R2 through the `ObjectStore` seam
 (`kitab/openiti/al-umm/<fingerprint>/`, ADR-0006); then runs the standard
 `runIngestion` path — one section-summary call per parent, both embedding tracks
 of every chunk, and one persistent `IngestionReport` in `eval_runs` carrying the
-counts, the quarantine and the cost.
+counts, the quarantine (passages, characters and first source line per reason)
+and the cost.
 
 `--translations <path>` attaches the paid translation step's output: a JSON
 object of **chunk key → Indonesian text**. A chunk's secondary track is then the

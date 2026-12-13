@@ -21,6 +21,11 @@ import { getKitabWork, type KitabWorkId } from "./kitab-source";
  * transcription's header only has to confirm it. A file whose header disagrees
  * with the registry is refused, because two paginations mixed into one title
  * make every citation in it unverifiable.
+ *
+ * The body must carry the pagination too: a marker naming a volume outside the
+ * edition is refused, and a whole-work pass also refuses a declared volume with
+ * no marker, so a skipped volume cannot pass as the complete work. The volumes
+ * seen and the declared volumes missed are reported either way.
  */
 
 export type KitabSectionKind = "kitab" | "bab";
@@ -51,10 +56,7 @@ export type KitabPassage = {
   text: string;
   /** The verbatim source span, kept as ingested and never rewritten. */
   raw: string;
-  /**
-   * False for front matter the edition gives no printed page (volume 0 or page
-   * 0): it has no citation, so it is reported rather than written as evidence.
-   */
+  /** False for text the edition prints before its pagination (volume 0 / page 0). */
   citable: boolean;
   line: number;
 };
@@ -65,9 +67,30 @@ export type KitabParseStats = {
   kitabSections: number;
   babSections: number;
   paragraphs: number;
-  frontMatterPassages: number;
+  /** Passages the edition prints before its pagination (volume 0 / page 0). */
+  unpagedOpeningPassages: number;
+  /** Every volume a page marker names, sorted; 0 is the unnumbered opening. */
+  volumes: number[];
+  /** Declared volumes 1..N with no marker at all. */
+  missingVolumes: number[];
   emptyHeadings: number;
   cleanedEmpty: number;
+};
+
+/** What a caller may require of a transcription beyond what it happens to carry. */
+export type KitabParseOptions = {
+  /**
+   * Refuse a transcription whose header is absent or does not confirm the
+   * registry's edition. Snippet-sized parses leave this off; the ingestion path
+   * turns it on, so no row is stamped with an edition the file never confirmed.
+   */
+  requireEdition?: boolean;
+  /**
+   * Refuse a transcription that carries no marker in a declared volume. A real
+   * excerpt is a slice and legitimately stops early; a whole-work pass sets
+   * this so a skipped volume can never pass as the complete work.
+   */
+  requireVolumes?: boolean;
 };
 
 export type KitabParse = {
@@ -123,9 +146,20 @@ function assertEdition(workId: KitabWorkId, meta: KitabFileMeta): boolean {
  * reported as the specific thing it is missing rather than ingested as a
  * document with a plausible-looking page one.
  */
-export function parseKitabText(source: string, workId: KitabWorkId): KitabParse {
+export function parseKitabText(
+  source: string,
+  workId: KitabWorkId,
+  options: KitabParseOptions = {},
+): KitabParse {
   const lex = lexKitabText(source);
+  const work = getKitabWork(workId);
   const editionConfirmed = assertEdition(workId, lex.meta);
+  if (options.requireEdition === true && !editionConfirmed) {
+    throw new KitabParseError(
+      "edition-unconfirmed",
+      `the transcription carries no header confirming ${work.title} against ${work.edition.publisher} ${work.edition.yearHijri} H, so its pagination cannot be trusted`,
+    );
+  }
   const pages = lex.marks.filter((m) => m.kind === "page").length;
   if (pages === 0) {
     throw new KitabParseError(
@@ -137,12 +171,14 @@ export function parseKitabText(source: string, workId: KitabWorkId): KitabParse 
   const sections: KitabSection[] = [];
   const passages: KitabPassage[] = [];
   const perVolumeSeq = new Map<number, number>();
+  const volumesSeen = new Set<number>();
   let page: { volume: number; page: number } | null = null;
   let section: KitabSection | null = null;
   let kitab: string | null = null;
 
   for (const mark of lex.marks) {
     if (mark.kind === "page") {
+      volumesSeen.add(mark.volume);
       if (page !== null) {
         const forward =
           mark.volume > page.volume || (mark.volume === page.volume && mark.page > page.page);
@@ -221,6 +257,25 @@ export function parseKitabText(source: string, workId: KitabWorkId): KitabParse 
     throw new KitabParseError("empty-work", "the transcription carries no body text");
   }
 
+  const volumes = [...volumesSeen].sort((a, b) => a - b);
+  const declaredVolumes = Array.from({ length: work.edition.volumes }, (_, index) => index + 1);
+  const missingVolumes = declaredVolumes.filter((volume) => !volumesSeen.has(volume));
+  const unexpectedVolumes = volumes.filter(
+    (volume) => volume !== 0 && !declaredVolumes.includes(volume),
+  );
+  if (unexpectedVolumes.length > 0) {
+    throw new KitabParseError(
+      "volume-coverage",
+      `the transcription carries volume ${unexpectedVolumes.join(", ")}, outside the ${work.edition.volumes} volumes ${work.title} is cited in`,
+    );
+  }
+  if (options.requireVolumes === true && missingVolumes.length > 0) {
+    throw new KitabParseError(
+      "volume-coverage",
+      `the transcription carries no page marker in volume ${missingVolumes.join(", ")} of ${work.edition.volumes}, so it is not the whole work`,
+    );
+  }
+
   return {
     workId,
     meta: lex.meta,
@@ -233,7 +288,9 @@ export function parseKitabText(source: string, workId: KitabWorkId): KitabParse 
       kitabSections: sections.filter((s) => s.kind === "kitab").length,
       babSections: sections.filter((s) => s.kind === "bab").length,
       paragraphs: passages.length,
-      frontMatterPassages: passages.filter((p) => !p.citable).length,
+      unpagedOpeningPassages: passages.filter((p) => !p.citable).length,
+      volumes,
+      missingVolumes,
       ...lexStats(lex.stats),
     },
   };

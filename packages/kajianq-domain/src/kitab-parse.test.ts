@@ -24,9 +24,12 @@ function withoutPageMarkers(source: string): string {
     .join("\n");
 }
 
-function parseFailure(source: string): KitabParseError {
+function parseFailure(
+  source: string,
+  options?: Parameters<typeof parseKitabText>[2],
+): KitabParseError {
   try {
-    parseKitabText(source, "al-umm");
+    parseKitabText(source, "al-umm", options);
   } catch (error) {
     if (error instanceof KitabParseError) return error;
     throw error;
@@ -88,7 +91,7 @@ describe("kitab document parse", () => {
     const frontMatter = parsed.passages.filter((p) => !p.citable);
     expect(frontMatter.length).toBeGreaterThan(0);
     for (const passage of frontMatter) expect(passage.volume).toBe(0);
-    expect(parsed.stats.frontMatterPassages).toBe(frontMatter.length);
+    expect(parsed.stats.unpagedOpeningPassages).toBe(frontMatter.length);
   });
 
   it("reads a wrapped heading as the one section it was printed as", () => {
@@ -149,6 +152,48 @@ describe("kitab document parse", () => {
     const wrongVolumes = source.replace("#META# 022.BookVOLS\t:: 8", "#META# 022.BookVOLS\t:: 9");
     expect(wrongVolumes).not.toBe(source);
     expect(parseFailure(wrongVolumes).reason).toBe("edition-mismatch");
+  });
+
+  it("moves a passage after a canonical inline marker to the new page", () => {
+    const parsed = parseKitabText(
+      "# PageV01P001\n### | [كتاب الصلاة]\n# قبل PageV01P002 بعد\n# تالٍ\n",
+      "al-umm",
+    );
+    expect(parsed.passages.map((p) => `${p.page}:${p.text}`)).toEqual(["1:قبل", "2:بعد", "2:تالٍ"]);
+  });
+
+  it("requires a confirming header on the ingestion path", () => {
+    const headerless = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n";
+    // A snippet may be read without a header; the path that writes rows may not.
+    expect(parseKitabText(headerless, "al-umm").editionConfirmed).toBe(false);
+    expect(parseFailure(headerless, { requireEdition: true }).reason).toBe("edition-unconfirmed");
+  });
+
+  it("reports the volumes it saw and refuses one the edition does not declare", () => {
+    const outside = parseFailure("# PageV09P001\n### | [كتاب الصلاة]\n# نص\n");
+    expect(outside.reason).toBe("volume-coverage");
+    expect(outside.message).toContain("volume 9");
+
+    const skipped = parseKitabText(
+      "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV03P001\n# نص ٣\n",
+      "al-umm",
+    );
+    expect(skipped.stats.volumes).toEqual([1, 3]);
+    expect(skipped.stats.missingVolumes).toEqual([2, 4, 5, 6, 7, 8]);
+  });
+
+  it("refuses a declared volume with no marker when the whole work is required", () => {
+    const skipped = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n# PageV03P001\n# نص ٣\n";
+    const failure = parseFailure(skipped, { requireVolumes: true });
+    expect(failure.reason).toBe("volume-coverage");
+    expect(failure.message).toContain("2, 4, 5, 6, 7, 8");
+    // A transcription numbering its first volume V00 has no volume 1 marker, so
+    // the whole-work gate refuses it instead of quarantining a volume as opening.
+    const zeroFailure = parseFailure("# PageV00P001\n### | [كتاب الطهارة]\n# نص\n", {
+      requireVolumes: true,
+    });
+    expect(zeroFailure.reason).toBe("volume-coverage");
+    expect(zeroFailure.message).toContain("1, 2, 3, 4, 5, 6, 7, 8");
   });
 
   it("refuses a transcription that carries no heading at all", () => {

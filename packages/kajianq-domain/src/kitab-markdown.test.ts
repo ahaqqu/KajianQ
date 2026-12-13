@@ -87,6 +87,54 @@ describe("kitab mARkdown lexer", () => {
     expect(text?.kind === "text" ? text.text : "").toBe("قال الشافعي");
   });
 
+  it("gives the remainder an inline marker splits off its own raw span", () => {
+    // The after-half belongs to the new page, and its raw must be the bytes it
+    // was read from — an empty raw would write evidence the reader cannot audit.
+    const lex = lexKitabText("# جزء أول PageV01P002 جزء ثانٍ\n# فقرة جديدة\n");
+    const texts = lex.marks.filter((m) => m.kind === "text");
+    expect(texts.map((m) => (m.kind === "text" ? m.text : ""))).toEqual([
+      "جزء أول",
+      "جزء ثانٍ",
+      "فقرة جديدة",
+    ]);
+    expect(texts[0]?.kind === "text" ? texts[0].raw.trim() : "").toBe("# جزء أول");
+    expect(texts[1]?.kind === "text" ? texts[1].raw.trim() : "").toBe("جزء ثانٍ");
+    for (const mark of texts) {
+      if (mark.kind !== "text") continue;
+      expect(mark.raw.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("refuses marker-shaped text it cannot read as a page marker", () => {
+    // A malformed marker must never become a citable paragraph, and the pages
+    // after it must never inherit the previous page through the lexer's silence.
+    for (const [source, line] of [
+      ["# PageV1P016\n", 1],
+      ["# pagev01p016\n", 1],
+      ["# PageV01P1234\n", 1],
+      ["# نص قبل PageV1P002 نص بعد\n", 1],
+    ] as const) {
+      let error: unknown;
+      try {
+        lexKitabText(source);
+      } catch (e) {
+        error = e;
+      }
+      expect(error, source).toBeInstanceOf(KitabParseError);
+      expect((error as KitabParseError).reason, source).toBe("unclassified-line");
+      expect((error as KitabParseError).line, source).toBe(line);
+    }
+  });
+
+  it("advances the page at a canonical inline marker instead of keeping the previous one", () => {
+    const lex = lexKitabText("# PageV01P001\n# قبل PageV01P002 بعد\n# تالٍ\n");
+    const pages = lex.marks.filter((m) => m.kind === "page");
+    expect(pages.map((m) => (m.kind === "page" ? `${m.volume}:${m.page}` : ""))).toEqual([
+      "1:1",
+      "1:2",
+    ]);
+  });
+
   it("starts a paragraph from a leading continuation line rather than losing it", () => {
     const lex = lexKitabText("~~أرضعت.\n");
     expect(lex.marks).toHaveLength(1);

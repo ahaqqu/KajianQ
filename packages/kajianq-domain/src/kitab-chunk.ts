@@ -1,5 +1,6 @@
 import type { ParsedChild, ParsedParent } from "@app/rag-ingest";
-import { classifyTextLayer, layerCarriedBy } from "./kitab-layers";
+import type { TextLayer } from "./filters";
+import { classifySectionLayer, classifyTextLayer, layerCarriedBy } from "./kitab-layers";
 import type { KitabParse, KitabPassage, KitabSection } from "./kitab-parse";
 import {
   formatKitabCitation,
@@ -24,6 +25,13 @@ import {
  * **A chunk never spans a bab**, so the bab in a citation is always the heading
  * the passage actually sits under.
  *
+ * **A chunk never mixes text layers.** The layer is decided per passage before
+ * chunking (see {@link layeredPassages}), a layer change is a chunk boundary
+ * like a page break, and a chunk whose layer the work does not carry is
+ * quarantined rather than written. What is held back is reported with its
+ * passage count, character count and first source line, so the loss is auditable
+ * before a paid run.
+ *
  * A paragraph is never split for length: a paragraph longer than the target is
  * its own chunk, because cutting one would cut a ruling or a transmission chain.
  */
@@ -42,11 +50,21 @@ export type KitabChunkOptions = {
   translations?: ReadonlyMap<string, string>;
 };
 
+/** One reason a span is held back, with enough of its size to audit the loss. */
+export type KitabQuarantine = {
+  /** Passages held back. */
+  passages: number;
+  /** Reading-text characters held back. */
+  chars: number;
+  /** 1-based source line of the first held-back passage, null when none. */
+  firstLine: number | null;
+};
+
 export type KitabQuarantineStats = {
-  /** Passages the edition gives no printed page (volume 0 / page 0). */
-  frontMatter: number;
-  /** Passages whose text layer the work does not carry (sharh in a matn-only work). */
-  sharh: number;
+  /** Passages the edition prints before its pagination (volume 0 / page 0). */
+  unpagedOpening: KitabQuarantine;
+  /** Passages whose layer the work does not carry (sharh in a matn-only work). */
+  sharh: KitabQuarantine;
 };
 
 export type KitabChunking = {
@@ -63,6 +81,43 @@ export type KitabChunking = {
     childlessSections: number;
   };
 };
+
+function emptyQuarantine(): KitabQuarantine {
+  return { passages: 0, chars: 0, firstLine: null };
+}
+
+/** Add a held-back span to its reason's totals, keeping the first source line. */
+function recordQuarantine(target: KitabQuarantine, passages: readonly KitabPassage[]): void {
+  for (const passage of passages) {
+    target.passages += 1;
+    target.chars += passage.text.length;
+    target.firstLine ??= passage.line;
+  }
+}
+
+/** One passage with the layer it was classified under before chunking. */
+type LayeredPassage = { passage: KitabPassage; layer: TextLayer };
+
+/**
+ * Classify a section's passages before they are grouped into chunks. A heading
+ * that names a commentary genre makes the section sharh throughout; in any other
+ * section a passage opening as the commentator turns the section's remaining
+ * passages sharh until the next heading. The cursor is deliberately
+ * conservative: a commentary that continues without repeating its opening is
+ * still held back rather than written as the work's own matn.
+ */
+function layeredPassages(
+  section: KitabSection,
+  passages: readonly KitabPassage[],
+): LayeredPassage[] {
+  let sharh = classifySectionLayer(section.label) === "sharh";
+  return passages.map((passage) => {
+    if (classifyTextLayer({ text: passage.text, section: section.label }) === "sharh") {
+      sharh = true;
+    }
+    return { passage, layer: sharh ? "sharh" : "matn" };
+  });
+}
 
 /** The identity a section's parent row is upserted on. */
 function sectionKey(volume: number, seq: number): string {
@@ -81,28 +136,29 @@ function groupBySection(passages: readonly KitabPassage[]): Map<string, KitabPas
   return groups;
 }
 
-/** Split one section's passages into page- and size-bounded chunks. */
+/** Split one section's passages into page-, layer- and size-bounded chunks. */
 function chunksOfSection(
-  passages: readonly KitabPassage[],
+  passages: readonly LayeredPassage[],
   maxChars: number,
-): readonly (readonly KitabPassage[])[] {
-  const chunks: KitabPassage[][] = [];
-  let current: KitabPassage[] = [];
+): readonly (readonly LayeredPassage[])[] {
+  const chunks: LayeredPassage[][] = [];
+  let current: LayeredPassage[] = [];
   let size = 0;
-  for (const passage of passages) {
+  for (const entry of passages) {
     const previous = current[current.length - 1];
     const samePage =
       previous !== undefined &&
-      previous.volume === passage.volume &&
-      previous.page === passage.page;
-    const nextSize = size + passage.text.length + 1;
-    if (current.length > 0 && (!samePage || nextSize > maxChars)) {
+      previous.passage.volume === entry.passage.volume &&
+      previous.passage.page === entry.passage.page;
+    const sameLayer = previous !== undefined && previous.layer === entry.layer;
+    const nextSize = size + entry.passage.text.length + 1;
+    if (current.length > 0 && (!samePage || !sameLayer || nextSize > maxChars)) {
       chunks.push(current);
       current = [];
       size = 0;
     }
-    current.push(passage);
-    size += passage.text.length + 1;
+    current.push(entry);
+    size += entry.passage.text.length + 1;
   }
   if (current.length > 0) chunks.push(current);
   return chunks;
@@ -127,7 +183,10 @@ export function chunkKitabPassages(
   const byKey = new Map<string, KitabSection>(
     parsed.sections.map((section) => [sectionKey(section.volume, section.seq), section]),
   );
-  const quarantined: KitabQuarantineStats = { frontMatter: 0, sharh: 0 };
+  const quarantined: KitabQuarantineStats = {
+    unpagedOpening: emptyQuarantine(),
+    sharh: emptyQuarantine(),
+  };
   const parents: ParsedParent[] = [];
   let translatedChunks = 0;
   let longestChunkChars = 0;
@@ -139,19 +198,25 @@ export function chunkKitabPassages(
     const parentSourceKey = kitabParentSourceKey(workId, section.volume, section.seq);
     const children: ParsedChild[] = [];
 
-    for (const chunk of chunksOfSection(passages, maxChars)) {
+    for (const chunk of chunksOfSection(layeredPassages(section, passages), maxChars)) {
       const head = chunk[0];
       if (head === undefined) continue;
-      if (!head.citable) {
-        quarantined.frontMatter += chunk.length;
+      const passage = head.passage;
+      if (!passage.citable) {
+        recordQuarantine(
+          quarantined.unpagedOpening,
+          chunk.map((entry) => entry.passage),
+        );
         continue;
       }
-      const text = chunk.map((p) => p.text).join("\n");
-      const layer = classifyTextLayer({ text, section: section.label });
-      if (!layerCarriedBy(work, layer)) {
-        quarantined.sharh += chunk.length;
+      if (!layerCarriedBy(work, head.layer)) {
+        recordQuarantine(
+          quarantined.sharh,
+          chunk.map((entry) => entry.passage),
+        );
         continue;
       }
+      const text = chunk.map((entry) => entry.passage.text).join("\n");
       const ordinal = children.length;
       const translation = options.translations?.get(kitabChunkKey(parentSourceKey, ordinal));
       const secondary =
@@ -160,33 +225,33 @@ export function chunkKitabPassages(
       longestChunkChars = Math.max(longestChunkChars, text.length);
       children.push({
         sourceKey: kitabChunkKey(parentSourceKey, ordinal),
-        textRaw: chunk.map((p) => p.raw).join("\n"),
+        textRaw: chunk.map((entry) => entry.passage.raw).join("\n"),
         textPrimary: text,
         textSecondary: secondary,
         citation: {
           sourceType: KITAB_SOURCE_TYPE,
           work: workId,
-          volume: head.volume,
-          page: head.page,
+          volume: passage.volume,
+          page: passage.page,
           bab: section.label,
         },
         metadata: {
           ...kitabEditionMetadata(workId),
           sourceType: KITAB_SOURCE_TYPE,
-          volume: head.volume,
-          page: head.page,
-          kitab: head.kitab,
+          volume: passage.volume,
+          page: passage.page,
+          kitab: passage.kitab,
           bab: section.label,
           sectionSeq: section.seq,
           sectionKind: section.kind,
-          textLayer: layer,
+          textLayer: head.layer,
           machineTranslated: secondary !== null,
           // A passage that sits directly under a book heading names no bab: the
           // heading is the kitab it belongs to, not a chapter under itself.
           citation: formatKitabCitation({
             workId,
-            volume: head.volume,
-            page: head.page,
+            volume: passage.volume,
+            page: passage.page,
             bab: section.kind === "bab" ? section.label : null,
           }),
         },

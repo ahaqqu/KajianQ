@@ -98,7 +98,12 @@ describe("kitab chunking", () => {
     const { parsed, chunking } = await chunkOpening();
     const frontMatter = parsed.passages.filter((p) => !p.citable);
     expect(frontMatter.length).toBeGreaterThan(0);
-    expect(chunking.quarantined.frontMatter).toBe(frontMatter.length);
+    expect(chunking.quarantined.unpagedOpening.passages).toBe(frontMatter.length);
+    expect(chunking.quarantined.unpagedOpening.chars).toBe(
+      frontMatter.reduce((n, passage) => n + passage.text.length, 0),
+    );
+    expect(chunking.quarantined.unpagedOpening.firstLine).toBe(frontMatter[0]?.line);
+    expect(chunking.quarantined.sharh.passages).toBe(0);
     for (const parent of chunking.parents) {
       for (const child of parent.children) {
         const metadata = child.metadata as { page: number };
@@ -113,11 +118,38 @@ describe("kitab chunking", () => {
       "al-umm",
     );
     const chunking = chunkKitabPassages(parsed);
-    expect(chunking.quarantined.sharh).toBe(1);
+    expect(chunking.quarantined.sharh.passages).toBe(1);
     const labels = chunking.parents.map(
       (p) => (p.metadata as { sectionLabel: string }).sectionLabel,
     );
     expect(labels).toEqual(["كتاب الصلاة"]);
+  });
+
+  it("never writes a commentary passage as matn when it sits inside a matn section", () => {
+    const parsed = parseKitabText(
+      "# PageV01P001\n### | [كتاب الصلاة]\n# نص المتن\n# قال الشارح: هذا تعليق على المتن\n",
+      "al-umm",
+    );
+    const chunking = chunkKitabPassages(parsed);
+    // A layer change is a chunk boundary, so the commentary is its own chunk and
+    // is quarantined: the matn chunk never carries it.
+    expect(chunking.quarantined.sharh.passages).toBe(1);
+    const written = chunking.parents.flatMap((parent) => parent.children.map((c) => c.textPrimary));
+    expect(written).toEqual(["نص المتن"]);
+    expect(written.join("\n")).not.toContain("قال الشارح");
+  });
+
+  it("quarantines commentary that continues past a page break without repeating its opening", () => {
+    const parsed = parseKitabText(
+      "# PageV01P001\n### | [كتاب الصلاة]\n# قال الشارح: بداية التعليق\n# PageV01P002\n# استمرار التعليق\n",
+      "al-umm",
+    );
+    const chunking = chunkKitabPassages(parsed);
+    // The cursor holds the layer past the page break: a continuation is still
+    // the commentary it continues, not the work's own matn.
+    expect(chunking.quarantined.sharh.passages).toBe(2);
+    expect(chunking.quarantined.sharh.firstLine).toBe(3);
+    expect(chunking.parents).toHaveLength(0);
   });
 
   it("attaches a translation to the chunk it translates and labels it as machine translation", () => {
@@ -128,17 +160,19 @@ describe("kitab chunking", () => {
       translations: new Map([[key, "teks terjemahan"]]),
     });
     const child = chunking.parents[0]?.children[0];
-    expect(child?.textSecondary).toBe("teks terjemahan");
-    expect((child?.metadata as { machineTranslated: boolean }).machineTranslated).toBe(true);
+    if (child === undefined) throw new Error("expected a chunk");
+    expect(child.textSecondary).toBe("teks terjemahan");
+    expect((child.metadata as { machineTranslated: boolean }).machineTranslated).toBe(true);
     expect(chunking.stats.translatedChunks).toBe(1);
 
     // Without a translation the secondary track stays empty — never fabricated.
     const untranslated = chunkKitabPassages(parsed);
-    expect(untranslated.parents[0]?.children[0]?.textSecondary).toBeNull();
-    expect(
-      (untranslated.parents[0]?.children[0]?.metadata as { machineTranslated: boolean })
-        .machineTranslated,
-    ).toBe(false);
+    const untranslatedChild = untranslated.parents[0]?.children[0];
+    if (untranslatedChild === undefined) throw new Error("expected a chunk");
+    expect(untranslatedChild.textSecondary).toBeNull();
+    expect((untranslatedChild.metadata as { machineTranslated: boolean }).machineTranslated).toBe(
+      false,
+    );
   });
 
   it("renders the citation the reader can turn to, bab included only when there is one", async () => {

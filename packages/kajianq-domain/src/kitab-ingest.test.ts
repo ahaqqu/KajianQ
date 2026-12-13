@@ -6,7 +6,7 @@ import { createCrossLingualEmbedder } from "./test-utils/cross-lingual-embedder"
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
 import { KitabParseError } from "./kitab-markdown";
 import {
-  kitabArchiveKey,
+  kitabArchiveLabel,
   kitabIngestionStats,
   kitabSourceInput,
   kitabSourceParser,
@@ -34,7 +34,7 @@ const read = (name: string) => readFile(resolve(FIXTURES, name), "utf8");
 
 async function openingInput() {
   const text = await read("al-umm-opening.txt");
-  return kitabSourceInput(text, kitabArchiveKey("al-umm"));
+  return kitabSourceInput(text, kitabArchiveLabel("al-umm"));
 }
 
 function deps() {
@@ -111,17 +111,27 @@ describe("kitab ingestion through the runner", () => {
     ).toEqual(positions);
   });
 
-  it("reports what it read and what it held back", async () => {
+  it("reports what it read and what it held back, with the size and line of the loss", async () => {
     const input = await openingInput();
     const { parsed, chunking } = readKitabTranscription(input, { workId: "al-umm" });
     const stats = kitabIngestionStats(parsed, chunking);
+    const opening = parsed.passages.filter((p) => !p.citable);
     expect(stats.pages).toBe(3);
     expect(stats.editionConfirmed).toBe(true);
     expect(stats.chunks).toBeGreaterThan(0);
-    expect(stats.quarantinedFrontMatter).toBeGreaterThan(0);
+    expect(stats.volumes).toEqual([0, 1]);
+    expect(stats.missingVolumes).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(stats.quarantinedUnpagedOpening).toBe(opening.length);
+    expect(stats.quarantinedUnpagedOpeningChars).toBe(
+      opening.reduce((n, passage) => n + passage.text.length, 0),
+    );
+    expect(stats.quarantinedUnpagedOpeningFirstLine).toBe(opening[0]?.line);
     expect(stats.quarantinedSharh).toBe(0);
+    expect(stats.quarantinedChars).toBe(
+      (stats.quarantinedUnpagedOpeningChars as number) + (stats.quarantinedSharhChars as number),
+    );
     expect(stats.quarantined).toBe(
-      (stats.quarantinedFrontMatter as number) + (stats.quarantinedSharh as number),
+      (stats.quarantinedUnpagedOpening as number) + (stats.quarantinedSharh as number),
     );
   });
 
@@ -134,7 +144,7 @@ describe("kitab ingestion through the runner", () => {
     await expect(
       runIngestion(
         kitabSourceParser({ workId: "al-umm" }),
-        kitabSourceInput(text, kitabArchiveKey("al-umm")),
+        kitabSourceInput(text, kitabArchiveLabel("al-umm")),
         { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
       ),
     ).rejects.toBeInstanceOf(KitabParseError);
@@ -142,11 +152,32 @@ describe("kitab ingestion through the runner", () => {
     expect(store.allChildren()).toHaveLength(0);
   });
 
+  it("refuses a header-less transcription on the ingestion path and writes nothing", async () => {
+    const store = createMemoryRagStore();
+    const text = "# PageV01P001\n### | [كتاب الصلاة]\n# نص\n";
+    await expect(
+      runIngestion(
+        kitabSourceParser({ workId: "al-umm" }),
+        kitabSourceInput(text, kitabArchiveLabel("al-umm")),
+        { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
+      ),
+    ).rejects.toMatchObject({ reason: "edition-unconfirmed" });
+    expect(store.allParents()).toHaveLength(0);
+    expect(store.allChildren()).toHaveLength(0);
+  });
+
+  it("refuses a partial volume set when the whole work is required", async () => {
+    const input = await openingInput();
+    expect(() => readKitabTranscription(input, { workId: "al-umm", requireVolumes: true })).toThrow(
+      /volume 2, 3, 4, 5, 6, 7, 8 of 8/u,
+    );
+  });
+
   it("refuses an empty archive rather than ingesting nothing quietly", async () => {
     await expect(
       runIngestion(
         kitabSourceParser({ workId: "al-umm" }),
-        kitabSourceInput("   \n\n", kitabArchiveKey("al-umm")),
+        kitabSourceInput("   \n\n", kitabArchiveLabel("al-umm")),
         deps(),
       ),
     ).rejects.toThrow(/archive .* is empty/u);

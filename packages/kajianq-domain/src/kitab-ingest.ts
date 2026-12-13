@@ -1,6 +1,6 @@
 import type { SourceInput, SourceParser } from "@app/rag-ingest";
 import { chunkKitabPassages, type KitabChunkOptions, type KitabChunking } from "./kitab-chunk";
-import { parseKitabText, type KitabParse } from "./kitab-parse";
+import { parseKitabText, type KitabParse, type KitabParseOptions } from "./kitab-parse";
 import { getKitabWork, type KitabWorkId } from "./kitab-source";
 
 /**
@@ -14,10 +14,19 @@ import { getKitabWork, type KitabWorkId } from "./kitab-source";
  * reproducible from the archive alone.
  */
 
-export type KitabIngestOptions = KitabChunkOptions & { workId: KitabWorkId };
+export type KitabIngestOptions = KitabChunkOptions &
+  KitabParseOptions & {
+    workId: KitabWorkId;
+  };
 
-/** The archive key a work's raw transcription is stored under (ADR-0006: raw in R2). */
-export function kitabArchiveKey(workId: KitabWorkId): string {
+/**
+ * The `SourceInput.archiveKey` label a work's transcription is read under: the
+ * provenance the parser and the CLIs carry, not the `ObjectStore` key the bytes
+ * are archived at. The stored object is written by the paid pass as
+ * `kitab/openiti/<work>/<content fingerprint>/transcription.md`, so the label
+ * and the object key are deliberately different names for different things.
+ */
+export function kitabArchiveLabel(workId: KitabWorkId): string {
   return `kitab/${workId}/${getKitabWork(workId).upstream.uri}`;
 }
 
@@ -35,12 +44,22 @@ export function kitabSourceInput(text: string, archiveKey: string): SourceInput 
   return { archiveKey, raw: new TextEncoder().encode(text) };
 }
 
-/** Read one transcription end to end: the document and its chunking. */
+/**
+ * Read one transcription end to end: the document and its chunking.
+ *
+ * The edition gate is on by default because this is the path that writes rows:
+ * a file whose header never confirmed the registry's edition cannot be stamped
+ * with it. Whole-work coverage is opt-in ({@link KitabParseOptions.requireVolumes})
+ * so a real excerpt can still be read in tests; the paid CLI requires it.
+ */
 export function readKitabTranscription(
   input: SourceInput,
   options: KitabIngestOptions,
 ): { parsed: KitabParse; chunking: KitabChunking } {
-  const parsed = parseKitabText(decodeKitabArchive(input), options.workId);
+  const parsed = parseKitabText(decodeKitabArchive(input), options.workId, {
+    requireEdition: options.requireEdition ?? true,
+    requireVolumes: options.requireVolumes ?? false,
+  });
   return { parsed, chunking: chunkKitabPassages(parsed, options) };
 }
 
@@ -58,7 +77,10 @@ export function kitabSourceParser(options: KitabIngestOptions): SourceParser {
 /**
  * The facts an ingestion report carries beyond the engine's own counts: how much
  * of the transcription became citable evidence, and what was held back and why.
- * A run whose quarantine is not reported hides the material it dropped.
+ * A run whose quarantine is not reported hides the material it dropped, so each
+ * reason carries its passage count, its character count and its first source
+ * line — enough for an operator to see the size of the loss, not only that one
+ * exists.
  */
 export function kitabIngestionStats(
   parsed: KitabParse,
@@ -75,7 +97,9 @@ export function kitabIngestionStats(
     kitabSections: parsed.stats.kitabSections,
     babSections: parsed.stats.babSections,
     paragraphs: parsed.stats.paragraphs,
-    frontMatterPassages: parsed.stats.frontMatterPassages,
+    volumes: parsed.stats.volumes,
+    missingVolumes: parsed.stats.missingVolumes,
+    unpagedOpeningPassages: parsed.stats.unpagedOpeningPassages,
     emptyHeadings: parsed.stats.emptyHeadings,
     cleanedEmptyParagraphs: parsed.stats.cleanedEmpty,
     parents: chunking.parents.length,
@@ -83,8 +107,13 @@ export function kitabIngestionStats(
     chunks: chunking.stats.chunks,
     translatedChunks: chunking.stats.translatedChunks,
     longestChunkChars: chunking.stats.longestChunkChars,
-    quarantinedFrontMatter: chunking.quarantined.frontMatter,
-    quarantinedSharh: chunking.quarantined.sharh,
-    quarantined: chunking.quarantined.frontMatter + chunking.quarantined.sharh,
+    quarantinedUnpagedOpening: chunking.quarantined.unpagedOpening.passages,
+    quarantinedUnpagedOpeningChars: chunking.quarantined.unpagedOpening.chars,
+    quarantinedUnpagedOpeningFirstLine: chunking.quarantined.unpagedOpening.firstLine,
+    quarantinedSharh: chunking.quarantined.sharh.passages,
+    quarantinedSharhChars: chunking.quarantined.sharh.chars,
+    quarantinedSharhFirstLine: chunking.quarantined.sharh.firstLine,
+    quarantined: chunking.quarantined.unpagedOpening.passages + chunking.quarantined.sharh.passages,
+    quarantinedChars: chunking.quarantined.unpagedOpening.chars + chunking.quarantined.sharh.chars,
   };
 }
