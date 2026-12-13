@@ -1,0 +1,99 @@
+{
+  "criteria": "A top-ten chunk is accepted as an answer only if reading the full chunk shows it states the ruling, or the operative hadith/verse plus its application, that the question asks for. Rejected: a shared formula or isnad, a different ruling on the same topic, or a related verse with no answer to the question.",
+  "indonesian": {
+    "ID-18": {
+      "valid": ["kitab/al-umm/v3/s0007:1", "kitab/al-umm/v3/s0018:7"],
+      "note": "Both quote the gold-for-gold hadith with 'hand to hand', which is the ruling asked for."
+    },
+    "ID-20": {
+      "valid": ["kitab/al-umm/v3/s0022:1"],
+      "note": "Same bab, previous page: the hadith prohibiting sale before ripeness appears, with the Pleiades timing."
+    },
+    "ID-21": {
+      "valid": ["kitab/al-umm/v3/s0100:1"],
+      "note": "Same chapter: 'God permitted the pledge in debt' plus the Prophet's own pledge, i.e. permitted not obligatory."
+    },
+    "ID-34": {
+      "valid": [],
+      "note": "Retrieved chunks are about ihram at the miqat and hiring for hajj, not about a muhrim giving a woman in marriage."
+    },
+    "ID-35": {
+      "valid": ["kitab/al-umm/v5/s0081:1"],
+      "note": "The Hind hadith with the Prophet's answer 'take what suffices you and your child in a recognised way'."
+    },
+    "ID-40": {
+      "valid": ["kitab/al-umm/v5/s0064:10"],
+      "note": "Same bab, the second view stated on the same question (a dower conditioned on a sale)."
+    },
+    "ID-43": {
+      "valid": ["kitab/al-umm/v6/s0183:1"],
+      "note": "The Safwan hadith with the Prophet's rebuke 'why not before you brought him to me', the answer to the question."
+    },
+    "ID-50": {
+      "valid": ["kitab/al-umm/v7/s0071:5", "kitab/al-umm/v3/s0021:0"],
+      "note": "Both state the pollinated-palm rule: fruit to the seller unless the buyer stipulates."
+    },
+    "ID-52": {
+      "valid": [],
+      "note": "The retrieved diya chunk stops at 'the Prophet explained how much the diya is' and gives no amount."
+    },
+    "ID-54": {
+      "valid": ["kitab/al-umm/v3/s0022:0", "kitab/al-umm/v3/s0022:2", "kitab/al-umm/v7/s0074:1"],
+      "note": "Each contains the reason hadith 'if God withholds the fruit, why take your brother's wealth?'."
+    },
+    "ID-56": {
+      "valid": ["kitab/al-umm/v6/s0175:0", "kitab/al-umm/v6/s0175:3"],
+      "note": "The verse 'if they come to you, judge between them' read with the choice to judge or turn away."
+    },
+    "ID-59": {
+      "valid": ["kitab/al-umm/v8/s0087:0"],
+      "note": "Same ruling verbatim: if the master dies, the contract stands."
+    }
+  },
+  "arabic": {
+    "ID-13": {
+      "valid": [],
+      "note": "Retrieved sacrifice chunks discuss the animal and its quality, not the number a cow suffices for."
+    },
+    "ID-18": {
+      "valid": ["kitab/al-umm/v3/s0007:1", "kitab/al-umm/v3/s0018:7"],
+      "note": "The gold-for-gold hadith with 'hand to hand'."
+    },
+    "ID-20": {
+      "valid": ["kitab/al-umm/v3/s0022:1"],
+      "note": "Same bab: the prohibition and the timing of ripeness."
+    },
+    "ID-34": {
+      "valid": ["kitab/al-umm/v5/s0140:1"],
+      "note": "States 'the muhrim does not marry, does not give in marriage, does not propose', exactly the question."
+    },
+    "ID-35": {
+      "valid": ["kitab/al-umm/v5/s0081:1"],
+      "note": "The Hind hadith with the Prophet's answer."
+    },
+    "ID-40": {
+      "valid": ["kitab/al-umm/v5/s0064:10"],
+      "note": "The second view on the same conditioned-dower question."
+    },
+    "ID-43": {
+      "valid": ["kitab/al-umm/v6/s0166:1"],
+      "note": "Continues the Safwan case and answers the pardon-after-judgment point."
+    },
+    "ID-50": {
+      "valid": ["kitab/al-umm/v7/s0071:5", "kitab/al-umm/v3/s0021:1"],
+      "note": "The pollinated-palm rule and the un-pollinated case, stated."
+    },
+    "ID-52": {
+      "valid": [],
+      "note": "The diya chunk states the obligation but gives no amount."
+    },
+    "ID-54": {
+      "valid": ["kitab/al-umm/v3/s0022:0", "kitab/al-umm/v7/s0074:1"],
+      "note": "The reason hadith for the prohibition of selling unripe fruit."
+    },
+    "ID-56": {
+      "valid": ["kitab/al-umm/v6/s0175:0", "kitab/al-umm/v6/s0175:3"],
+      "note": "The verse and the argument that no one is reported to have judged them, i.e. not obligatory."
+    }
+  }
+}
