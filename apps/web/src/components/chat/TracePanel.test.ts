@@ -203,3 +203,47 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     expect(screen.queryByTestId("trace-reviewer-outcome")).toBeNull();
   });
 });
+
+/**
+ * A refusal explains itself (ADR-0007): the panel leads with why the answer is
+ * the product's own text instead of an answer, localized from the trigger the
+ * trace recorded. The raw `reason` never reaches a reader, and a refusal whose
+ * trigger the panel does not know still says something rather than nothing.
+ */
+describe("TracePanel — a refusal explains itself", () => {
+  const withRefusal = (refusal: NonNullable<ChatTraceFrame["technical"]["refusal"]>) =>
+    ({
+      ...frame,
+      sources: [],
+      technical: { ...frame.technical, chunks: [], refusal },
+    }) satisfies ChatTraceFrame;
+
+  it("localizes the trigger into the reader's language", () => {
+    renderTechnical(withRefusal({ stage: "generator", trigger: "ungrounded_citation" }));
+
+    expect(screen.getByTestId("trace-refusal")).toBeDefined();
+    expect(texts("trace-refusal-reason")).toEqual([
+      "Draf mengutip sumber yang tidak termasuk bukti yang diambil untuk pertanyaan ini.",
+    ]);
+  });
+
+  it("renders the generic line for a trigger it has not learned", () => {
+    renderTechnical(withRefusal({ stage: "generator", trigger: "a_future_trigger" }));
+
+    expect(texts("trace-refusal-reason")).toEqual([
+      "Jawaban ini adalah penolakan, dan proses tidak mencatat pemeriksaan mana yang menghentikannya.",
+    ]);
+  });
+
+  it("renders the generic line for a trace that recorded no trigger", () => {
+    renderTechnical(withRefusal({ stage: "reviewer" }));
+
+    expect(texts("trace-refusal-reason")).toHaveLength(1);
+  });
+
+  it("renders no refusal block on an answer", () => {
+    renderTechnical(frame);
+
+    expect(screen.queryByTestId("trace-refusal")).toBeNull();
+  });
+});

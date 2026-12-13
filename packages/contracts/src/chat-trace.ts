@@ -98,8 +98,9 @@ export type ChatTraceModel = v.InferOutput<typeof ChatTraceModelSchema>;
  * (citation order, deduplicated) — the final references a reader can check
  * against the answer; `technical` carries the router intent, the sub-queries,
  * the scored chunks, the models that served the answer (opaque `modelId`
- * strings from `model_configs`, each with the short roles it served), and the
- * reviewer pre-gate's verdict when the trace recorded one. Emitted live as the
+ * strings from `model_configs`, each with the short roles it served), the
+ * reviewer pre-gate's verdict, and the refusal the run settled on when the
+ * trace recorded one. Emitted live as the
  * SSE `trace` frame (after `citations`, before `done`) and per assistant
  * message on the rehydration transcript; `messageId` names the message it
  * renders for, in both views.
@@ -142,6 +143,26 @@ export const ChatTraceFrameSchema = v.object({
     models: v.array(ChatTraceModelSchema),
     /** The reviewer pre-gate's verdict, when the persisted trace recorded one. */
     reviewer: v.optional(ChatTraceReviewerSchema),
+    /**
+     * The refusal the run settled on, when its trace recorded one — the answer
+     * the reader is looking at is the product's own text or a declined draft, and
+     * this is the record of why. `trigger` is an OPAQUE string for the same reason
+     * a source type is: the domain pack owns the vocabulary, and the panel
+     * localizes the term it recognizes. It stays optional because a trace
+     * persisted before the vocabulary carries the event without one, and a trigger
+     * this frame has not learned yet must still be shown rather than dropped.
+     * `stage` records the answer slot the delivered text occupies, so a
+     * reconstruction can tell a draft that was itself the refusal from product
+     * copy that replaced it; the panel renders the trigger's localized reason and
+     * does not print the stage. Absent on every answer that is not a refusal —
+     * absence is "this is an answer", never "unknown".
+     */
+    refusal: v.optional(
+      v.object({
+        stage: v.pipe(v.string(), v.minLength(1)),
+        trigger: v.optional(v.pipe(v.string(), v.minLength(1))),
+      }),
+    ),
   }),
 });
 

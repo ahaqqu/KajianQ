@@ -684,3 +684,43 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
   });
 });
+
+describe("deriveTraceFrame — the refusal block", () => {
+  const refusalEvent = (trigger?: string): Trace["events"][number] => ({
+    stage: "generator",
+    kind: "refusal",
+    ...(trigger === undefined ? {} : { detail: { trigger } }),
+    reason: "citation(s) not present in retrieved context: QS. 2:284",
+    at: 4,
+  });
+
+  it("projects the trigger and the stage a refused answer recorded", () => {
+    const frame = derive(traceOf([], [refusalEvent("ungrounded_citation")]), []);
+    expect(frame.technical.refusal).toEqual({
+      stage: "generator",
+      trigger: "ungrounded_citation",
+    });
+  });
+
+  it("omits the block on an answer, so absence never means 'unknown trigger'", () => {
+    expect(derive(traceOf([]), []).technical.refusal).toBeUndefined();
+  });
+
+  it("still carries the block when the trace recorded no trigger", () => {
+    expect(derive(traceOf([], [refusalEvent()]), []).technical.refusal).toEqual({
+      stage: "generator",
+    });
+  });
+
+  it("carries the operator-facing reason NOWHERE on the frame", () => {
+    // The reason names unretrieved labels in the system's own wording; the panel
+    // localizes the trigger instead, so the raw string must not ride the payload.
+    const frame = derive(traceOf([], [refusalEvent("ungrounded_citation")]), []);
+    expect(JSON.stringify(frame)).not.toContain("not present in retrieved context");
+  });
+
+  it("parses against the contract the client renders it with", () => {
+    const frame = derive(traceOf([], [refusalEvent("reviewer_fail")]), []);
+    expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
+  });
+});

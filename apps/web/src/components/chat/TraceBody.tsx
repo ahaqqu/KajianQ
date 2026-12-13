@@ -20,10 +20,28 @@ function roleLabel(locale: Locale, role: string): string {
   return key === undefined ? role : t(locale, key);
 }
 
+/** The refusal triggers the panel localizes. An unknown or absent trigger keeps
+ * the generic line — a refusal is never rendered as silence, and the panel never
+ * prints the trace's operator-facing `reason` at a reader. */
+const REFUSAL_KEYS: Readonly<Record<string, MessageKey>> = {
+  generator_refusal: "traceRefusalGeneratorRefusal",
+  ungrounded_citation: "traceRefusalUngroundedCitation",
+  reviewer_fail: "traceRefusalReviewerFail",
+  asserting_refusal_draft: "traceRefusalAssertingRefusalDraft",
+  content_free_decline: "traceRefusalContentFreeDecline",
+};
+
+function refusalReasonKey(trigger: string | undefined): MessageKey {
+  const key = trigger === undefined ? undefined : REFUSAL_KEYS[trigger];
+  return key ?? "traceRefusalUnknown";
+}
+
 /**
  * The user-facing Trace panel (ADR-0007): every answer expands to show how it
  * was built, in two layers. The default view lists the sources the answer cited
- * (its final references) in plain language — readable by a non-technical user.
+ * (its final references) in plain language — readable by a non-technical user —
+ * and, when the run refused, why it stopped before any of that mattered: the
+ * refusal's own reason, localized from the trigger its trace recorded.
  * One tap deeper, the technical layer shows the router intent, sub-queries, the
  * retrieved passages
  * with their scores, the models and the roles they served, and the reviewer pre-gate's verdict
@@ -61,6 +79,14 @@ export function TraceBody({
       data-testid="trace-body"
       className="mt-1 space-y-4 rounded-xl border border-rule bg-card px-4 py-4"
     >
+      {technical.refusal !== undefined && (
+        <section data-testid="trace-refusal">
+          <MonoLabel>{t(locale, "traceRefusalLabel")}</MonoLabel>
+          <p data-testid="trace-refusal-reason" className="mt-2 text-sm text-muted-foreground">
+            {t(locale, refusalReasonKey(technical.refusal.trigger))}
+          </p>
+        </section>
+      )}
       <section>
         <MonoLabel>{t(locale, "traceSourcesLabel")}</MonoLabel>
         {trace.sources.length === 0 ? (
