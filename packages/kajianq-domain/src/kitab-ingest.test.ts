@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { runIngestion } from "@app/rag-ingest";
 import { createCrossLingualEmbedder } from "./test-utils/cross-lingual-embedder";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
-import { KitabParseError } from "./kitab-markdown";
+import { KitabParseError } from "./kitab-error";
 import {
   kitabArchiveLabel,
   kitabIngestionStats,
@@ -67,20 +67,24 @@ describe("kitab ingestion through the runner", () => {
       expect(typeof metadata.page).toBe("number");
       expect(typeof metadata.bab).toBe("string");
       expect(metadata.textLayer).toBe("matn");
-      expect(metadata.machineTranslated).toBe(false);
+      expect("machineTranslated" in metadata).toBe(false);
       expect(metadata.citation).toMatch(/^Al-Umm, Imam Syafi'i, Jilid \d+, Hal\. \d+(, Bab .+)?$/u);
       expect(metadata.edition).toMatchObject({
         publisher: "دار المعرفة - بيروت",
         place: "بيروت",
         yearHijri: "1410",
         yearCe: "1990",
-        volumes: 8,
       });
+      expect(metadata.volumes).toBe(8);
+      expect(metadata.volumeSource).toBe("header");
       expect(metadata.transcriptionLicence).toBe("none-declared");
       expect(metadata.madzhab).toBe("syafii");
-      // The Arabic track is the evidence; no translation track was fabricated.
+      // The Arabic track is the evidence: no translation layer is stored, so the
+      // store's `text_id` and `embedding_fallback` stay null for every row.
       expect(child.textAr.trim().length).toBeGreaterThan(0);
       expect(child.embeddingPrimary).not.toBeNull();
+      expect(child.textId).toBeNull();
+      expect(child.embeddingFallback).toBeNull();
     }
     // The excerpt's pages are 16 and 17: the opening is closed by page 16, and
     // no child is cited to a page the reading never reached.
@@ -129,10 +133,10 @@ describe("kitab ingestion through the runner", () => {
     expect(stats.volumes).toEqual([0, 1]);
     expect(stats.missingVolumes).toEqual([2, 3, 4, 5, 6, 7, 8]);
     // Every passage in the excerpt is closed by a page, including the opening.
-    expect(stats.unpagedOpeningPassages).toBe(0);
+    expect(stats.unpagedPassages).toBe(0);
     expect(stats.quarantined).toBe(0);
     expect(stats.quarantinedChars).toBe(0);
-    expect(stats.quarantinedUnpagedOpeningFirstLine).toBeNull();
+    expect(stats.quarantinedUnpagedFirstLine).toBeNull();
   });
 
   it("reports a held-back opening with its size and first source line", () => {
@@ -142,10 +146,10 @@ describe("kitab ingestion through the runner", () => {
       requireEdition: false,
     });
     const stats = kitabIngestionStats(parsed, chunking);
-    expect(stats.unpagedOpeningPassages).toBe(1);
-    expect(stats.quarantinedUnpagedOpening).toBe(1);
-    expect(stats.quarantinedUnpagedOpeningChars).toBe("نص بلا صفحة".length);
-    expect(stats.quarantinedUnpagedOpeningFirstLine).toBe(2);
+    expect(stats.unpagedPassages).toBe(1);
+    expect(stats.quarantinedUnpaged).toBe(1);
+    expect(stats.quarantinedUnpagedChars).toBe("نص بلا صفحة".length);
+    expect(stats.quarantinedUnpagedFirstLine).toBe(2);
     expect(stats.quarantinedChars).toBe("نص بلا صفحة".length);
   });
 
@@ -185,6 +189,33 @@ describe("kitab ingestion through the runner", () => {
     expect(() => readKitabTranscription(input, { workId: "al-umm", requireVolumes: true })).toThrow(
       /volume 2, 3, 4, 5, 6, 7, 8 of 8/u,
     );
+  });
+
+  it("refuses a title with a missing volume instead of half-ingesting it", async () => {
+    // Ad-Dārimī is a two-volume print; this header confirms the edition while
+    // the body reaches volume 1 only, so the whole-work pass must refuse before
+    // it writes a row.
+    const store = createMemoryRagStore();
+    const text = [
+      "#META# 011.AuthorDIED\t:: 255",
+      "#META# 020.BookTITLE\t:: سنن الدارمي",
+      "#META# 022.BookVOLS\t:: 2",
+      "#META# 043.EdPUBLISHER\t:: دار الكتاب العربي",
+      "#META# 045.EdYEAR\t:: 1407",
+      "#META#Header#End#",
+      "# | 1 ( 1 باب )",
+      "# نص",
+      "# PageV01P001",
+    ].join("\n");
+    await expect(
+      runIngestion(
+        kitabSourceParser({ workId: "darimi", requireVolumes: true }),
+        kitabSourceInput(text, kitabArchiveLabel("darimi")),
+        { store, embedder: createCrossLingualEmbedder({}), summarizer: null },
+      ),
+    ).rejects.toMatchObject({ reason: "volume-coverage" });
+    expect(store.allParents()).toHaveLength(0);
+    expect(store.allChildren()).toHaveLength(0);
   });
 
   it("refuses an empty archive rather than ingesting nothing quietly", async () => {

@@ -7,7 +7,6 @@
  * A re-export surface only: every member below is owned by the module it names.
  */
 export {
-  AL_UMM,
   KITAB_SOURCE_TYPE,
   KITAB_WORKS,
   formatKitabCitation,
@@ -16,14 +15,19 @@ export {
   kitabChunkKey,
   kitabEditionMetadata,
   kitabParentSourceKey,
+  kitabVolumeCount,
+  kitabVolumeRefusal,
   type KitabEdition,
   type KitabRights,
   type KitabUpstream,
+  type KitabVolumeProvenance,
+  type KitabVolumes,
   type KitabWork,
   type KitabWorkId,
 } from "./kitab-source";
+export { AL_UMM } from "./kitab-works-shamela";
+export { KitabParseError, type KitabParseErrorReason } from "./kitab-error";
 export {
-  KitabParseError,
   cleanHeadingLabel,
   cleanKitabText,
   lexKitabText,
@@ -31,7 +35,6 @@ export {
   type KitabLex,
   type KitabLexStats,
   type KitabMark,
-  type KitabParseErrorReason,
 } from "./kitab-markdown";
 export {
   parseKitabText,

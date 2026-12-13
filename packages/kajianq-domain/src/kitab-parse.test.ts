@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { KitabParseError } from "./kitab-markdown";
+import { KitabParseError } from "./kitab-error";
 import { parseKitabText } from "./kitab-parse";
 
 /**
@@ -95,7 +95,7 @@ describe("kitab document parse", () => {
     // Nothing in this excerpt is unnumbered: the opening's closing marker is
     // page 16, so the basmala and the first transmissions are citable there.
     expect(parsed.passages.filter((passage) => !passage.citable)).toHaveLength(0);
-    expect(parsed.stats.unpagedOpeningPassages).toBe(0);
+    expect(parsed.stats.unpagedPassages).toBe(0);
     const basmala = parsed.passages.find((passage) => passage.text === "بسم الله الرحمن الرحيم");
     expect(basmala?.volume).toBe(1);
     expect(basmala?.page).toBe(16);
@@ -138,6 +138,24 @@ describe("kitab document parse", () => {
     expect(parsed.passages[0]?.volume).toBe(1);
     expect(parsed.passages[0]?.page).toBe(5);
     expect(parsed.passages[0]?.citable).toBe(true);
+  });
+
+  it("binds front matter above the first heading to section zero, not to a bab", () => {
+    const parsed = parseKitabText(
+      "#META# 020.BookTITLE\t:: الأم\n#META#Header#End#\n# عنوان المقدمة\n# PageV01P001\n# | كتاب الطهارة\n# نص\n# PageV01P002\n",
+      "al-umm",
+    );
+    // The title page has a page but no bab; the chunker quarantines it by name.
+    expect(parsed.stats.unheadedOpeningPassages).toBe(1);
+    expect(parsed.passages[0]).toMatchObject({ sectionSeq: 0, sectionVolume: 0, section: "" });
+    expect(parsed.passages[0]?.citable).toBe(true);
+    expect(parsed.sections).toHaveLength(1);
+  });
+
+  it("opens a section from a chapter title printed in the text stream", () => {
+    const parsed = parseKitabText("# PageV01P001\n# | كتاب العلم\n# نص\n# PageV01P002\n", "al-umm");
+    expect(parsed.sections.map((section) => section.kind)).toEqual(["kitab"]);
+    expect(parsed.sections[0]?.label).toBe("كتاب العلم");
   });
 
   it("refuses body text that no page marker closes", () => {

@@ -1,4 +1,5 @@
-import { KitabParseError, type KitabMark } from "./kitab-markdown";
+import { KitabParseError } from "./kitab-error";
+import type { KitabMark } from "./kitab-markdown";
 
 /**
  * The page-bound document model: the marks a transcription lexes into, bound to
@@ -51,10 +52,44 @@ export type KitabPassage = {
 
 type PageRef = { volume: number; page: number };
 
-/** A heading whose first word is `كتاب` opens a book; every other heading is a chapter. */
+/**
+ * Refuse a transcription whose printed pagination runs backwards.
+ *
+ * A volume-0 marker is the transcription's placeholder for text whose printed
+ * page it does not state: it names no page, so it neither advances nor reverses
+ * the printed pagination and takes no part in the check.
+ */
+export function assertKitabPageOrder(marks: readonly KitabMark[]): void {
+  let previous: PageRef | null = null;
+  for (const mark of marks) {
+    if (mark.kind !== "page" || mark.volume < 1) continue;
+    if (previous !== null) {
+      const forward =
+        mark.volume > previous.volume ||
+        (mark.volume === previous.volume && mark.page > previous.page);
+      if (!forward) {
+        throw new KitabParseError(
+          "page-order",
+          `page marker ${mark.volume}:${mark.page} does not follow ${previous.volume}:${previous.page}`,
+          mark.line,
+        );
+      }
+    }
+    previous = { volume: mark.volume, page: mark.page };
+  }
+}
+
+/**
+ * Heading words that open a work's own top-level division rather than a chapter
+ * under one: a `كتاب` in a fiqh compilation, a `مسند` in a musnad. Every other
+ * heading is a bab and the citation prints it as one.
+ */
+const KITAB_HEADING_WORDS = new Set(["كتاب", "مسند"]);
+
+/** A heading whose first word opens a book; every other heading is a chapter. */
 function sectionKindOf(label: string): KitabSectionKind {
   const firstWord = label.split(/\s+/u)[0] ?? "";
-  return firstWord === "كتاب" ? "kitab" : "bab";
+  return KITAB_HEADING_WORDS.has(firstWord) ? "kitab" : "bab";
 }
 
 /**
@@ -65,6 +100,7 @@ export function bindKitabMarks(marks: readonly KitabMark[]): {
   sections: KitabSection[];
   passages: KitabPassage[];
 } {
+  assertKitabPageOrder(marks);
   // The closing page of every mark: the next page marker after it (a marker
   // closes itself). Reading it once per mark keeps the direction in one place.
   const closing: (PageRef | null)[] = [];
@@ -86,27 +122,11 @@ export function bindKitabMarks(marks: readonly KitabMark[]): {
   let section: KitabSection | null = null;
   let sectionIndex = -1;
   let kitab: string | null = null;
-  let previous: PageRef | null = null;
 
   for (let index = 0; index < marks.length; index += 1) {
     const mark = marks[index];
     if (mark === undefined) continue;
-    if (mark.kind === "page") {
-      if (previous !== null) {
-        const forward =
-          mark.volume > previous.volume ||
-          (mark.volume === previous.volume && mark.page > previous.page);
-        if (!forward) {
-          throw new KitabParseError(
-            "page-order",
-            `page marker ${mark.volume}:${mark.page} does not follow ${previous.volume}:${previous.page}`,
-            mark.line,
-          );
-        }
-      }
-      previous = { volume: mark.volume, page: mark.page };
-      continue;
-    }
+    if (mark.kind === "page") continue;
 
     if (mark.kind === "heading") {
       const kind = sectionKindOf(mark.label);
@@ -128,11 +148,30 @@ export function bindKitabMarks(marks: readonly KitabMark[]): {
     }
 
     if (section === null) {
-      throw new KitabParseError(
-        "unheaded-text",
-        "body text appears before the first heading, so it belongs to no bab",
-        mark.line,
-      );
+      // Text printed before the work's first heading — a title page, a basmala,
+      // a publisher's note — has no bab to belong to. It is bound to its page
+      // and identified by section 0, so the parser can quarantine it by name
+      // instead of dropping it silently or refusing a whole transcription for
+      // its front matter. A slice that starts mid-work is refused by the parser
+      // when no header block introduced it.
+      // Front matter takes no citation, so an unclosed span here is recorded as
+      // unplaced and quarantined by the parser rather than failing the file; the
+      // parser still refuses it outright when no header introduced the file.
+      const binding = closing[index] ?? null;
+      passages.push({
+        volume: binding?.volume ?? 0,
+        page: binding?.page ?? 0,
+        sectionVolume: 0,
+        sectionSeq: 0,
+        kitab: "",
+        section: "",
+        text: mark.text,
+        raw: mark.raw,
+        citable: binding !== null && binding.volume >= 1 && binding.page >= 1,
+        line: mark.line,
+      });
+      passageSection.push(-1);
+      continue;
     }
     const binding = closing[index] ?? null;
     if (binding === null) {

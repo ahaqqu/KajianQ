@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { cleanKitabText, KitabParseError, lexKitabText } from "./kitab-markdown";
+import { KitabParseError } from "./kitab-error";
+import { cleanKitabText, lexKitabText } from "./kitab-markdown";
 
 /**
  * The mARkdown lexer against REAL excerpts of the staged Al-Umm transcription
@@ -24,8 +25,8 @@ describe("kitab mARkdown lexer", () => {
     // The header block is metadata, never body text.
     expect(lex.meta.present).toBe(true);
     expect(lex.meta.publisher).toContain("المعرفة");
-    expect(lex.meta.year).toContain("1410");
-    expect(lex.meta.volumes).toBe(8);
+    expect(lex.meta.editionStatement).toContain("1410");
+    expect(lex.meta.volumeStatement).toBe("8");
     expect(lex.meta.authorDiedHijri).toBe(204);
 
     const pages = lex.marks.filter((m) => m.kind === "page");
@@ -152,6 +153,53 @@ describe("kitab mARkdown lexer", () => {
     expect(error).toBeInstanceOf(KitabParseError);
     expect((error as KitabParseError).reason).toBe("unclassified-line");
     expect((error as KitabParseError).line).toBe(1);
+  });
+
+  it("reads a chapter title printed in the text stream as a heading, not a paragraph", () => {
+    // The al-Jāmiʿ al-Kabīr transcriptions print every chapter title this way;
+    // read as body text, such a work would have no structure at all.
+    const lex = lexKitabText("# | كتاب العلم\n# | الباب الأول في العلم\n# نص الفصل\n");
+    const headings = lex.marks.filter((m) => m.kind === "heading");
+    expect(headings.map((h) => (h.kind === "heading" ? h.label : ""))).toEqual([
+      "كتاب العلم",
+      "الباب الأول في العلم",
+    ]);
+    expect(lex.stats.paragraphs).toBe(1);
+  });
+
+  it("joins a chapter title's wrapped continuation line instead of writing it as a passage", () => {
+    const lex = lexKitabText("# | 1 ( 1 باب ما كان عليه الناس من\n~~الجهل والضلالة )\n# نص\n");
+    const headings = lex.marks.filter((m) => m.kind === "heading");
+    expect(headings).toHaveLength(1);
+    const label = headings[0]?.kind === "heading" ? headings[0].label : "";
+    expect(label).toContain("الجهل والضلالة");
+    expect(lex.marks.filter((m) => m.kind === "text")).toHaveLength(1);
+  });
+
+  it("takes a paragraph separator with no text as one, not as a line it cannot place", () => {
+    const lex = lexKitabText("# | كتاب\n#\n# نص\n");
+    expect(lex.stats.emptyParagraphs).toBe(1);
+    expect(lex.marks.filter((m) => m.kind === "text")).toHaveLength(1);
+  });
+
+  it("reads a page marker printed without its prefix, and counts it", () => {
+    const lex = lexKitabText("# | كتاب\n# نص\nPageV01P002\n");
+    const pages = lex.marks.filter((m) => m.kind === "page");
+    expect(pages.map((p) => (p.kind === "page" ? `${p.volume}:${p.page}` : ""))).toEqual(["1:2"]);
+    expect(lex.stats.barePageMarkers).toBe(1);
+  });
+
+  it("ends the text at each of two inline markers on one line, keeping both pages", () => {
+    // A line can carry two markers with words between them; stopping at the
+    // first would lose the second page the words are printed on.
+    const lex = lexKitabText("# | كتاب\n~~PageV01P239 وعشرين من رمضان PageV01P240\n");
+    const pages = lex.marks.filter((m) => m.kind === "page");
+    expect(pages.map((p) => (p.kind === "page" ? `${p.volume}:${p.page}` : ""))).toEqual([
+      "1:239",
+      "1:240",
+    ]);
+    const texts = lex.marks.filter((m) => m.kind === "text");
+    expect(texts.map((t) => (t.kind === "text" ? t.text : ""))).toEqual(["وعشرين من رمضان"]);
   });
 
   it("cleans only the digitization's residue, never the work's words", () => {
