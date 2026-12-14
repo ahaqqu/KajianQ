@@ -2,7 +2,7 @@
 
 Answered questions: 16
 Kitab citations: 82
-With a work name: undefined; bare addresses: undefined
+With work text immediately before the address: 80; no immediate work text: 2
 By form: {"work-only":1,"full-label":71,"short-title-work":5,"no-immediate-work":2,"author-only":3}
 Page ranges: 1; bab written: 47; same-address collisions: 0
 

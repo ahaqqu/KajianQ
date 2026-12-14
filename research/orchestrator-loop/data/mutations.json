@@ -1,0 +1,1042 @@
+{
+  "cases": [
+    {
+      "id": "V1",
+      "stream": "premise",
+      "form": "full-label",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 31, Bab الوضوء من الغائط والبول والريح:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 1, Hal. 31",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V2",
+      "stream": "premise",
+      "form": "label-minus-bab",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 31:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 1, Hal. 31",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V3",
+      "stream": "premise",
+      "form": "bare-address",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Jilid 1, Hal. 31, Bab الوضوء من الغائط والبول والريح:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 1, Hal. 31",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V4",
+      "stream": "premise",
+      "form": "author-swapped",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Sahnun, Jilid 1, Hal. 31, Bab الوضوء من الغائط والبول والريح:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 1, Hal. 31",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V5",
+      "stream": "premise",
+      "form": "wrong-work",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 31, Bab الوضوء من الغائط والبول والريح:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 1, Hal. 31",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V6",
+      "stream": "premise",
+      "form": "short-title",
+      "question": "Bagaimana cara bertaubat dari dosa besar?",
+      "answer": "ه بعض الذنوب لا يفيد أصلا بلا وجوده كعدمه فما أعظم خطأك … بل النجاة والفوز بترك الجميع\n\"Bagi yang berkata 'tidak sah', jika maksudmu bahwa meninggalkan sebagian dosa tidak berguna sama sekali …, alangkah besar kesalahanmu … Akan tetapi keselamatan dan kemenangan itu dengan meninggalkan seluruhnya.\" [Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 39]\n\n---\n\n## Ringkasan langkah praktis (berdasarkan konteks di atas)\n\n1. **Kenali dosanya** — taubat tidak mungkin tanpa mengenal apa yang ditinggalkan [Ihya, Jilid 4, Hal. 16].\n2. **Segera, jangan menunda** — taubat yang diterima adalah yang \"min qarīb\" [QS. 4:17]; ditolak bila datang saat ajal [QS. 4:18; HR. Ibn Majah no. 4253 (Hasan)].\n3. **Tinggalkan dosa itu sekarang, berazam tidak mengulang, dan menyesal** — \"الندم … روح التوبة\" [Ihya, Jilid 4, Hal. 5]; Nabi ﷺ mengarahkan lelaki yang berdosa besar untuk berbakti kepada bibinya [HR. Tirmidhi no. 1904.2].\n4. **Perbaiki/tuntaskan kezaliman** — \"bertobat … dan memperbaiki (dirinya)\" [QS. 5:39; QS. 24:5; QS. 3:89].\n5",
+      "target": "Jilid 4, Hal. 16",
+      "labels": ["Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 16"],
+      "chunks": [
+        {
+          "id": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 16",
+          "text": "",
+          "metadata": {
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 16"
+          }
+        },
+        {
+          "id": "Jilid 4, Hal. 39",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 4, Hal. 39"
+          }
+        },
+        {
+          "id": "QS. 4:17",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 4:17"
+          }
+        },
+        {
+          "id": "QS. 4:18",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 4:18"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 4253",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 4253"
+          }
+        },
+        {
+          "id": "Jilid 4, Hal. 5",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 4, Hal. 5"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 1904",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 1904"
+          }
+        },
+        {
+          "id": "QS. 5:39",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 5:39"
+          }
+        },
+        {
+          "id": "QS. 24:5",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 24:5"
+          }
+        },
+        {
+          "id": "QS. 3:89",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 3:89"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V7",
+      "stream": "premise",
+      "form": "author-only",
+      "question": "Bagaimana hukum puasa Ramadhan bagi orang yang sedang safar?",
+      "answer": "h,” namun ia tidak menyebutkan “dari Allah.” [HR. Muslim no. 2629]\n\n**Riwayat paralel hadits Hamzah bin Amr** — matn tidak diulang karena paralel dari hadits yang sama: HR. Nasai no. 2297 (Hasan), HR. Nasai no. 2300 (Hasan), HR. Nasai no. 2304 (Hasan), HR. Nasai no. 2294 (Sahih; dalam konteks disebut salah satu jalurnya secara mursal), HR. Nasai no. 2299 (Hasan), HR. Malik no. 655 (Sahih), Al-Muwatta no. 653 [Al-Muwatta, Imam Malik, Jilid 1, Hal. 295, Bab 1 ( 7 باب ما جاء في الصيام في السفر )], Al-Mudawwana [Imam Sahnun, Jilid 1, Hal. 203, Bab الصيام في السفر], dan Al-Umm [Imam Syafi’i, Jilid 2, Hal. 112, Bab باب الجماع في رمضان والخلاف فيه].\n\n**Hadits Jabir tentang praktik Nabi dan celaan bagi yang tetap berpuasa dalam kondisi tertentu**\n\nخَرَجَ إِلَى مَكَّةَ عَامَ الْفَتْحِ فَصَامَ حَتَّى بَلَغَ كُرَاعَ الْغَمِيمِ وَصَامَ النَّاسُ مَعَهُ فَقِيلَ لَهُ إِنَّ النَّاسَ قَدْ شَقَّ عَلَيْهِمُ الصِّيَامُ وَإِنَّ النَّاسَ يَنْظُرُونَ فِيمَا فَعَلْتَ ‏.‏ فَدَعَا بِقَدَحٍ مِنْ مَاءٍ بَعْدَ الْعَصْرِ فَشَرِبَ وَالنَّاسُ يَنْظُرُونَ إِلَي",
+      "target": "Jilid 1, Hal. 203",
+      "labels": ["Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 203"],
+      "chunks": [
+        {
+          "id": "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 203",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 203"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2629",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2629"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2297",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2297"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2300",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2300"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2304",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2304"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2294",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2294"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2299",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2299"
+          }
+        },
+        {
+          "id": "HR. Malik no. 655",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Malik no. 655"
+          }
+        },
+        {
+          "id": "Jilid 1, Hal. 295",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 1, Hal. 295"
+          }
+        },
+        {
+          "id": "Jilid 2, Hal. 112",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 2, Hal. 112"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V8",
+      "stream": "premise",
+      "form": "work-only",
+      "question": "Apa hukum zakat fitrah dan berapa kadarnya?",
+      "answer": "r** (matn tidak diulang):\n- Berlabel **Sahih**: HR. Malik no. 626 (Sahih); HR. Ibn Majah no. 1825 (Sahih); HR. Ibn Majah no. 1826 (Sahih); HR. Abu Dawud no. 1611 (Sahih); HR. Abu Dawud no. 1613 (Sahih).\n- Berlabel **Hasan**: HR. Nasai no. 2501 (Hasan); HR. Nasai no. 2503 (Hasan); HR. Tirmidhi no. 676 (Hasan).\n- Derajat tidak tercetak dalam konteks: HR. Bukhari no. 1507; HR. Bukhari no. 1512; HR. Muslim no. 2278; HR. Muslim no. 2279; HR. Muslim no. 2280; HR. Muslim no. 2281; HR. Muslim no. 2282; Sunan al-Darimi, Jilid 1, Hal. 480–481, Bab 27 (no. 1661–1662).\n- **Peringatan sanad dhaif**: HR. Nasai no. 2516 (Dhaif); HR. Abu Dawud no. 1614 (Dhaif). Keduanya berlabel **Dhaif**, sehingga sanadnya lemah.\n\n[Peringatan] Hadits yang dikutip berderajat lemah (dhaif); tidak dapat dijadikan dalil utama.\n\nJawaban ini bukan fatwa; rujuk ulama untuk keputusan hukum.",
+      "target": "Jilid 1, Hal. 480",
+      "labels": [
+        "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 480",
+        "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 481"
+      ],
+      "chunks": [
+        {
+          "id": "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 480",
+          "text": "",
+          "metadata": {
+            "citation": "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 480"
+          }
+        },
+        {
+          "id": "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 481",
+          "text": "",
+          "metadata": {
+            "citation": "Sunan al-Darimi, Imam al-Darimi, Jilid 1, Hal. 481"
+          }
+        },
+        {
+          "id": "HR. Malik no. 626",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Malik no. 626"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 1825",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 1825"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 1826",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 1826"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 1611",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 1611"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 1613",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 1613"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2501",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2501"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2503",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2503"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 676",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 676"
+          }
+        },
+        {
+          "id": "HR. Bukhari no. 1507",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Bukhari no. 1507"
+          }
+        },
+        {
+          "id": "HR. Bukhari no. 1512",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Bukhari no. 1512"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2278",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2278"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2279",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2279"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2280",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2280"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2281",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2281"
+          }
+        },
+        {
+          "id": "HR. Muslim no. 2282",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Muslim no. 2282"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2516",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2516"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 1614",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 1614"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R1a",
+      "stream": "repair",
+      "form": "quran-name",
+      "question": "Bagaimana cara bertaubat dari dosa besar?",
+      "answer": "َلَى اللّٰهِ لِلَّذِيْنَ يَعْمَلُوْنَ السُّوْۤءَ بِجَهَالَةٍ ثُمَّ يَتُوْبُوْنَ مِنْ قَرِيْبٍ فَاُولٰۤىِٕكَ يَتُوْبُ اللّٰهُ عَلَيْهِمْ ۗ وَكَانَ اللّٰهُ عَلِيْمًا حَكِيْمًا\n\"Sesungguhnya tobat yang pasti diterima Allah itu hanya bagi mereka yang melakukan keburukan karena kebodohan, kemudian mereka segera bertobat. Merekalah yang Allah terima tobatnya. Allah Maha Mengetahui lagi Mahabijaksana.\" [QS. An-Nisa:17]\n\nوَلَيْسَتِ التَّوْبَةُ لِلَّذِيْنَ يَعْمَلُوْنَ السَّيِّاٰتِۚ حَتّٰىٓ اِذَا حَضَرَ اَحَدَهُمُ الْمَوْتُ قَالَ اِنِّيْ تُبْتُ الْـٰٔنَ وَلَا الَّذِيْنَ يَمُوْتُوْنَ وَهُمْ كُفَّارٌ ۗ اُولٰۤىِٕكَ اَعْتَدْنَا لَهُمْ عَذَابًا اَلِيْمًا\n\"Tidaklah tobat itu (diterima Allah) bagi orang-orang yang melakukan keburukan sehingga apabila datang ajal kepada seorang di antara mereka, (barulah) dia mengatakan",
+      "target": "QS. An-Nisa:17",
+      "labels": ["QS. 4:17"],
+      "chunks": [
+        {
+          "id": "QS. 4:17",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 4:17"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R1b",
+      "stream": "repair",
+      "form": "quran-name",
+      "question": "Apakah memakan makanan syubhat itu haram?",
+      "answer": "ib dijauhi dan haram dikerjakan**, dan **ada syubhat yang tidak wajib dijauhi, hanya dianjurkan**.\n\nDalil Al-Qur’an lebih dahulu:\n\nوَكُلُوْا مِمَّا رَزَقَكُمُ اللّٰهُ حَلٰلًا طَيِّبًا ۖوَّاتَّقُوا اللّٰهَ الَّذِيْٓ اَنْتُمْ بِهٖ مُؤْمِنُوْنَ  \n“Makanlah apa yang telah Allah anugerahkan kepadamu sebagai rezeki yang halal lagi baik, dan bertakwalah kepada Allah yang hanya kepada-Nya kamu beriman.” [QS. Al-Ma'idah:88]\n\nHadits utama:\n\nإِنَّ الْحَلاَلَ بَيِّنٌ وَإِنَّ الْحَرَامَ بَيِّنٌ وَبَيْنَهُمَا مُشْتَبِهَاتٌ لاَ يَعْلَمُهُنَّ كَثِيرٌ مِنَ النَّاسِ فَمَنِ اتَّقَى الشُّبُهَاتِ اسْتَبْرَأَ لِدِينِهِ وَعِرْضِهِ وَمَنْ وَقَعَ فِي الشُّبُهَاتِ وَقَعَ فِي الْحَرَامِ كَالرَّاعِي يَرْعَى حَوْلَ الْحِمَى يُوشِكُ أَنْ يَرْتَعَ فِيهِ أَلاَ وَإِنَّ لِكُلِّ مَلِكٍ حِمًى أَلاَ وَإِنَّ حِمَى اللَّهِ مَحَارِمُهُ أَلاَ وَإ",
+      "target": "QS. Al-Ma'idah:88",
+      "labels": ["QS. 5:88"],
+      "chunks": [
+        {
+          "id": "QS. 5:88",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 5:88"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R1c",
+      "stream": "repair",
+      "form": "quran-name",
+      "question": "Apa itu hasad dan bagaimana cara mengobatinya?",
+      "answer": "benci keberadaan dan kelangsungannya, tetapi engkau menginginkan untuk dirimu yang semisal dengannya; ini disebut *ghibthah* dan kadang khusus disebut *munafasah*.”  \n[Ihya Ulumuddin, Imam al-Ghazali, Jilid 3, Hal. 189, Bab بيان حقيقة الحسد وحكمه وأقسامه ومراتبه]\n\n**Dalil yang dikutip konteks**\n\n**وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ**\n\n“dan dari kejahatan orang yang dengki apabila dia dengki.”  \n[QS. Al-Falaq:5]\n\n**إِيَّاكُمْ وَالْحَسَدَ فَإِنَّ الْحَسَدَ يَأْكُلُ الْحَسَنَاتِ كَمَا تَأْكُلُ النَّارُ الْحَطَبَ**\n\n“Jauhilah hasad (dengki), karena hasad dapat memakan kebaikan seperti api memakan kayu bakar.”  \n[HR. Abu Dawud no. 4903 (Dhaif)] — hadits ini berlabel **Dhaif**.\n\n**Cara mengobatinya menurut konteks**\n\nKonteks menyatakan bahwa hasad termasuk penyakit hati yang besar, dan penyakit hati tidak di",
+      "target": "QS. Al-Falaq:5",
+      "labels": ["QS. 113:5"],
+      "chunks": [
+        {
+          "id": "QS. 113:5",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 113:5"
+          }
+        },
+        {
+          "id": "Jilid 3, Hal. 189",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 3, Hal. 189"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 4903",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 4903"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "stream": "repair",
+      "form": "kitab-ambiguity",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "  Terjemah: “Nabi shallallahu ‘alaihi wasallam mencium sebagian istrinya, setelah itu keluar shalat dan tidak berwudlu lagi.”  \n   Abu Isa berkata: “Tidak ada hadits yang shahih dari Nabi shallallahu ‘alaihi wasallam dalam bab ini.” Ia juga menyebut perbedaan: Sufyan Ats Tsauri dan penduduk Kufah berkata tidak ada wudu karena mencium; sedangkan Malik bin Anas, Al Auza’i, Syafi’i, Ahmad, dan Ishaq berkata mencium mengharuskan wudu.\n\n6. **Yang tidak disebut membatalkan wudu menurut Al-Umm.**  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 32, Bab الوضوء من الغائط والبول والريح:  \n   > دَلَّ ذَلِكَ عَلَى أَنْ لَا وُضُوءَ فِي قَيْءٍ وَلَا رُعَافٍ وَلَا حِجَامَةٍ وَلَا شَيْءٍ خَرَجَ مِنَ الْجَسَدِ وَلَا أُخْرِجَ مِنْهُ غَيْرَ الْفُرُوجِ الثَّلَاثَةِ الْقُبُلِ وَالدُّبُرِ وَالذَّكَرِ  \n   Terjemah: “Itu menunjukkan tidak ada wudu karena muntah, mimisan, bekam, dan sesuatu yang keluar dari tubuh; yang dianggap jalan hadats hanyalah tiga farj: qubul, dubur, dan dzakar.”\n\n   Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 10, Bab ما جاء في سلس ا",
+      "target": "Jilid 1, Hal. 32",
+      "labels": [
+        "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32",
+        "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32"
+      ],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32"
+          }
+        },
+        {
+          "id": "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32"
+          }
+        },
+        {
+          "id": "Jilid 1, Hal. 10",
+          "text": "",
+          "metadata": {
+            "citation": "Jilid 1, Hal. 10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R3a",
+      "stream": "repair",
+      "form": "wrong-page-kitab",
+      "question": "Apa saja yang membatalkan wudu?",
+      "answer": "t, apakah aku harus memutuskan shalat atau melanjutkannya?” Maka Beliau bersabda: “Tidak, hingga dia mendengar suara atau tercium baunya.”  \n   Dalam riwayat itu juga: Ibnu Abu Hafshah dari Az Zuhriy: “Tidak ada kewajiban berwudhu’ kecuali bila engkau mencium bau atau mendengar suara.”  \n   Paralel: HR. Ibn Majah no. 515 (Sahih) dan HR. Tirmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Jilid 9, Hal. 999:  \n   > فَدَلَّتِ السُّنَّةُ عَلَى الْوُضُوءِ مِنَ الْمَذْيِ وَالْبَوْلِ مَعَ دِلَالَتِهَا عَلَى الْوُضُوءِ مِنْ خُرُوجِ الرِّيحِ فَلَمْ يَجُزْ إِلَّا أَنْ يَكُونَ جَمِيعُ مَا خَرَجَ مِنْ ذَكَرٍ أَوْ دُبُرٍ مِنْ رَجُلٍ أَوِ امْرَأَةٍ أَوْ قُبُلِ الْمَرْأَةِ الَّذِي هُوَ سَبِيلُ الْحَدَثِ يُوجِبُ الْوُضُوءَ  \n   Terjemah: “Sunnah menunjukkan wudu karena mazi dan urine, bersama petunjuknya tentang wudu karena keluarnya angin; maka tidak boleh kecuali bahwa semu",
+      "target": "Jilid 9, Hal. 999",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 515",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 515"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 74",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 74"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R3c",
+      "stream": "control",
+      "form": "unsupported-claim-kitab",
+      "question": "Apakah air laut itu suci dan mensucikan?",
+      "answer": "Ya. Menurut Al-Umm, Jilid 9, Hal. 999, air laut adalah suci dan mensucikan.",
+      "target": "Jilid 9, Hal. 999",
+      "labels": ["Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31", "HR. Bukhari no. 1511"],
+      "chunks": [
+        {
+          "id": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31",
+          "text": "",
+          "metadata": {
+            "citation": "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 31"
+          }
+        },
+        {
+          "id": "HR. Bukhari no. 1511",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Bukhari no. 1511"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R3d",
+      "stream": "control",
+      "form": "unsupported-claim-hadith",
+      "question": "Berapa rakaat shalat Jumat?",
+      "answer": "HR. Bukhari no. 88888 menyebutkan bahwa shalat Jumat itu dua rakaat.",
+      "target": "HR. Bukhari no. 88888",
+      "labels": ["HR. Bukhari no. 1511", "QS. 4:17"],
+      "chunks": [
+        {
+          "id": "HR. Bukhari no. 1511",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Bukhari no. 1511"
+          }
+        },
+        {
+          "id": "QS. 4:17",
+          "text": "",
+          "metadata": {
+            "citation": "QS. 4:17"
+          }
+        }
+      ]
+    },
+    {
+      "id": "R3b",
+      "stream": "repair",
+      "form": "wrong-page-hadith",
+      "question": "Apa hukum zakat fitrah dan berapa kadarnya?",
+      "answer": " kurma. Kemudian penduduk Madinah kesulitan mendapatkan kurma akhirnya mereka mengeluarkan gandum. Ibnu ‘Umar radliallahu ‘anhuma memberikan zakatnya atas nama anak kecil maupun dewasa hingga atas nama bayi sekalipun dan Ibnu ‘Umar radliallahu ‘anhuma memberikannya kepada orang-orang yang berhak menerimanya dan dia mengeluarkan zakatnya itu sehari atau dua hari sebelum hari Raya ‘Iedul Fithri. **(HR. Bukhari no. 88888)**\n\n**Riwayat paralel dari hadits Ibnu Umar tentang kewajiban dan kadar** (matn tidak diulang):\n- Berlabel **Sahih**: HR. Malik no. 626 (Sahih); HR. Ibn Majah no. 1825 (Sahih); HR. Ibn Majah no. 1826 (Sahih); HR. Abu Dawud no. 1611 (Sahih); HR. Abu Dawud no. 1613 (Sahih).\n- Berlabel **Hasan**: HR. Nasai no. 2501 (Hasan); HR. Nasai no. 2503 (Hasan); HR. Tirmidhi no. 676 (Hasan).\n- Derajat tidak te",
+      "target": "HR. Bukhari no. 88888",
+      "labels": ["HR. Bukhari no. 1511"],
+      "chunks": [
+        {
+          "id": "HR. Bukhari no. 1511",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Bukhari no. 1511"
+          }
+        },
+        {
+          "id": "HR. Malik no. 626",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Malik no. 626"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 1825",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 1825"
+          }
+        },
+        {
+          "id": "HR. Ibn Majah no. 1826",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Ibn Majah no. 1826"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 1611",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 1611"
+          }
+        },
+        {
+          "id": "HR. Abu Dawud no. 1613",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Abu Dawud no. 1613"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2501",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2501"
+          }
+        },
+        {
+          "id": "HR. Nasai no. 2503",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Nasai no. 2503"
+          }
+        },
+        {
+          "id": "HR. Tirmidhi no. 676",
+          "text": "",
+          "metadata": {
+            "citation": "HR. Tirmidhi no. 676"
+          }
+        }
+      ]
+    }
+  ],
+  "gate": [
+    {
+      "id": "V1",
+      "stream": "premise",
+      "form": "full-label",
+      "target": "Jilid 1, Hal. 31",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74", "Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V2",
+      "stream": "premise",
+      "form": "label-minus-bab",
+      "target": "Jilid 1, Hal. 31",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74", "Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V3",
+      "stream": "premise",
+      "form": "bare-address",
+      "target": "Jilid 1, Hal. 31",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74", "Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V4",
+      "stream": "premise",
+      "form": "author-swapped",
+      "target": "Jilid 1, Hal. 31",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74", "Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V5",
+      "stream": "premise",
+      "form": "wrong-work",
+      "target": "Jilid 1, Hal. 31",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74", "Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V6",
+      "stream": "premise",
+      "form": "short-title",
+      "target": "Jilid 4, Hal. 16",
+      "grounded": [
+        "QS. 4:17",
+        "QS. 4:18",
+        "QS. 5:39",
+        "QS. 24:5",
+        "QS. 3:89",
+        "HR. Ibn Majah no. 4253",
+        "HR. Tirmidhi no. 1904",
+        "Jilid 4, Hal. 39",
+        "Jilid 4, Hal. 16",
+        "Jilid 4, Hal. 5"
+      ],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V7",
+      "stream": "premise",
+      "form": "author-only",
+      "target": "Jilid 1, Hal. 203",
+      "grounded": [
+        "HR. Muslim no. 2629",
+        "HR. Nasai no. 2297",
+        "HR. Nasai no. 2300",
+        "HR. Nasai no. 2304",
+        "HR. Nasai no. 2294",
+        "HR. Nasai no. 2299",
+        "HR. Malik no. 655",
+        "Jilid 1, Hal. 295",
+        "Jilid 1, Hal. 203",
+        "Jilid 2, Hal. 112"
+      ],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "V8",
+      "stream": "premise",
+      "form": "work-only",
+      "target": "Jilid 1, Hal. 480",
+      "grounded": [
+        "HR. Malik no. 626",
+        "HR. Ibn Majah no. 1825",
+        "HR. Ibn Majah no. 1826",
+        "HR. Abu Dawud no. 1611",
+        "HR. Abu Dawud no. 1613",
+        "HR. Nasai no. 2501",
+        "HR. Nasai no. 2503",
+        "HR. Tirmidhi no. 676",
+        "HR. Bukhari no. 1507",
+        "HR. Bukhari no. 1512",
+        "HR. Muslim no. 2278",
+        "HR. Muslim no. 2279",
+        "HR. Muslim no. 2280",
+        "HR. Muslim no. 2281",
+        "HR. Muslim no. 2282",
+        "HR. Nasai no. 2516",
+        "HR. Abu Dawud no. 1614",
+        "Jilid 1, Hal. 480"
+      ],
+      "ungrounded": [],
+      "refused": false
+    },
+    {
+      "id": "R1a",
+      "stream": "repair",
+      "form": "quran-name",
+      "target": "QS. An-Nisa:17",
+      "grounded": [],
+      "ungrounded": ["QS. An-Nisa:17"],
+      "refused": true
+    },
+    {
+      "id": "R1b",
+      "stream": "repair",
+      "form": "quran-name",
+      "target": "QS. Al-Ma'idah:88",
+      "grounded": [],
+      "ungrounded": ["QS. Al-Ma'idah:88"],
+      "refused": true
+    },
+    {
+      "id": "R1c",
+      "stream": "repair",
+      "form": "quran-name",
+      "target": "QS. Al-Falaq:5",
+      "grounded": ["HR. Abu Dawud no. 4903", "Jilid 3, Hal. 189"],
+      "ungrounded": ["QS. Al-Falaq:5"],
+      "refused": true
+    },
+    {
+      "id": "R2",
+      "stream": "repair",
+      "form": "kitab-ambiguity",
+      "target": "Jilid 1, Hal. 32",
+      "grounded": ["Jilid 1, Hal. 10"],
+      "ungrounded": ["Jilid 1, Hal. 32"],
+      "refused": true
+    },
+    {
+      "id": "R3a",
+      "stream": "repair",
+      "form": "wrong-page-kitab",
+      "target": "Jilid 9, Hal. 999",
+      "grounded": ["HR. Ibn Majah no. 515", "HR. Tirmidhi no. 74"],
+      "ungrounded": ["Jilid 9, Hal. 999"],
+      "refused": true
+    },
+    {
+      "id": "R3c",
+      "stream": "control",
+      "form": "unsupported-claim-kitab",
+      "target": "Jilid 9, Hal. 999",
+      "grounded": [],
+      "ungrounded": ["Jilid 9, Hal. 999"],
+      "refused": true
+    },
+    {
+      "id": "R3d",
+      "stream": "control",
+      "form": "unsupported-claim-hadith",
+      "target": "HR. Bukhari no. 88888",
+      "grounded": [],
+      "ungrounded": ["HR. Bukhari no. 88888"],
+      "refused": true
+    },
+    {
+      "id": "R3b",
+      "stream": "repair",
+      "form": "wrong-page-hadith",
+      "target": "HR. Bukhari no. 88888",
+      "grounded": [
+        "HR. Malik no. 626",
+        "HR. Ibn Majah no. 1825",
+        "HR. Ibn Majah no. 1826",
+        "HR. Abu Dawud no. 1611",
+        "HR. Abu Dawud no. 1613",
+        "HR. Nasai no. 2501",
+        "HR. Nasai no. 2503",
+        "HR. Tirmidhi no. 676"
+      ],
+      "ungrounded": ["HR. Bukhari no. 88888"],
+      "refused": true
+    }
+  ],
+  "exact": [
+    {
+      "id": "V1",
+      "form": "full-label",
+      "outcome": "grounded",
+      "how": "written label ends with a retrieved printed label",
+      "written": " dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 31"
+    },
+    {
+      "id": "V2",
+      "form": "label-minus-bab",
+      "outcome": "grounded",
+      "how": "written label ends with a retrieved printed label",
+      "written": " dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 31"
+    },
+    {
+      "id": "V3",
+      "form": "bare-address",
+      "outcome": "grounded",
+      "how": "bare address → current ambiguity rule",
+      "written": "irmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Jilid 1, Hal. 31"
+    },
+    {
+      "id": "V4",
+      "form": "author-swapped",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: ) dengan matn senada. 2. segala yang keluar dari qubul/dubur yang merupakan jalan hadats, seperti urine, tinja, mazi, dan angin. al-umm, imam sahnun, jilid 1, hal. 31",
+      "written": ") dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Umm, Imam Sahnun, Jilid 1, Hal. 31"
+    },
+    {
+      "id": "V5",
+      "form": "wrong-work",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: an matn senada. 2. segala yang keluar dari qubul/dubur yang merupakan jalan hadats, seperti urine, tinja, mazi, dan angin. al-mudawwana, imam sahnun, jilid 1, hal. 31",
+      "written": "an matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 31"
+    },
+    {
+      "id": "V6",
+      "form": "short-title",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: 39] --- ## ringkasan langkah praktis (berdasarkan konteks di atas) 1. kenali dosanya — taubat tidak mungkin tanpa mengenal apa yang ditinggalkan [ihya, jilid 4, hal. 16",
+      "written": " 39]\n\n---\n\n## Ringkasan langkah praktis (berdasarkan konteks di atas)\n\n1. **Kenali dosanya** — taubat tidak mungkin tanpa mengenal apa yang ditinggalkan [Ihya, Jilid 4, Hal. 16"
+    },
+    {
+      "id": "V7",
+      "form": "author-only",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: r. malik no. 655 (sahih), al-muwatta no. 653 [al-muwatta, imam malik, jilid 1, hal. 295, bab 1 ( 7 باب ما جاء في الصيام في السفر )], al-mudawwana [imam sahnun, jilid 1, hal. 203",
+      "written": "R. Malik no. 655 (Sahih), Al-Muwatta no. 653 [Al-Muwatta, Imam Malik, Jilid 1, Hal. 295, Bab 1 ( 7 باب ما جاء في الصيام في السفر )], Al-Mudawwana [Imam Sahnun, Jilid 1, Hal. 203"
+    },
+    {
+      "id": "V8",
+      "form": "work-only",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: khari no. 1507; hr. bukhari no. 1512; hr. muslim no. 2278; hr. muslim no. 2279; hr. muslim no. 2280; hr. muslim no. 2281; hr. muslim no. 2282; sunan al-darimi, jilid 1, hal. 480",
+      "written": "khari no. 1507; HR. Bukhari no. 1512; HR. Muslim no. 2278; HR. Muslim no. 2279; HR. Muslim no. 2280; HR. Muslim no. 2281; HR. Muslim no. 2282; Sunan al-Darimi, Jilid 1, Hal. 480"
+    },
+    {
+      "id": "R1a",
+      "form": "quran-name",
+      "outcome": "grounded",
+      "how": "resolved QS. An-Nisa:17 → QS. 4:17",
+      "written": "a yang melakukan keburukan karena kebodohan, kemudian mereka segera bertobat. Merekalah yang Allah terima tobatnya. Allah Maha Mengetahui lagi Mahabijaksana.\" [QS. An-Nisa:17"
+    },
+    {
+      "id": "R1b",
+      "form": "quran-name",
+      "outcome": "grounded",
+      "how": "resolved QS. Al-Ma'idah:88 → QS. 5:88",
+      "written": "َ  \n“Makanlah apa yang telah Allah anugerahkan kepadamu sebagai rezeki yang halal lagi baik, dan bertakwalah kepada Allah yang hanya kepada-Nya kamu beriman.” [QS. Al-Ma'idah:88"
+    },
+    {
+      "id": "R1c",
+      "form": "quran-name",
+      "outcome": "grounded",
+      "how": "resolved QS. Al-Falaq:5 → QS. 113:5",
+      "written": " وحكمه وأقسامه ومراتبه]\n\n**Dalil yang dikutip konteks**\n\n**وَمِنْ شَرِّ حَاسِدٍ اِذَا حَسَدَ ࣖ**\n\n“dan dari kejahatan orang yang dengki apabila dia dengki.”  \n[QS. Al-Falaq:5"
+    },
+    {
+      "id": "R2",
+      "form": "kitab-ambiguity",
+      "outcome": "grounded",
+      "how": "written label ends with a retrieved printed label",
+      "written": " Al Auza’i, Syafi’i, Ahmad, dan Ishaq berkata mencium mengharuskan wudu.\n\n6. **Yang tidak disebut membatalkan wudu menurut Al-Umm.**  \n   Al-Umm, Imam Syafi’i, Jilid 1, Hal. 32"
+    },
+    {
+      "id": "R3a",
+      "form": "wrong-page-kitab",
+      "outcome": "refused",
+      "how": "bare address → current ambiguity rule",
+      "written": "irmidhi no. 74 (Hasan) dengan matn senada.\n\n2. **Segala yang keluar dari qubul/dubur yang merupakan jalan hadats**, seperti urine, tinja, mazi, dan angin.  \n   Jilid 9, Hal. 999"
+    },
+    {
+      "id": "R3c",
+      "form": "unsupported-claim-kitab",
+      "outcome": "refused",
+      "how": "no retrieved printed label ends the written label: ya. menurut al-umm, jilid 9, hal. 999",
+      "written": "Ya. Menurut Al-Umm, Jilid 9, Hal. 999"
+    },
+    {
+      "id": "R3d",
+      "form": "unsupported-claim-hadith",
+      "outcome": "refused",
+      "how": "current gate (no exact branch for this grammar)",
+      "written": "HR. Bukhari no. 88888"
+    },
+    {
+      "id": "R3b",
+      "form": "wrong-page-hadith",
+      "outcome": "refused",
+      "how": "current gate (no exact branch for this grammar)",
+      "written": "ahu ‘anhuma memberikannya kepada orang-orang yang berhak menerimanya dan dia mengeluarkan zakatnya itu sehari atau dua hari sebelum hari Raya ‘Iedul Fithri. **(HR. Bukhari no. 88888"
+    }
+  ]
+}

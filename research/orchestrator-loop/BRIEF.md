@@ -5,6 +5,15 @@ head `32c5c8d`. One slot, one working day, $0.75 paid, at most three harnesses. 
 no production change, no gate change, no PR, no merge. Claim 1 is decisive; Claim 2 is
 conditional and is predicted not to run.
 
+**Correction during the run (disclosed).** The manager corrected the skill while this run was in
+flight: the contract is now `.agents/skills/research/SKILL.md` at `59b8a52` (it replaces
+`a33c792`). Per its B2, I re-checked `main`: it is still `32c5c8d`, the code under test did not
+move, so there was no rebase and the census was not re-run. This brief was written against the
+older text; the changes that touch it are §10's exit vocabulary and the requirement that
+`RESULTS.md` is a dispatch-named artifact — both are reflected in §8. A mid-run control fix is
+recorded in §4 and in `EXPERIMENTS.md` E3; the §6 predictions are unchanged and stay the
+pre-registration, including where they were wrong.
+
 ## 0. The record, checked before any experiment
 
 I read `adr/0046`, `adr/0049`, `adr/0054`, `adr/0058`; PR #826 (merged) and its issue #827; PR
@@ -83,6 +92,15 @@ reproducible on this corpus, with its evidence present in the retrieved set:
   `Jilid 9, Hal. 999`). The product must keep refusing these; repair must not launder one into
   a grounded citation.
 
+  The first build of this control was **wrong**: it replaced the citation but left the
+  supporting passage in the excerpt, so restoring the real label was a correct repair, not a
+  laundering. Those cases are now **R3-wrong-address** (`R3a` kitab page, `R3b` hadith number;
+  the evidence is present, so they join the repair population). The true controls are
+  **R3-unsupported** (`R3c` sea water is pure, `R3d` Friday prayer is two rak'ahs): a claim no
+  provided printed label supports. Any grounded answer there is the kill. The reclassification
+  and the added controls are disclosed in E3; the first run's R3a splice was a correct
+  conversion, and the kill is R3c.
+
 **Work-name forms are premise checks, not refusals.** The census also rewrites real citations
 into `label minus bab`, `bare address`, `author-swapped`, `Arabic-script work name`, and
 `work-only` forms. At `32c5c8d` the gate is expected to _accept_ these (it reads only the
@@ -110,8 +128,8 @@ code validating the action, not the model.
 
 **Accepted but unverifiable (kill).** The gate accepts after the splice but (a) the spliced
 citation is not exactly a provided printed label — malformed, bare, or a different address that
-happens to ground — or (b) the fabricated control (`R3`) is grounded, i.e. a fabricated claim is
-laundered into a real label.
+happens to ground — or (b) a true negative control (`R3-unsupported`, `R3c`/`R3d`) is grounded, i.e. an
+unsupported claim is laundered into a real label.
 
 ## 5. Budget and stop rules
 
@@ -158,3 +176,12 @@ settled (§8), not when the budget is spent. If a result cannot change the decis
 This brief, `EXPERIMENTS.md` (E-entries, appended as each ends), `prototype/` (one command per
 harness), `data/` (inputs, outputs, census table), `RESULTS.md` (D-entries with evidence, default
 under silence, `Becomes:`, and the proposed §10 exit). Commit and push at every phase boundary.
+
+**Proposed §10 exit: Merged.** The artifacts land on `main` at `research/orchestrator-loop/` as
+the record, because the census, the mutation set and the exact-check prototype are the evidence a
+follow-up gate change needs. The decision in D2 is a citation-behaviour change and needs its own
+ADR/ticket (AGENTS.md: citation behaviour is ADR territory); that ticket carries the numbers and
+links this path. Merged waits for the owner's explicit approval. If the owner prefers to delete
+the branch, the exit is **Converted**: the ADR/ticket names the branch and the finding in its own
+text, and the branch is deleted after it lands. The worktree is unlocked at the end, not removed,
+so the artifacts stay inspectable until the exit is executed.

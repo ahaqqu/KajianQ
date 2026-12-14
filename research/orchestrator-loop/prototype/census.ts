@@ -390,7 +390,9 @@ lines.push("# E1 census — kitab citations in the 16 answered stage-0 questions
 lines.push("");
 lines.push(`Answered questions: ${summary.answeredQuestions}`);
 lines.push(`Kitab citations: ${summary.kitabCitations}`);
-lines.push(`With a work name: ${summary.withWorkName}; bare addresses: ${summary.bareAddresses}`);
+lines.push(
+  `With work text immediately before the address: ${summary.withWorkTextImmediatelyBefore}; no immediate work text: ${summary.noImmediateWork}`,
+);
 lines.push(`By form: ${JSON.stringify(summary.byForm)}`);
 lines.push(
   `Page ranges: ${summary.pageRanges}; bab written: ${summary.babWritten}; same-address collisions: ${summary.sameAddressCollisions}`,
