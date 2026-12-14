@@ -121,7 +121,7 @@ export type CitedPassage = { address: string; text: string };
 export function passagesForCitation(
   label: string,
   byLabel: ReadonlyMap<string, readonly string[]>,
-  writtenBefore?: string,
+  writtenBefore: string,
 ): CitedPassage[] {
   const accepted = groundingLabelsFor(label, new Set(byLabel.keys()), writtenBefore);
   if (accepted === null) return [];

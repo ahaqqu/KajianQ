@@ -22,12 +22,14 @@ import type { KitabWorkId } from "./kitab-source";
  * `candidate` is a normalized span (the grammar scan's output); `known` is the
  * retrieved set's normalized labels, built by `knownCitationLabels` — it carries
  * a label's embedded address, and leaves out an address more than one retrieved
- * work claims. `writtenBefore` is the text the draft wrote immediately before
- * the span, read by the work lookup; without it this is the address-only rule
- * (Quran, hadith, and a kitab span whose caller did not pass its context).
+ * work claims. `writtenBefore` is the draft's own text before the span, read by
+ * the work lookup; every caller that decides grounding passes the text its
+ * draft wrote there, so a kitab span is never decided by its address alone. An
+ * address-rule test may pass the empty string, which reads as "no work written"
+ * — never as "skip the work read".
  *
- * **A kitab citation also names a work.** When `writtenBefore` is supplied and
- * the span is a kitab address, the work token ending at the address decides:
+ * **A kitab citation also names a work.** When the span is a kitab address, the
+ * work token ending at the address decides:
  *
  * - one work — the address grounds only to a retrieved label of that work. The
  *   address alone grounds when that work is the one claimant; an address two
@@ -92,9 +94,9 @@ import type { KitabWorkId } from "./kitab-source";
 export function groundingLabelsFor(
   candidate: string,
   known: ReadonlySet<string>,
-  writtenBefore?: string,
+  writtenBefore: string,
 ): readonly string[] | null {
-  if (writtenBefore !== undefined && isKitabAddress(candidate)) {
+  if (isKitabAddress(candidate)) {
     const written = writtenWorkBefore(writtenBefore);
     if (written.kind !== "none") {
       if (written.kind !== "work") return null;

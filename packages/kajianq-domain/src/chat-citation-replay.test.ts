@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { citationCandidatesIn } from "./chat-citation-normalize";
+import { citationSpansIn } from "./chat-citation-normalize";
 import { groundingLabelsFor, normalizeCitationLabel } from "./chat-citation-validator";
 
 /**
@@ -84,9 +84,16 @@ describe("golden-set-v0 replay fixture — the head build's comparison form", ()
           .filter((chunk) => chunk.backed && chunk.label !== null)
           .map((chunk) => normalizeCitationLabel(chunk.label!)),
       );
-      const evidence = citationCandidatesIn(row.answer).filter(
-        (span) => groundingLabelsFor(span, known) !== null,
-      );
+      // The frame walks the answer's spans WITH their position and passes the
+      // draft's own text before each one, so the work read sees the same context
+      // the production gate does. The evidence list is the distinct labels, in
+      // the order the spans appear in the answer.
+      const evidence: string[] = [];
+      for (const span of citationSpansIn(row.answer)) {
+        if (evidence.includes(span.label)) continue;
+        const accepted = groundingLabelsFor(span.label, known, row.answer.slice(0, span.start));
+        if (accepted !== null) evidence.push(span.label);
+      }
       expect(evidence, `${row.questionId}: the frame's labels`).toEqual(row.evidence);
     }
   });
