@@ -21,6 +21,7 @@ import {
   unattestedLabels,
 } from "./chat-reviewer-pregate";
 import { CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
+import { formatKitabCitation } from "./kitab-source";
 import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
@@ -680,6 +681,44 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
       { address: "HR. Bukhari no. 5010", text: "bukhari passage" },
     ]);
     expect(plan?.items[0]?.claim).toContain("HR. Bukhari no. 5010:1");
+  });
+
+  it("carries the passage of the kitab work the draft names, and escalates one it cannot", () => {
+    // The second consumer of the gate's attribution rule: a kitab address two
+    // works print must be screened against the passage of the work the draft
+    // names, never both and never the other one. An unattributed bare address
+    // names no work, so it has nothing to screen and the stage escalates.
+    const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
+    const mudawwana = formatKitabCitation({
+      workId: "mudawwana",
+      volume: 1,
+      page: 32,
+      bab: "الوضوء",
+    });
+    const both = [chunk(alUmm, "al-umm passage"), chunk(mudawwana, "mudawwana passage")];
+    for (const [draft, text] of [
+      [alUmm, "al-umm passage"],
+      [mudawwana, "mudawwana passage"],
+    ] as const) {
+      const plan = planCitationPregate({
+        draft: `Menurut ${draft}, tiga hal membatalkan wudu.`,
+        chunks: both,
+      });
+      expect(plan?.items[0]?.label, draft).toBe("Jilid 1, Hal. 32");
+      expect(plan?.items[0]?.passages, draft).toEqual([{ address: "Jilid 1, Hal. 32", text }]);
+      expect(unattestedLabels(plan?.items ?? []), draft).toEqual([]);
+    }
+    const bare = planCitationPregate({
+      draft: "Menurut Jilid 1, Hal. 32, tiga hal.",
+      chunks: both,
+    });
+    expect(unattestedLabels(bare?.items ?? [])).toEqual(["Jilid 1, Hal. 32"]);
+    // A draft naming a work the retrieval does not carry has no passage either.
+    const wrong = planCitationPregate({
+      draft: `Menurut ${mudawwana}, tiga hal.`,
+      chunks: [chunk(alUmm, "al-umm passage")],
+    });
+    expect(unattestedLabels(wrong?.items ?? [])).toEqual(["Jilid 1, Hal. 32"]);
   });
 });
 

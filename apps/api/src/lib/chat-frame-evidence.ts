@@ -1,9 +1,12 @@
 import type { ChatChain, ChatTraceChunk, Trace, TraceEvent } from "@app/contracts";
 import type { DocChildById, NarratorIdsLookup, RagStore } from "@app/infra";
 import {
-  citationCandidatesIn,
-  groundingLabelsFor,
+  citationClaimsOf,
+  citationSpansIn,
+  citedWorkAt,
+  groundingEvidenceFor,
   knownLabelsByChunk,
+  workTextsOf,
   type StoreBridge,
 } from "@app/kajianq-domain";
 import type { Warn } from "./chat-trace";
@@ -160,9 +163,14 @@ export type CitedRow = { label: string; chunk: DocChildById };
 /**
  * The answer's cited-and-grounded spans, each with the chunk that grounds it:
  * the citation sheet's rows and, one per chunk, the Trace panel's cited
- * sources. The grounding decision is the gate's (`groundingLabelsFor`), so the
+ * sources. The grounding decision is the gate's (`groundingEvidenceFor`), so the
  * panel and the gate cannot disagree; the chunk ids are the trace's own
  * retrieval refs, so a chunk the run never retrieved can never appear.
+ *
+ * A kitab address two retrieved works print is resolved through the **named**
+ * work when the answer attributes it: the span keeps the address the answer
+ * wrote, while the chunk backing it is the named work's printed label — never
+ * the other claimant's. An answer that names no work keeps the gate's refusal.
  *
  * A span keeps the form the answer wrote (`QS. 3:1-2`) while the chunk that
  * backs it is the first retrieved address the gate grounded (the range's head):
@@ -180,24 +188,29 @@ export function citedSourcesOf(input: {
     return [{ id: chunk.id, text: chunk.textAr, metadata: chunk.metadata, chunk }];
   });
   // The gate's own known-label map, so a kitab label's embedded address backs its
-  // row and an address more than one work claims backs none.
+  // row and an address more than one work claims backs a row only when the
+  // answer names one of the claimants.
   const grounded = new Map<string, DocChildById>();
   for (const [label, carrying] of knownLabelsByChunk(chunks)) {
     const first = carrying[0];
     if (first !== undefined) grounded.set(label, first.chunk);
   }
-  const known = new Set(grounded.keys());
+  const { known, workClaims } = citationClaimsOf(chunks);
+  const workTexts = workTextsOf(workClaims);
   const rows: CitedRow[] = [];
-  for (const span of citationCandidatesIn(input.answerText)) {
-    const labels = groundingLabelsFor(span, known);
-    if (labels === null) continue;
+  for (const span of citationSpansIn(input.answerText)) {
+    const cited = citedWorkAt(input.answerText, span.start, workTexts);
+    const accepted = groundingEvidenceFor(span.label, known, { cited, workClaims });
+    if (accepted === null) continue;
     // The citation keeps the span as the answer wrote it, backed by the first
-    // address that grounds it — for a range, its head verse.
-    const chunk = labels
-      .map((label) => grounded.get(label))
+    // carrier that grounds it — for a range, its head verse; for an attributed
+    // kitab address, the named work's printed label.
+    const chunk = accepted
+      .flatMap((entry) => entry.carriers)
+      .map((carrier) => grounded.get(carrier))
       .find((candidate): candidate is DocChildById => candidate !== undefined);
-    if (chunk === undefined || rows.some((row) => row.label === span)) continue;
-    rows.push({ label: span, chunk });
+    if (chunk === undefined || rows.some((row) => row.label === span.label)) continue;
+    rows.push({ label: span.label, chunk });
   }
   return { rows, sources: sourcesOf(rows) };
 }

@@ -141,6 +141,10 @@ _Avoid_: deep research (marketing term), read-all (rejected approach)
 A source reference rendered on an answer (e.g. `QS. 2:255`, `HR. Malik no. 18`), grounded against retrieved chunks and resolved for the UI from the answer's persisted trace — never re-parsed from answer text client-side (ADR-0040). The inline span renders as a chip that opens the passage's Arabic original, translation, grade, and source.
 _Avoid_: reference link (implies a URL), footnote
 
+**Claimant**:
+The work a retrieved citation label names for an address, read from the label's own prefix (`<Work>, <Author>, …`). A claimed address grounds only against its claimants: a draft that names one grounds the address to that work, a draft that names a work which is no claimant refuses, and a draft that names no work refuses when more than one work claims the address (ADR-0074). The name counted is the work text immediately before the address in the draft, never a title searched for elsewhere in the answer.
+_Avoid_: owner (reserved for the human owner), source work (ambiguous with a chunk's work metadata)
+
 **Chat Session**:
 An anonymous user's conversation: a `chat_sessions` row whose turns are `chat_messages` (user question, assistant answer with its answer trace). The client persists the session id locally once the reader has agreed to keep the conversation in the browser, and for the tab only otherwise (ADR-0063); follow-ups append to it, and "new session" starts a clean one (ADR-0017 stakes, ADR-0040 rehydration).
 _Avoid_: chat history (ambiguous with the transcript), thread

@@ -261,21 +261,34 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     expect(validateCitations(answer, chunks.map(asChunk)).grounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
-  it("backs no row for an address two retrieved works print, agreeing with the gate", () => {
-    // The ambiguity rule is the gate's, read through one map: the frame drops the
-    // row the gate refuses, whichever work's full label the answer writes.
+  it("backs the named work, and no row for the bare address, when two works print it", () => {
+    // The gate's attribution rule, read through one decision: a full label names
+    // a claimant, so the frame backs that work's own chunk; the bare address
+    // names no work, so the frame drops the row the gate refuses.
     const alUmm = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء";
     const mudawwana = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
     const chunks = [chunk("k1", alUmm), chunk("k2", mudawwana)];
-    for (const draft of [alUmm, mudawwana, "Jilid 1, Hal. 32"]) {
+    const expected = new Map([
+      [alUmm, "k1"],
+      [mudawwana, "k2"],
+    ]);
+    for (const [draft, backed] of expected) {
       const answer = `Menurut ${draft}, tiga hal membatalkan wudu.`;
       const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
-      expect(frame.citations, draft).toEqual([]);
-      expect(sources, draft).toEqual([]);
-      expect(validateCitations(answer, chunks.map(asChunk)).ungrounded, draft).toEqual([
-        "Jilid 1, Hal. 32",
+      expect(
+        frame.citations.map((c) => c.label),
+        draft,
+      ).toEqual(["Jilid 1, Hal. 32"]);
+      expect(sources, draft).toEqual([
+        { id: backed, label: "Jilid 1, Hal. 32", source: "Sumber Tampilan" },
       ]);
+      expect(validateCitations(answer, chunks.map(asChunk)).ungrounded, draft).toEqual([]);
     }
+    const bare = "Menurut Jilid 1, Hal. 32, tiga hal membatalkan wudu.";
+    const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), bare, chunks);
+    expect(frame.citations).toEqual([]);
+    expect(sources).toEqual([]);
+    expect(validateCitations(bare, chunks.map(asChunk)).ungrounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 });
 

@@ -111,6 +111,8 @@ export { chatSystemPrompt, chatUserPrompt, type ChatLanguage } from "./chat-prom
 export {
   validateCitations,
   citationLabelsOf,
+  citationClaimsOf,
+  citationSpansIn,
   knownCitationLabels,
   knownLabelsByChunk,
   citationCandidatesIn,
@@ -123,7 +125,21 @@ export {
   // for a declared list that cannot be enumerated, which every consumer must
   // refuse.
   groundingLabelsFor,
+  groundingEvidenceFor,
+  // The draft's own work attribution: `citedWorkAt` reads the work text before
+  // a citation span, `workTextsOf` is the vocabulary it reads against, and
+  // `groundingEvidenceFor` returns the accepted label with the carriers a
+  // consumer resolves the passage through — one decision for the gate, the
+  // pre-gate and the frame.
+  citedWorkAt,
+  workTextsOf,
   addressesNamedBy,
+  type CitationAttribution,
+  type CitationClaims,
+  type CitedWork,
+  type GroundingEvidence,
+  type WorkClaims,
+  type WorkText,
 } from "./chat-citation-validator";
 export {
   createKajianQGenerator,

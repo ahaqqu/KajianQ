@@ -8,12 +8,7 @@ import {
   type RunContextService,
 } from "@app/rag-core";
 import type { Stage } from "@app/contracts";
-import {
-  citationClaimsIn,
-  passagesByCitation,
-  passagesForCitation,
-  type CitedPassage,
-} from "./chat-citation-claims";
+import { citationPassagesIn, type CitedPassage } from "./chat-citation-claims";
 import { CITATION_CRITERIA, CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
 
 /**
@@ -116,15 +111,8 @@ export function planCitationPregate(input: {
   draft: string;
   chunks: readonly Chunk[];
 }): { items: readonly CitationPregateItem[]; spec: DecisionSpec } | null {
-  const claims = citationClaimsIn(input.draft);
-  if (claims.length === 0) return null;
-
-  const byLabel = passagesByCitation(input.chunks);
-  const items: CitationPregateItem[] = claims.map((claim) => ({
-    label: claim.label,
-    claim: claim.claim,
-    passages: passagesForCitation(claim.label, byLabel),
-  }));
+  const items = citationPassagesIn(input.draft, input.chunks);
+  if (items.length === 0) return null;
 
   const questions: Record<string, NoulQuestion> = {};
   items.forEach((_, index) => {

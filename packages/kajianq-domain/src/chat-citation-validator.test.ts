@@ -12,6 +12,7 @@ import {
   validateCitations,
 } from "./chat-citation-validator";
 import { CITATION_GRAMMARS } from "./chat-citation-grammar";
+import { formatKitabCitation } from "./kitab-source";
 import { reduceCitationLabel } from "./chat-citation-reduce";
 import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 
@@ -233,8 +234,9 @@ describe("validateCitations — grounded direction", () => {
     ).toEqual([]);
     expect(normalizeCitationLabel("Jilid 1,Hal. 102")).toBe("Jilid 1, Hal. 102");
     expect(
-      validateCitations("Al-Umm, Imam Syafi'i, Jilid 1,Hal. 102", [chunk("Jilid 1, Hal. 102")])
-        .ungrounded,
+      validateCitations("Al-Umm, Imam Syafi'i, Jilid 1,Hal. 102", [
+        chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102"),
+      ]).ungrounded,
     ).toEqual([]);
   });
 
@@ -284,7 +286,7 @@ describe("validateCitations — grounded direction", () => {
     ).toEqual({ grounded: ["QS. 2:255"], ungrounded: [] });
     expect(
       validateCitations("Al-Umm, Imam Syafi'i, jilid 1, hal. 102, Bab nikah", [
-        chunk("Jilid 1, Hal. 102"),
+        chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102"),
       ]),
     ).toEqual({ grounded: ["Jilid 1, Hal. 102"], ungrounded: [] });
   });
@@ -1190,12 +1192,24 @@ describe("validateCitations — grounded direction", () => {
 });
 
 describe("validateCitations — the kitab label the ingester prints", () => {
-  // The label `formatKitabCitation` writes for a real Al-Umm chunk: the work and
-  // author precede the address, and the bab is Arabic prose. The grammar reads
-  // only the address, so the gate has to know the address the label embeds or it
-  // refuses the corpus's own printed reference.
-  const AL_UMM = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء من الغائط والبول والريح";
-  const MUDAWWANA = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
+  // The labels the ingester writes for real Al-Umm and al-Mudawwana chunks: the
+  // work and author precede the address, and the bab is Arabic prose. The
+  // grammar reads only the address, so the gate has to know the address the
+  // label embeds or it refuses the corpus's own printed reference — and it has
+  // to read the work the draft names beside it, or any work's name would pass
+  // on that address.
+  const AL_UMM = formatKitabCitation({
+    workId: "al-umm",
+    volume: 1,
+    page: 32,
+    bab: "الوضوء من الغائط والبول والريح",
+  });
+  const MUDAWWANA = formatKitabCitation({
+    workId: "mudawwana",
+    volume: 1,
+    page: 32,
+    bab: "الوضوء",
+  });
   const ADDRESS = "Jilid 1, Hal. 32";
 
   it("grounds the printed label a draft copies verbatim, bab included", () => {
@@ -1220,16 +1234,23 @@ describe("validateCitations — the kitab label the ingester prints", () => {
     ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
   });
 
-  it("refuses an address two retrieved works embed: it names neither work", () => {
+  it("refuses the bare address two retrieved works embed, and grounds each named work", () => {
     const both = [chunk(AL_UMM), chunk(MUDAWWANA)];
     expect(knownCitationLabels(both)).not.toContain(ADDRESS);
-    // The bare address and either full label all scan to the same span, and it is
-    // the span the gate compares — so naming one work in the prose does not
-    // disambiguate it.
-    for (const draft of [ADDRESS, AL_UMM, MUDAWWANA]) {
-      expect(validateCitations(`Menurut ${draft}, …`, both), draft).toEqual({
-        grounded: [],
-        ungrounded: [ADDRESS],
+    // The bare address names no work: the ambiguity rule refuses it.
+    expect(validateCitations(`Menurut ${ADDRESS}, …`, both)).toEqual({
+      grounded: [],
+      ungrounded: [ADDRESS],
+    });
+    // The same set decides each full label: the draft's own attribution names a
+    // claimant, so the address grounds to that work.
+    for (const [work, draft] of [
+      ["Al-Umm", `Menurut ${AL_UMM}, …`],
+      ["Al-Mudawwana", `Menurut ${MUDAWWANA}, …`],
+    ] as const) {
+      expect(validateCitations(draft, both), work).toEqual({
+        grounded: [ADDRESS],
+        ungrounded: [],
       });
     }
     // Retrieved alone, either label still grounds its own address.
@@ -1241,6 +1262,60 @@ describe("validateCitations — the kitab label the ingester prints", () => {
       grounded: [ADDRESS],
       ungrounded: [],
     });
+  });
+
+  it("refuses a draft that attributes the address to a work the retrieval does not carry", () => {
+    // The reported defect: the address is real, the work named beside it is not
+    // the work that page belongs to, and nothing in the retrieved set backs the
+    // attribution. The address alone must not carry another work's name.
+    const c = chunk(AL_UMM);
+    expect(validateCitations(`Menurut ${MUDAWWANA}, demikian hukumnya.`, [c])).toEqual({
+      grounded: [],
+      ungrounded: [ADDRESS],
+    });
+    // The same draft against the work it names is the honest shape and grounds.
+    expect(
+      validateCitations(`Menurut ${MUDAWWANA}, demikian hukumnya.`, [chunk(MUDAWWANA)]),
+    ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
+    // A work title alone, in the label's own order, is read the same way.
+    expect(validateCitations("Menurut Al-Mudawwana, Jilid 1, Hal. 32, x.", [c])).toEqual({
+      grounded: [],
+      ungrounded: [ADDRESS],
+    });
+  });
+
+  it("refuses a work-shaped prefix no retrieved label and no corpus work carries", () => {
+    // Written in the label's own order but naming no work the gate can attest:
+    // the reading is uncertain, and the fail-closed direction refuses it.
+    const c = chunk(AL_UMM);
+    expect(validateCitations("Menurut Kitab Fulan, Imam Fulan, Jilid 1, Hal. 32, x.", [c])).toEqual(
+      { grounded: [], ungrounded: [ADDRESS] },
+    );
+  });
+
+  it("does not compare the bab a draft writes", () => {
+    // The address a printed label carries is its volume and page; the bab is
+    // descriptive text after it. The work is compared, the bab is not.
+    expect(
+      validateCitations("Menurut Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab karangan, x.", [
+        chunk(AL_UMM),
+      ]),
+    ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
+  });
+
+  it("reads only the work adjoining the address, never one mentioned elsewhere", () => {
+    const both = [chunk(AL_UMM), chunk(MUDAWWANA)];
+    // A work named earlier in the answer does not disambiguate a bare address.
+    expect(
+      validateCitations(`Al-Mudawwana adalah kitab Maliki. Lihat ${ADDRESS} untuk itu.`, both),
+    ).toEqual({ grounded: [], ungrounded: [ADDRESS] });
+    // Nor does it overturn the work named beside the address.
+    expect(
+      validateCitations(
+        `Al-Mudawwana adalah kitab Maliki. Menurut ${AL_UMM}, demikian hukumnya.`,
+        both,
+      ),
+    ).toEqual({ grounded: [ADDRESS], ungrounded: [] });
   });
 
   it("grounds a page of one work whose chunks name two babs", () => {
@@ -1264,23 +1339,24 @@ describe("validateCitations — the kitab label the ingester prints", () => {
     expect(validateCitations(AL_UMM, twice)).toEqual({ grounded: [ADDRESS], ungrounded: [] });
   });
 
-  it("drops a bare printed label once a full label claims its address", () => {
+  it("keeps a bare address refused once a full label claims it, and grounds that named work", () => {
     // A bare address claims itself only while no work prefix claims the same
-    // address. Mixed with a full label the address is two works', and the bare
-    // chunk's own printed form goes with it — the chunk that printed the address
-    // is not a second source that keeps it known.
+    // address. Mixed with a full label the address is two claims, so the bare
+    // draft refuses — while the named work, being one of them, still grounds.
     const bare = chunk(ADDRESS);
     const full = chunk(AL_UMM);
     expect(knownCitationLabels([bare, full])).not.toContain(ADDRESS);
-    for (const draft of [ADDRESS, AL_UMM]) {
-      expect(validateCitations(`Menurut ${draft}, …`, [bare, full]), draft).toEqual({
-        grounded: [],
-        ungrounded: [ADDRESS],
-      });
-    }
+    expect(validateCitations(ADDRESS, [bare, full])).toEqual({
+      grounded: [],
+      ungrounded: [ADDRESS],
+    });
+    expect(validateCitations(AL_UMM, [bare, full])).toEqual({
+      grounded: [ADDRESS],
+      ungrounded: [],
+    });
   });
 
-  it("counts a case-differing prefix as a second work and drops the page", () => {
+  it("counts a case-differing prefix as a second work and drops the bare page", () => {
     // Work identity is the exact normalized prefix text. Two spellings of one
     // work's name that differ only in case are two works to this rule, so the page
     // they share refuses rather than grounding to either — fail-closed, and the
@@ -1301,25 +1377,17 @@ describe("validateCitations — the kitab label the ingester prints", () => {
     });
   });
 
-  it("pins the one-work residual: a draft's work name and bab are not compared (#827)", () => {
-    // Known residual (#827): the scan's candidate is the address alone, so with one
-    // work retrieved a draft that writes another work's name — or an invented bab —
-    // around the real address still grounds. Recognising a work in free prose is a
-    // decision this gate does not make; the row records the behaviour rather than
-    // endorsing it, and `knownCitationLabels`' docstring states the limit.
-    const c = chunk(AL_UMM);
-    for (const draft of [
-      "Menurut Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32",
-      "Menurut Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab karangan, x.",
-    ]) {
-      expect(validateCitations(draft, [c]), draft).toEqual({ grounded: [ADDRESS], ungrounded: [] });
-    }
-  });
-
   it("leaves a hadith-shaped label exactly as it was: the label is already its address", () => {
     const c = chunk("HR. Bukhari no. 573");
     expect(citationLabelsOf(c)).toEqual(["HR. Bukhari no. 573"]);
     expect(validateCitations("Rasulullah bersabda dalam HR. Bukhari no. 573 …", [c])).toEqual({
+      grounded: ["HR. Bukhari no. 573"],
+      ungrounded: [],
+    });
+    // A work text written before a hadith label is not an attribution the
+    // work-prefix rule reads: that rule covers kitab addresses only, so the
+    // hadith verdict is untouched.
+    expect(validateCitations("Menurut Al-Umm, Imam Syafi'i, HR. Bukhari no. 573 …", [c])).toEqual({
       grounded: ["HR. Bukhari no. 573"],
       ungrounded: [],
     });

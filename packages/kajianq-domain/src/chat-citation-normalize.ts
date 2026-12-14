@@ -108,6 +108,21 @@ export function normalizeCitationLabel(label: string): string {
   return canonicalizeCitationSpelling(reduced);
 }
 /**
+ * The comparison form of the text a draft writes **before** a citation span —
+ * the label prefix a work attribution is read from.
+ *
+ * It shares the label's spelling fold (formatting, fullwidth digits, comma and
+ * address-word spacing, the hadith collection fold) but deliberately **never**
+ * reduces to an address: the text may open with an earlier citation
+ * (`QS. 2:255 dan Al-Umm, Imam Syafi'i, `), and the work prefix this read needs
+ * is its suffix. Only the tail noise is stripped, so `Al-Umm, Imam Syafi'i, `
+ * compares as the printed prefix it is.
+ */
+export function normalizeCitationPrefix(text: string): string {
+  const flattened = foldAddressDigits(stripCitationFormatting(text)).replace(/\s+/g, " ").trim();
+  return canonicalizeCitationSpelling(trimCitationTail(flattened));
+}
+/**
  * Every citation-shaped span in the text, normalized and de-duplicated in
  * first-appearance order. Grammar matches inside brackets are found by the
  * same scan (`[QS. 2:255]` matches `\bQS\.`), so no separate bracket rule is

@@ -1,10 +1,11 @@
 import type { Chunk } from "@app/rag-core";
-import { addressesInsideLabel } from "./chat-citation-addresses";
+import { addressesInsideLabel, isKitabAddress } from "./chat-citation-addresses";
 import { normalizeCitationLabel } from "./chat-citation-normalize";
 
 /**
- * The label side of the citation gate: the labels one chunk makes known, and the
- * comparison-form set a retrieved batch makes known.
+ * The label side of the citation gate: the labels one chunk makes known, the
+ * comparison-form set a retrieved batch makes known, and the works that claim
+ * each address a printed label embeds.
  *
  * A printed label is what a reader turns to; the comparison form is the string
  * the citation grammar scans a draft for. For Quran and hadith the two are the
@@ -61,15 +62,33 @@ export function citationLabelsOf(chunk: Chunk): string[] {
 }
 
 /**
- * The comparison-form labels a retrieved set makes known, with any address that
- * names no single work left out.
+ * The retrieved work that claims a comparison-form address, mapped to the
+ * printed labels that carry it: `Jilid 1, Hal. 32` → `Al-Umm, Imam Syafi'i` →
+ * the chunk label(s) printing that work's page.
  *
- * A label is known only while **one** retrieved work claims it. Two chunks from
- * different works can print the same `Jilid N, Hal. M` — the address is the one
- * string they share — and a draft writing that address names neither work:
+ * A key with **no** works is the bare kitab address: a printed label that is
+ * the address itself makes the form a kitab address a draft may cite, but names
+ * no work the gate could verify an attribution against.
+ */
+export type WorkClaims = ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>;
+
+/** What a retrieved batch claims: the labels known without an attribution, and
+ * the works behind each address a printed kitab label embeds. */
+export interface CitationClaims {
+  readonly known: ReadonlySet<string>;
+  readonly workClaims: WorkClaims;
+}
+
+/**
+ * The claims a retrieved set makes, read once for the gate, its label map and
+ * the frame.
+ *
+ * A label is **known** only while one retrieved source claims it. Two chunks
+ * from different works can print the same `Jilid N, Hal. M` — the address is the
+ * one string they share — and a draft writing that address names no work:
  * grounding it would let one work's passage answer under the other's page. The
- * address is therefore not in the set, and the gate refuses it like any address
- * no retrieved chunk carries.
+ * address is therefore not in `known`, and the gate refuses it like any address
+ * no retrieved chunk carries. An address with exactly one claimant is known.
  *
  * The work is the label text the grammar read the address after
  * (`Al-Umm, Imam Syafi'i, `), never a second pattern. It is counted instead of
@@ -85,30 +104,51 @@ export function citationLabelsOf(chunk: Chunk): string[] {
  * work prefix claims the same address, at which point the address is ambiguous
  * and the bare label's own printed form is dropped with it.
  *
- * **Known residual (#827).** Only the address is compared. With one work
- * retrieved, a draft that writes another work's name, or an invented bab,
- * around the real address still grounds: recognising a work in free prose is a
- * decision the gate does not make, so nothing here attests the work or the bab
- * a draft writes.
+ * What the set cannot decide is the **work a draft itself names**: the draft's
+ * attribution is free prose, and `chat-citation-work` reads it beside these
+ * claims. A named claimant grounds the address to that work; a named work no
+ * retrieved label carries refuses. The bab the draft writes is not compared —
+ * the address a label carries is its volume and page, and the bab is
+ * descriptive text after it.
  */
-export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
+export function citationClaimsOf(chunks: readonly Chunk[]): CitationClaims {
   const claims = new Map<string, Set<string>>();
+  const workClaims = new Map<string, Map<string, readonly string[]>>();
   const claim = (label: string, source: string) => {
     const sources = claims.get(label) ?? new Set<string>();
     sources.add(source);
     claims.set(label, sources);
+  };
+  const claimWork = (address: string, work: string, label: string) => {
+    const byWork = new Map(workClaims.get(address) ?? []);
+    const carrying = byWork.get(work) ?? [];
+    if (!carrying.includes(label)) byWork.set(work, [...carrying, label]);
+    workClaims.set(address, byWork);
   };
   for (const chunk of chunks) {
     for (const source of sourceCitationLabelsOf(chunk)) {
       const knownSource = normalizeCitationLabel(source);
       if (knownSource === "") continue;
       claim(knownSource, knownSource);
-      for (const { address, prefix } of addressesInsideLabel(source)) {
+      const embedded = addressesInsideLabel(source);
+      if (embedded.length === 0) {
+        // A kitab label that is the bare address names no work, but it is still
+        // the form a draft may attribute — the gate needs to know the address
+        // is one before it can refuse the attribution.
+        if (isKitabAddress(knownSource) && !workClaims.has(knownSource)) {
+          workClaims.set(knownSource, new Map());
+        }
+        continue;
+      }
+      for (const { address, prefix } of embedded) {
         const knownAddress = normalizeCitationLabel(address);
         if (knownAddress === "" || knownAddress === knownSource) continue;
+        const work = normalizeCitationLabel(prefix);
         // A label with no work text before its address claims the address as
         // itself, so two such labels stay two claims rather than collapsing.
-        claim(knownAddress, normalizeCitationLabel(prefix) || knownSource);
+        claim(knownAddress, work || knownSource);
+        if (work !== "") claimWork(knownAddress, work, knownSource);
+        else if (!workClaims.has(knownAddress)) workClaims.set(knownAddress, new Map());
       }
     }
   }
@@ -116,7 +156,15 @@ export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
   for (const [label, sources] of claims) {
     if (sources.size === 1) known.add(label);
   }
-  return known;
+  return { known, workClaims };
+}
+
+/**
+ * The comparison-form labels a retrieved set makes known, with any address that
+ * names no single work left out — the set half of {@link citationClaimsOf}.
+ */
+export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
+  return new Set(citationClaimsOf(chunks).known);
 }
 
 /**

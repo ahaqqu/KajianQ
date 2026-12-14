@@ -7,10 +7,14 @@ import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 import {
   citationCandidatesIn,
+  citationClaimsOf,
   citationLabelsOf,
+  citationSpansIn,
+  citedWorkAt,
   groundingLabelsFor,
   normalizeCitationLabel,
   validateCitations,
+  workTextsOf,
 } from "./chat-citation-validator";
 
 /**
@@ -282,14 +286,17 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
       },
     ];
     for (const shape of shapes) {
-      const known = new Set(
-        shape.chunks.flatMap((one) => citationLabelsOf(one)).map(normalizeCitationLabel),
-      );
+      // The oracle is the gate's own inputs: the claim index, the draft's work
+      // attribution read at each span, and the rule applied to both — so a
+      // consumer that decided an attributed kitab address differently reddens.
+      const { known, workClaims } = citationClaimsOf(shape.chunks);
+      const workTexts = workTextsOf(workClaims);
       const expectedGrounded = new Set<string>();
       const expectedUngrounded: string[] = [];
-      for (const span of citationCandidatesIn(shape.answer)) {
-        const accepted = groundingLabelsFor(span, known);
-        if (accepted === null) expectedUngrounded.push(span);
+      for (const span of citationSpansIn(shape.answer)) {
+        const cited = citedWorkAt(shape.answer, span.start, workTexts);
+        const accepted = groundingLabelsFor(span.label, known, { cited, workClaims });
+        if (accepted === null) expectedUngrounded.push(span.label);
         else for (const label of accepted) expectedGrounded.add(label);
       }
       const gate = validateCitations(shape.answer, shape.chunks);
@@ -332,7 +339,7 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
       {
         name: "kitab",
         answer: "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102.",
-        chunks: [chunk("Jilid 1, Hal. 102")],
+        chunks: [chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102")],
         grounded: ["Jilid 1, Hal. 102"],
       },
     ];
@@ -363,6 +370,11 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
         name: "shorter than the retrieved label",
         answer: "Hadits HR. Bukhari no. 5010.",
         chunks: [chunk("HR. Bukhari no. 50102")],
+      },
+      {
+        name: "kitab attributed to another work",
+        answer: "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 102.",
+        chunks: [chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102")],
       },
     ];
     for (const row of fabricated) {

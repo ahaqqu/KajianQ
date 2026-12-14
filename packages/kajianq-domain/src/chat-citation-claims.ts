@@ -9,7 +9,15 @@
  * both functions read the citation scan `chat-citation-validator` owns.
  */
 import type { Chunk } from "@app/rag-core";
-import { citationSpansIn, groundingLabelsFor, knownLabelsByChunk } from "./chat-citation-validator";
+import {
+  citationClaimsOf,
+  citationSpansIn,
+  groundingEvidenceFor,
+  knownLabelsByChunk,
+  workTextsOf,
+  type CitationAttribution,
+} from "./chat-citation-validator";
+import { citedWorkAt } from "./chat-citation-work";
 
 /**
  * The draft's claim spans: sentences and lines, with every citation span
@@ -53,16 +61,21 @@ export function claimForCitation(
 
 /**
  * Every citation of a draft with the claim span it sits in — the pre-gate's items
- * before their passages are joined. A citation whose claim no span matches (the
- * span partition is the draft's own sentences, so this is the degenerate case, not
- * the ordinary one) is claimed by the whole draft: the vendor judges it against the
- * widest honest reading of what the answer asserted rather than against nothing.
+ * before their passages are joined — and the span's start offset, which is what
+ * the draft's own work attribution is read from. A citation whose claim no span
+ * matches (the span partition is the draft's own sentences, so this is the
+ * degenerate case, not the ordinary one) is claimed by the whole draft: the
+ * vendor judges it against the widest honest reading of what the answer asserted
+ * rather than against nothing.
  */
-export function citationClaimsIn(draft: string): readonly { label: string; claim: string }[] {
+export function citationClaimsIn(
+  draft: string,
+): readonly { label: string; claim: string; start: number }[] {
   const spans = claimSpansIn(draft);
   return citationSpansIn(draft).map((citation) => ({
     label: citation.label,
     claim: claimForCitation(spans, citation.label) ?? draft.trim(),
+    start: citation.start,
   }));
 }
 
@@ -96,16 +109,18 @@ export type CitedPassage = { address: string; text: string };
 
 /**
  * Every passage one **citation's** label stands on, each with its address, read
- * through the gate's own grounding rule ({@link groundingLabelsFor}) — the rule
- * that accepted the citation, so the pre-gate judges the claim against exactly
- * the text the gate attested.
+ * through the gate's own grounding decision ({@link groundingEvidenceFor}) — the
+ * rule that accepted the citation, so the pre-gate judges the claim against
+ * exactly the text the gate attested.
  *
  * A label is not always one retrieved label. A citation that **declares a list of
  * addresses** — the Quran range, of any width (ADR-0049) — stands on the passage
  * of every address it names, in the order the grammar names them, each address's
  * passages in context order; a label grounded by the extension rule stands on the
- * passage of the label it extends. Each entry keeps the address it came from, so
- * the judgment weighs the text of every declared address on its own.
+ * passage of the label it extends. A kitab address the draft attributes to one of
+ * its claimant works stands on that work's printed label, never the other
+ * claimant's. Each entry keeps the address it came from, so the judgment weighs
+ * the text of every declared address on its own.
  *
  * `[]` is the one other state, and it means "the citation cannot be attested as
  * written": a declared address carries no usable text, so nothing grounds the
@@ -118,22 +133,56 @@ export type CitedPassage = { address: string; text: string };
 export function passagesForCitation(
   label: string,
   byLabel: ReadonlyMap<string, readonly string[]>,
+  attribution?: CitationAttribution,
 ): CitedPassage[] {
-  const accepted = groundingLabelsFor(label, new Set(byLabel.keys()));
+  const accepted = groundingEvidenceFor(label, new Set(byLabel.keys()), attribution);
   if (accepted === null) return [];
   const passages: CitedPassage[] = [];
-  for (const address of accepted) {
-    const texts = (byLabel.get(address) ?? []).filter((text) => text.trim() !== "");
+  for (const entry of accepted) {
+    const texts = entry.carriers.flatMap((carrier) =>
+      (byLabel.get(carrier) ?? []).filter((text) => text.trim() !== ""),
+    );
     // The citation stands on every address it declares: one address with no
     // usable text leaves it unattested as a whole, and screening the survivors
     // would record a partial judgment as a full one.
     if (texts.length === 0) return [];
     for (const text of texts) {
-      if (passages.some((passage) => passage.address === address && passage.text === text)) {
+      if (passages.some((passage) => passage.address === entry.label && passage.text === text)) {
         continue;
       }
-      passages.push({ address, text });
+      passages.push({ address: entry.label, text });
     }
   }
   return passages;
+}
+
+/**
+ * Every citation of a draft with the claim span it sits in and the passages it
+ * stands on — the pre-gate's items in draft order, read in one pass through the
+ * gate's attribution rule.
+ *
+ * The draft's own work name is read here, beside the retrieved claims, so a
+ * kitab citation the draft attributes to one of its claimant works is screened
+ * against **that work's** passage. A bare address two works claim, or a citation
+ * naming a work no retrieved label carries, has no passage set and is reported
+ * as unattested — the pre-gate escalates rather than screening an attribution it
+ * cannot attest.
+ */
+export function citationPassagesIn(
+  draft: string,
+  chunks: readonly Chunk[],
+): readonly { label: string; claim: string; passages: CitedPassage[] }[] {
+  const claims = citationClaimsIn(draft);
+  if (claims.length === 0) return [];
+  const { workClaims } = citationClaimsOf(chunks);
+  const workTexts = workTextsOf(workClaims);
+  const byLabel = passagesByCitation(chunks);
+  return claims.map((citation) => ({
+    label: citation.label,
+    claim: citation.claim,
+    passages: passagesForCitation(citation.label, byLabel, {
+      cited: citedWorkAt(draft, citation.start, workTexts),
+      workClaims,
+    }),
+  }));
 }

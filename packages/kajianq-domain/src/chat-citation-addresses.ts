@@ -8,7 +8,7 @@
  * domain pack, its public surface re-exported from the domain barrel through
  * `chat-citation-validator`).
  */
-import { CITATION_GRAMMARS, type CitationGrammar } from "./chat-citation-grammar";
+import { CITATION_GRAMMARS, KITAB_GRAMMAR, type CitationGrammar } from "./chat-citation-grammar";
 
 function grammarAtStart(
   label: string,
@@ -131,4 +131,24 @@ export function addressesInsideLabel(label: string): readonly LabelAddress[] {
     }
   }
   return addresses;
+}
+
+/**
+ * Whether the whole label is the **kitab address form** — the string a printed
+ * kitab label embeds and a draft may cite bare.
+ *
+ * The kitab address is the one form a work claim hangs on: a label that is
+ * itself the bare address (`Jilid 1, Hal. 32`) claims no work, but a draft
+ * writing a work name before that address still names a work, and the gate has
+ * to know which addresses that rule applies to or a draft could attribute a
+ * bare address to any work it likes. The Quran and hadith labels are their own
+ * address forms and have no work prefix to read; they answer `false` here.
+ *
+ * The whole match is required, not only a match at the start: a label with a
+ * bab after the address (`Jilid 1, Hal. 32, Bab …`) is read through
+ * {@link addressesInsideLabel}, never through this predicate.
+ */
+export function isKitabAddress(label: string): boolean {
+  const match = KITAB_GRAMMAR.pattern().exec(label);
+  return match?.index === 0 && KITAB_GRAMMAR.addressOf(match) === label;
 }

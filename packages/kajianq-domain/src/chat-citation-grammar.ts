@@ -236,6 +236,17 @@ export function rewriteHadithCollections(
   return cursor === 0 ? text : rewritten + text.slice(cursor);
 }
 
+// Kitab (SPECS §2.1): `Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102, Bab …`.
+// The match IS the address; the work and author precede it, so a printed label
+// never equals the span a draft copies — `citationLabelsOf` carries the address
+// beside the label, and `knownCitationLabels` leaves it out when two works embed
+// the same one. Exported so the label side can ask whether a candidate is this
+// grammar's whole address — the form a printed label embeds and a draft cites bare.
+export const KITAB_GRAMMAR: CitationGrammar = {
+  pattern: () => /\bJilid\s+\p{Nd}+\s*,\s*Hal\.\s*\p{Nd}+/giu,
+  addressOf: (match) => match[0],
+};
+
 export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
   // Quran: `QS. 2:255` / `Q.S. 2:255` (both dotted spellings Indonesian prose
   // uses) or `QS. Al-Baqarah:255` (surah numeric or named). The marker closes
@@ -284,13 +295,5 @@ export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
   // Hadith — declared above with its collection slot, which {@link
   // rewriteHadithCollections} reads.
   HADITH_GRAMMAR,
-  // Kitab (SPECS §2.1): `Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102, Bab …`.
-  // The match IS the address; the work and author the label carries precede it,
-  // so a printed label never equals the span a draft copies — `citationLabelsOf`
-  // carries the address beside the label, and `knownCitationLabels` leaves it
-  // out when two retrieved works embed the same one.
-  {
-    pattern: () => /\bJilid\s+\p{Nd}+\s*,\s*Hal\.\s*\p{Nd}+/giu,
-    addressOf: (match) => match[0],
-  },
+  KITAB_GRAMMAR,
 ];
