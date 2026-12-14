@@ -12,7 +12,7 @@ import {
 import { DEFAULT_REFUSALS } from "../../packages/kajianq-domain/src/chat-reviewer";
 import { QUOTE_EQUIVALENCES } from "../../packages/kajianq-domain/src/chat-quote-equivalences";
 import {
-  addressesNamedBy,
+  addressesNamedByLabel,
   citationCandidatesIn,
   normalizeCitationLabel,
 } from "../../packages/kajianq-domain/src/index";
@@ -68,7 +68,7 @@ describe("CITATION_GRAMMAR (shared staging harness)", () => {
   it("injects the domain pack's own functions, the naming declaration included", () => {
     expect(CITATION_GRAMMAR.normalizeLabel).toBe(normalizeCitationLabel);
     expect(CITATION_GRAMMAR.labelsInText).toBe(citationCandidatesIn);
-    expect(CITATION_GRAMMAR.addressesNamedBy).toBe(addressesNamedBy);
+    expect(CITATION_GRAMMAR.addressesNamedBy).toBe(addressesNamedByLabel);
   });
 
   it("passes the engine's grammar entry, which refuses the same object without it", () => {
@@ -96,6 +96,29 @@ describe("CITATION_GRAMMAR (shared staging harness)", () => {
 
   it("names a range's whole address list through the real domain declaration", () => {
     expect(CITATION_GRAMMAR.addressesNamedBy("QS. 2:255-256")).toEqual(["QS. 2:255", "QS. 2:256"]);
+  });
+
+  it("reads a printed label as the address it embeds, so the no-frame path credits it", () => {
+    // The gate accepts a work's printed label when a draft names that work; a
+    // trace with no citations frame compares that accepted label with the
+    // answer's evidence, so the injected declaration answers with the address
+    // inside the label. Without this read the whole label is the evidence and a
+    // required address scores 0 with no frame.
+    const printed = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
+    expect(CITATION_GRAMMAR.addressesNamedBy(printed)).toEqual(["Jilid 1, Hal. 32"]);
+    const events = [
+      {
+        kind: "review",
+        stage: "reviewer",
+        detail: { verdict: "{}", grounded: [printed] },
+      },
+    ];
+    expect(
+      citationValidity(["Jilid 1, Hal. 32"], `Menurut ${printed}, tiga hal membatalkan wudu.`, {
+        events,
+        grammar: CITATION_GRAMMAR,
+      }),
+    ).toBe(1);
   });
 
   it("scores a grounded range 1 on the frame, events and text paths", () => {

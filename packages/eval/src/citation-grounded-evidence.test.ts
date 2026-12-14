@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Chunk } from "@app/rag-core";
 import {
-  addressesNamedBy,
+  addressesNamedByLabel,
   citationCandidatesIn,
   normalizeCitationLabel,
   validateCitations,
@@ -28,7 +28,9 @@ import type { CitationGrammar, TraceEventLike } from "./harness-types";
 const GRAMMAR: CitationGrammar = {
   normalizeLabel: normalizeCitationLabel,
   labelsInText: citationCandidatesIn,
-  addressesNamedBy,
+  // The comparison-form read: a printed label names the address it embeds, so a
+  // trace with no citations frame credits a required address the gate accepted.
+  addressesNamedBy: addressesNamedByLabel,
 };
 
 function chunk(label: string): Chunk {
@@ -113,11 +115,27 @@ const ROWS: readonly Row[] = [
     present: ["QS. 3:1", "QS. 3:2"],
   },
   {
-    name: "work-and-page address",
+    // A bare page address: the full printed label's work-and-page shape is the
+    // domain pack's case, because the engine boundary cannot name the producer
+    // that formats it.
+    name: "bare page address",
     answer: "Lihat Jilid 1, Hal. 102.",
     chunks: [chunk("Jilid 1, Hal. 102")],
     required: ["Jilid 1, Hal. 102"],
     present: ["Jilid 1, Hal. 102"],
+  },
+  {
+    // One address two works print: the draft names one of them, so the gate
+    // accepts that work's printed label. The no-frame path must still credit the
+    // address inside it — the label is the work's, the evidence is its page.
+    name: "address two named works print",
+    answer: "Menurut Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, tiga hal membatalkan wudu.",
+    chunks: [
+      chunk("Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء"),
+      chunk("Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء"),
+    ],
+    required: ["Jilid 1, Hal. 32"],
+    present: ["Jilid 1, Hal. 32"],
   },
   {
     name: "measured substring",

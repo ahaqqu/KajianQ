@@ -14,7 +14,11 @@ import { groundingLabelsFor } from "./chat-citation-grounding";
 // `chat-citation-labels`, the label side the comparison form is built from.
 // `groundingLabelsFor` lives in `chat-citation-grounding`, the one owner of the
 // decision this surface exposes.
-export { addressesNamedBy, declaresAddressList } from "./chat-citation-addresses";
+export {
+  addressesNamedBy,
+  addressesNamedByLabel,
+  declaresAddressList,
+} from "./chat-citation-addresses";
 export {
   citationCandidatesIn,
   citationSpansIn,

@@ -125,6 +125,10 @@ export {
   // refuse.
   groundingLabelsFor,
   addressesNamedBy,
+  // The same declaration through the comparison form: the eval's injected
+  // grammar reads what a label names as a SET, so a printed label answers with
+  // the address it embeds instead of its whole text.
+  addressesNamedByLabel,
 } from "./chat-citation-validator";
 export {
   createKajianQGenerator,
