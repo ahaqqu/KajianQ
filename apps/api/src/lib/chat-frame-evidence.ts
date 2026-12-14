@@ -2,10 +2,8 @@ import type { ChatChain, ChatTraceChunk, Trace, TraceEvent } from "@app/contract
 import type { DocChildById, NarratorIdsLookup, RagStore } from "@app/infra";
 import {
   citationCandidatesIn,
-  citationLabelsOf,
   groundingLabelsFor,
-  knownCitationLabels,
-  normalizeCitationLabel,
+  knownLabelsByChunk,
   type StoreBridge,
 } from "@app/kajianq-domain";
 import type { Warn } from "./chat-trace";
@@ -181,15 +179,12 @@ export function citedSourcesOf(input: {
     if (!chunk || chunk.textAr.trim() === "") return [];
     return [{ id: chunk.id, text: chunk.textAr, metadata: chunk.metadata, chunk }];
   });
-  // The gate's own known set, so a kitab label's embedded address backs its row
-  // and an address more than one label claims backs none.
-  const knownLabels = knownCitationLabels(chunks);
+  // The gate's own known-label map, so a kitab label's embedded address backs its
+  // row and an address more than one work claims backs none.
   const grounded = new Map<string, DocChildById>();
-  for (const { id, text, metadata, chunk } of chunks) {
-    for (const label of citationLabelsOf({ id, text, metadata }).map(normalizeCitationLabel)) {
-      if (label === "" || !knownLabels.has(label)) continue;
-      if (!grounded.has(label)) grounded.set(label, chunk);
-    }
+  for (const [label, carrying] of knownLabelsByChunk(chunks)) {
+    const first = carrying[0];
+    if (first !== undefined) grounded.set(label, first.chunk);
   }
   const known = new Set(grounded.keys());
   const rows: CitedRow[] = [];

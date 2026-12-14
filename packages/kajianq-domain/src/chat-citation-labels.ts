@@ -77,8 +77,19 @@ export function citationLabelsOf(chunk: Chunk): string[] {
  * chapters, so two labels of ONE work that differ only in the bab they name are
  * one claim, and the page still grounds. Claiming is counted by work, not by
  * occurrence either — the same work's page carried by two chunks is one claim.
- * A chunk's own label claims itself, so a directly retrieved label stays known
- * exactly as it was.
+ *
+ * A work is identified by its **exact normalized prefix text**, and by nothing
+ * else: a prefix that differs even in case is a second work, and the page it
+ * shares is dropped. A bare `<Jilid N, Hal. M>` label claims itself, so an
+ * address with no work text before it is known on its own — but only until a
+ * work prefix claims the same address, at which point the address is ambiguous
+ * and the bare label's own printed form is dropped with it.
+ *
+ * **Known residual (#827).** Only the address is compared. With one work
+ * retrieved, a draft that writes another work's name, or an invented bab,
+ * around the real address still grounds: recognising a work in free prose is a
+ * decision the gate does not make, so nothing here attests the work or the bab
+ * a draft writes.
  */
 export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
   const claims = new Map<string, Set<string>>();
@@ -106,4 +117,32 @@ export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
     if (sources.size === 1) known.add(label);
   }
   return known;
+}
+
+/**
+ * The known labels of a retrieved set, each mapped to the chunks carrying it in
+ * retrieval order — the **one** owner of the rule that only a known label may
+ * back a consumer's row.
+ *
+ * {@link knownCitationLabels} decides which labels are known; this reads that
+ * set the way every consumer needs it, because a consumer holding the chunks
+ * needs the chunk behind a label, or its text — not the label alone. A label
+ * the set left out resolves to nothing here rather than to the chunk that
+ * happens to print it, so the two consumers of this map cannot disagree about
+ * an address the gate refuses — reading {@link citationLabelsOf} directly and
+ * filtering is how that rule gets a second, divergent copy.
+ */
+export function knownLabelsByChunk<T extends Chunk>(chunks: readonly T[]): Map<string, T[]> {
+  const known = knownCitationLabels(chunks);
+  const byLabel = new Map<string, T[]>();
+  for (const chunk of chunks) {
+    for (const label of citationLabelsOf(chunk)) {
+      const normalized = normalizeCitationLabel(label);
+      if (normalized === "" || !known.has(normalized)) continue;
+      const carrying = byLabel.get(normalized) ?? [];
+      if (!carrying.includes(chunk)) carrying.push(chunk);
+      byLabel.set(normalized, carrying);
+    }
+  }
+  return byLabel;
 }

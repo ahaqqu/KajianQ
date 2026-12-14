@@ -112,6 +112,7 @@ export {
   validateCitations,
   citationLabelsOf,
   knownCitationLabels,
+  knownLabelsByChunk,
   citationCandidatesIn,
   normalizeCitationLabel,
   // The per-address rule's two public halves: `groundingLabelsFor` is what the

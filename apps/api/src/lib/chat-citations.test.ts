@@ -247,6 +247,36 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     const { sources } = withSources(traceWithChunks(["c1"]), "Dalilnya QS. 3:1.", chunks);
     expect(sources).toEqual([{ id: "c1", label: "QS. 3:1" }]);
   });
+
+  it("backs the embedded address of a chunk's full printed kitab label", () => {
+    // The chunk prints `<Work>, <Author>, Jilid N, Hal. M, Bab …` while the answer
+    // cites the address inside it. The frame reads the same known-label map the
+    // gate grounds on, so the row resolves to the chunk that printed the label.
+    const label = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء";
+    const chunks = [chunk("k1", label)];
+    const answer = `Menurut ${label}, tiga hal membatalkan wudu.`;
+    const { frame, sources } = withSources(traceWithChunks(["k1"]), answer, chunks);
+    expect(frame.citations.map((c) => c.label)).toEqual(["Jilid 1, Hal. 32"]);
+    expect(sources).toEqual([{ id: "k1", label: "Jilid 1, Hal. 32", source: "Sumber Tampilan" }]);
+    expect(validateCitations(answer, chunks.map(asChunk)).grounded).toEqual(["Jilid 1, Hal. 32"]);
+  });
+
+  it("backs no row for an address two retrieved works print, agreeing with the gate", () => {
+    // The ambiguity rule is the gate's, read through one map: the frame drops the
+    // row the gate refuses, whichever work's full label the answer writes.
+    const alUmm = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء";
+    const mudawwana = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
+    const chunks = [chunk("k1", alUmm), chunk("k2", mudawwana)];
+    for (const draft of [alUmm, mudawwana, "Jilid 1, Hal. 32"]) {
+      const answer = `Menurut ${draft}, tiga hal membatalkan wudu.`;
+      const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
+      expect(frame.citations, draft).toEqual([]);
+      expect(sources, draft).toEqual([]);
+      expect(validateCitations(answer, chunks.map(asChunk)).ungrounded, draft).toEqual([
+        "Jilid 1, Hal. 32",
+      ]);
+    }
+  });
 });
 
 describe("traceChunkIds", () => {

@@ -1,6 +1,6 @@
 import type { Chunk } from "@app/rag-core";
 import { addressesNamedBy, declaresAddressList } from "./chat-citation-addresses";
-import { citationLabelsOf, knownCitationLabels } from "./chat-citation-labels";
+import { citationLabelsOf, knownCitationLabels, knownLabelsByChunk } from "./chat-citation-labels";
 import {
   citationCandidatesIn,
   citationSpansIn,
@@ -14,9 +14,9 @@ import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 // path. `addressesNamedBy` joins them because it IS the comparison form's other
 // half: the addresses a citation names are what the per-address rule compares,
 // and the eval's injected grammar reads the same declaration rather than a
-// second implementation of the range's semantics. `citationLabelsOf` and
-// `knownCitationLabels` join them from `chat-citation-labels`, the label side the
-// comparison form is built from.
+// second implementation of the range's semantics. `citationLabelsOf`,
+// `knownCitationLabels` and `knownLabelsByChunk` join them from
+// `chat-citation-labels`, the label side the comparison form is built from.
 export {
   addressesNamedBy,
   citationCandidatesIn,
@@ -24,6 +24,7 @@ export {
   citationSpansIn,
   declaresAddressList,
   knownCitationLabels,
+  knownLabelsByChunk,
   normalizeCitationLabel,
 };
 
