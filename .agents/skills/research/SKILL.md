@@ -1,6 +1,6 @@
 ---
 name: research
-description: Deep research before code when the mechanism is unknown — a bug that survived two fixes, a technology the repo has never used, or a design choice that needs evidence rather than opinion. Carries the falsifiable brief, the reported-versus-measured rule, prototype harnesses that prove themselves before they are believed, the experiment log with stable IDs, and the decision brief that ends research. Reach for it when an implementer has failed twice on the same symptom, when a decision needs a number nobody has measured, or when no one can state the failure's mechanism.
+description: Deep research before code when the mechanism is unknown — a bug that survived two fixes, a technology the repo has never used, a design choice that needs evidence rather than opinion — and for side research that runs beside shipping work without blocking it. Carries the record check, the falsifiable brief, the three evidence streams, harnesses that prove themselves, pre-registered predictions, the experiment log, the stop rule, the decision brief and the branch exit.
 source: project
 ---
 
@@ -13,6 +13,26 @@ investigation that ends in a decision the manager can take.
 
 The `researcher` role (`.agents/roles/researcher.md`) runs it. The manager dispatches it when the
 mechanism or the evidence is missing; the researcher never ships production code.
+
+## 0. Check the record before you buy an experiment
+
+The repository is its own literature: ADRs, closed tickets with the probes that closed them, review
+threads, and earlier `research/` branches. Twenty minutes here saves a day of measurement, and it
+stops you re-litigating a decision the record already made.
+
+Three outcomes, and only one of them starts experiments:
+
+- **Settled** — an ADR, a trace, or a prior experiment already answers it. Cite it, write one
+  paragraph, stop. Research that repeats a settled measurement is the most expensive kind of no-op.
+- **Partly settled** — the record fixes part of the answer. Narrow the claim to the open part; a
+  claim that restates the settled part will be refuted by work that already exists.
+- **Open** — nobody has measured it. Say so, and name what you searched.
+
+The record includes our own research branches, and they rot: three sat on this repo unmerged and
+unclosed, holding findings nobody could find, before §10 existed to end them.
+
+**Done when** the brief opens with one paragraph: what the record already says, what you searched,
+and which of the three outcomes applies.
 
 ## 1. Write the brief before you search
 
@@ -39,28 +59,48 @@ file, the log's file, the prototype directory and, for a bug, where the failing 
 skill does not choose them — it cannot invent repository structure, and two researchers left to
 their own layout produce two branches the manager cannot read. If no paths are named, do not start:
 ask the manager for them, because an artifact the dispatch never located is unpublished work, and
-unpublished artifacts are lost work. Commit the brief before the first
-experiment and append to the log as each experiment ends; a result that lives only in the final
-report is not retrievable next month.
+unpublished artifacts are lost work.
 
-## 2. Separate what is reported from what you measured
+**Done when** the brief is committed at that path, before the first experiment.
 
-Two streams feed a research answer, and they carry different weight:
+## 2. Measure the distribution before you build
+
+The first measurement is a census of the failure in the real system — the actual answers, the
+actual corpus, the forms that actually occur — not a prototype and not a fixture. A prototype
+aimed at a failure that never happens measures a hypothetical, and the tidy table it returns will
+read as evidence.
+
+The census decides which experiment is worth building. A failure that appears in every sample and
+one that appears in none call for opposite designs, and the difference between them is a count you
+can take in an hour.
+
+**Done when** a table over real output exists, the failure is counted and classified by form, and
+the harness of §4 reproduces both a known-good and a known-bad case from it.
+
+## 3. Separate the three streams
+
+Three streams feed a research answer, and they carry different weight:
 
 - **Reported** — papers, vendor documentation, an open-source implementation's source, a forum
-  thread. It tells you what to try and what has failed for others. It is a lead, never a verdict.
+  thread. It tells you what to try and what has failed for others. A lead, never a verdict.
 - **Measured** — a number produced by a harness you ran, on the corpus this repo actually serves.
+- **Recorded** — what this repo already observed: traces, logs, closed tickets with their probes,
+  earlier experiment logs. Evidence about our system, but not a fresh measurement, and it carries
+  the conditions under which it was taken.
 
-Label every claim with its stream in the write-up. A citation that transfers poorly is worse than
-no citation: technique papers report on English, general-domain, well-formed text, and a corpus of
-classical Arabic with isnads is a different distribution. Record what the source measured, on what
-data, and whether that data resembles ours; "the paper says so" is not evidence for a decision.
+Label every claim with its stream. A citation that transfers poorly is worse than no citation:
+technique papers report on English, general-domain, well-formed text, and a corpus of classical
+Arabic with isnads is a different distribution. Record what the source measured, on what data, and
+whether that data resembles ours; "the paper says so" is not evidence for a decision.
 
 Search with the mechanism in mind, not the symptom: the symptom's vocabulary ("answer is wrong")
 finds other people's symptoms, while the mechanism's vocabulary ("address not in retrievable
 text", "lexical mismatch", "ranking fusion") finds the technique that moves it.
 
-## 3. Build a harness that can be wrong, then prove it right
+**Done when** every claim in the brief carries its stream, and every measured claim cites an
+experiment ID.
+
+## 4. Build a harness that can be wrong, then prove it right
 
 A prototype that reports numbers has one job before its numbers count: show that it reports a known
 case correctly. Feed it a case whose answer you already know — a query that must find a known row,
@@ -71,11 +111,15 @@ The trap is subtle because the wrong harness produces plausible numbers. A rank 
 gives a tidy table that means nothing. Before trusting a surprising result, verify one row by hand
 — open the database, print the chunk, read the answer — and only then explain the aggregate.
 
-Keep the harness small enough to re-run: one command per experiment, deterministic inputs, a fixed
-sample when the corpus is large. A harness that cannot be re-run makes its results unverifiable,
-which is the same as not having them.
+Reuse before you rebuild: an earlier branch's harness is already proven, and a second harness for
+the same measurement is a second thing to be wrong. Keep it small enough to re-run — one command
+per experiment, deterministic inputs, a fixed sample when the corpus is large. A harness that
+cannot be re-run makes its results unverifiable, which is the same as not having them.
 
-## 4. Enumerate hypotheses, not parameters
+**Done when** the harness reproduces the known-good and known-bad cases, and one command re-runs
+it.
+
+## 5. Enumerate hypotheses, and pre-register the prediction
 
 The instinct on a hard problem is to tune the knob in front of you. The better move is to list the
 mechanisms that could produce the symptom — the address is absent from retrievable text; the
@@ -87,13 +131,20 @@ passage, a quote-shaped passage, a rewritten query) move more rows than one atte
 times, because the shapes fail differently. When a result is a wash, that is data: say so plainly
 and move to the next shape rather than fitting the one that nearly worked.
 
-## 5. Keep an experiment log with stable IDs
+Before each experiment runs, write the number you expect and the direction it moves. A prediction
+committed in advance turns a null result into a refutation; without one, a flat result reads as a
+failed experiment and invites the same experiment run again with a different sample.
+
+**Done when** each experiment carries its prediction, written before the run.
+
+## 6. Keep an experiment log with stable IDs
 
 The log is the spine of the eventual brief, and negative results are its most reusable part. One
 entry per experiment, appended to the file the dispatch named, never rewritten:
 
 ```text
 E<n> — <one-line question>
+Predicted: the number and direction, written before the run
 Setup: what ran, on what data, in what configuration
 Command: the exact invocation
 Result: the table, including the cases that did not move
@@ -105,7 +156,9 @@ Stable IDs let the brief cite evidence in one token (`E7`), and let a later inve
 whether a conclusion still holds. An experiment with no result is still an entry: "the probe
 returned nothing" is a finding about the probe.
 
-## 6. Distrust surprising results in both directions
+**Done when** the entry is committed as the experiment ends, not collected at the end.
+
+## 7. Distrust surprising results in both directions
 
 A result that is too good is usually a harness bug; a result that is too bad is usually a sample
 that cannot discriminate. Before writing either down, ask:
@@ -118,7 +171,16 @@ that cannot discriminate. Before writing either down, ask:
 
 Report the losing cases by ID. A brief that cites only its wins is advocacy, not research.
 
-## 7. End with a decision brief
+## 8. Stop when settled
+
+The budget is a ceiling, not a target. One experiment that kills the claim ends the research, and
+one that confirms it beyond doubt ends it too: the remaining budget buys nothing, and an
+investigation that continues past its answer spends attention that belonged to the next question.
+
+Stop at whichever comes first: the claim is settled, the budget is reached, or the answer stops
+changing the decision. A partial brief with honest limits beats a complete one nobody reads.
+
+## 9. End with a decision brief
 
 Research ends when the manager can decide. The brief is numbered decisions, each one page-short:
 
@@ -127,14 +189,16 @@ D<n> — <decision> (<recommended option> or "hold")
 Evidence: E3, E7 — one line each on what they showed
 Why it matters: the consequence of getting it wrong
 Default if nobody rules: what happens under silence
+Becomes: ticket | ADR | no action — the artifact that carries the decision out of this branch
 What would change the answer: the measurement or event that reopens it
 ```
 
 Every decision carries a default under silence, so no owner answer is a blocking requirement for
 progress on unrelated work — and so a decision postponed is visibly a decision, not an oversight.
 A recommendation without a default is a demand; a default without a recommendation is indecision.
+`Becomes` is what stops a brief from being a document the branch swallows.
 
-## 8. Hand back; do not take over
+## 10. Exit: hand back, and close the branch
 
 The researcher's output is a brief, an experiment log, and — when the subject is a bug — a failing
 test that pins the mechanism. It is not a production change, not a gate change, and not a merge.
@@ -144,13 +208,49 @@ implementer owns the code. When the finding is a decision, the manager relays th
 default. When the finding is "the harness was wrong", say so in the log and re-run: that entry is
 the most valuable one in the file.
 
+Every branch then ends in one of three states, chosen by the manager, and the choice is recorded in
+the branch's `RESULTS.md`:
+
+- **Merged** — the findings are the record: the brief, the log and the numbers land on `main` under
+  `research/<slug>` so the next investigator finds them.
+- **Converted** — the decision moves into the ADR, ticket or skill that will carry it, and the
+  branch is deleted. The artifacts that mattered are named in the converting document.
+- **Abandoned** — the claim was refuted or the question stopped mattering. One line in the branch
+  says which, and the branch is deleted. A branch that ends without a line is the sediment this
+  section exists to prevent.
+
 Before the manager acts on a brief, it verifies at least one of the numbers itself. A research
 result that cannot be reproduced by its reader is a rumour with a bibliography.
+
+## Side research
+
+Side research is investigation that runs beside shipping work: the line keeps merging while a
+question is settled in the background. It is the common case here, so it has its own budget shape.
+
+- **One slot, never the line.** The researcher holds one subagent slot; the other keeps shipping.
+  Nobody waits on the answer, and the main line does not pause for it.
+- **Smaller budget, stated up front.** One working day, one spend cap, at most three harnesses. A
+  blocking investigation can afford more because it stops everything else; a side one cannot.
+- **Smaller claim.** One decision, not a survey. If the question needs a survey, it is not side
+  research yet — that is the signal to promote it to a blocking investigation.
+- **Rebase at every phase boundary.** The main line moves while you work. Rebase the branch, and
+  restate the census if the code under test changed; a census of last week's behaviour is a
+  recorded result about a different system.
+- **Kill it when the question changes.** If the main line's change answers the question, removes the
+  failure, or changes what the decision would do, stop and report that. The most common waste in
+  side research is finishing a brief about a system that no longer exists.
+- **Experiments run close to home first.** Local harness, then a replay of recorded answers, and
+  only then a deployed branch. A deployed experiment puts experimental code on the staging host
+  that the public site serves, so it is the manager's act, not the researcher's: timeboxed, with the
+  revert command ready, and the window stated in the report.
+- **Findings come back even when the answer is no.** "This does not work, here is the number" ends
+  the question as usefully as a yes, and `Becomes: no action` records it.
 
 ## Anti-patterns
 
 - **A topic instead of a claim** — "investigate citation quality" cannot succeed or fail, so it
   cannot end.
+- **The census skipped** — a prototype aimed at a failure that never happens in real output.
 - **A paper as a verdict** — reported technique, unmeasured on this corpus, presented as a plan.
 - **A harness trusted on its first output** — the known-case check skipped, the tidy table wrong.
 - **Tuning where hypotheses were needed** — the same knob at five settings, reported as five
@@ -159,3 +259,5 @@ result that cannot be reproduced by its reader is a rumour with a bibliography.
   needs.
 - **The brief with no default** — every option awaits an owner who has not been asked a question
   they can answer.
+- **The branch that nobody closed** — findings committed, never merged, never converted, never
+  abandoned with a reason.
