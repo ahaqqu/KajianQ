@@ -250,6 +250,54 @@ describe("citation-label lookup — retrieval seam", () => {
     });
   });
 
+  it("declines a slash range whichever side of the joiner carries the space", async () => {
+    const store = createMemoryRagStore();
+    // The head is a stored row the fused top-k does not already hold, so a head
+    // read would add it and spend a read; 736 and 737 are the near neighbours.
+    await seedHadith(store, {
+      collection: "bukhari",
+      book: 65,
+      hadithNo: "735",
+      ordinal: 0,
+      vector: FAR,
+    });
+    await seedHadith(store, {
+      collection: "bukhari",
+      book: 65,
+      hadithNo: "736",
+      ordinal: 1,
+      vector: NEAR,
+    });
+    await seedHadith(store, {
+      collection: "bukhari",
+      book: 65,
+      hadithNo: "737",
+      ordinal: 2,
+      vector: NEAR,
+    });
+    const rows = [
+      ["Apa isi hadits pada HR. Bukhari no. 735/ 736?", "HR. Bukhari no. 735/ 736"],
+      ["Apa isi hadits pada HR. Bukhari no.735/ 736?", "HR. Bukhari no.735/ 736"],
+      ["Apa isi hadits pada HR. Bukhari no. 735// 736?", "HR. Bukhari no. 735// 736"],
+      ["Apa isi hadits pada HR. Bukhari no. 735/ 736/ 737?", "HR. Bukhari no. 735/ 736/ 737"],
+    ] as const;
+    for (const [sourceText, label] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["isi hadits bukhari 735 736"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason: "range" }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
   it("records a spaced range or comma list as seen and unresolved, never its head", async () => {
     const { store } = await bukhariBook();
     const { retrieve, events, reads } = harness(store);

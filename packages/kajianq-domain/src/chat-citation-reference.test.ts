@@ -86,19 +86,58 @@ describe("citationReferencesIn", () => {
   });
 
   it("decides every range spelling the same way: no head read, one declined record", () => {
-    // The dash keeps the compound whole, the comma continues it after the span,
-    // and the slash does either: whichever joiner the question writes, the form
-    // names more than one address and the scan declines the whole written span.
+    // Neither the spacing around the joiner nor the punctuation after the form
+    // changes the decision: whichever way the question writes the range, the
+    // scan declines the whole written form and records it without the trailing
+    // punctuation, ending at the last number the address names.
     const rows = [
       ["Jelaskan HR. Bukhari no. 5010—5011.", "HR. Bukhari no. 5010—5011", "range"],
       ["Jelaskan HR. Bukhari no. 5010 - 5011.", "HR. Bukhari no. 5010 - 5011", "range"],
       ["Jelaskan HR. Bukhari no. 735/736.", "HR. Bukhari no. 735/736", "range"],
       ["Jelaskan HR. Bukhari no. 735 / 736.", "HR. Bukhari no. 735 / 736", "range"],
-      ["Bandingkan HR. Bukhari no. 191, 192.", "HR. Bukhari no. 191, 192", "list"],
+      ["Jelaskan HR. Bukhari no. 735/ 736.", "HR. Bukhari no. 735/ 736", "range"],
+      ["Jelaskan HR. Bukhari no.735/ 736.", "HR. Bukhari no.735/ 736", "range"],
+      ["Jelaskan HR. Bukhari no. 735// 736.", "HR. Bukhari no. 735// 736", "range"],
+      ["Jelaskan HR. Bukhari no. 735/ 736/ 737.", "HR. Bukhari no. 735/ 736/ 737", "range"],
+      ["Jelaskan HR. Bukhari no. 735/736?", "HR. Bukhari no. 735/736", "range"],
+      ["Jelaskan HR. Bukhari no. 735 / 736?", "HR. Bukhari no. 735 / 736", "range"],
     ] as const;
     for (const [text, label, reason] of rows) {
       expect(citationLabelScan(text)).toEqual({ references: [], dropped: [{ label, reason }] });
     }
+  });
+
+  it("walks a compound to its last joiner, naming a range wherever one appears", () => {
+    // A list and a slash can follow one another. The record is the whole form
+    // the question wrote — not the first compound the scan met — and a range in
+    // it outranks the list it sits in.
+    expect(citationLabelScan("Bandingkan HR. Bukhari no. 191, 735/736?").dropped).toEqual([
+      { label: "HR. Bukhari no. 191, 735/736", reason: "range" },
+    ]);
+    expect(citationLabelScan("Bandingkan HR. Bukhari no. 735/736, 737?").dropped).toEqual([
+      { label: "HR. Bukhari no. 735/736, 737", reason: "range" },
+    ]);
+    expect(citationLabelScan("Bandingkan HR. Bukhari no. 191, 192 dan 193.").dropped).toEqual([
+      { label: "HR. Bukhari no. 191, 192 dan 193", reason: "list" },
+    ]);
+  });
+
+  it("resolves an address whose trailing slash names no second number", () => {
+    // The joiner alone is not a continuation: no second address follows, so the
+    // head is the whole written form and the lookup may read it.
+    const address = {
+      label: "HR. Bukhari no. 735",
+      sourceType: "hadith",
+      match: { collection: "bukhari", hadithNo: "735" },
+    };
+    expect(citationLabelScan("Jelaskan HR. Bukhari no. 735/.")).toEqual({
+      references: [address],
+      dropped: [],
+    });
+    expect(citationLabelScan("Jelaskan HR. Bukhari no. 735/")).toEqual({
+      references: [address],
+      dropped: [],
+    });
   });
 
   it("leaves the prose spelling of the same range yielding nothing, as before", () => {
@@ -127,9 +166,6 @@ describe("citationReferencesIn", () => {
     // The lookup declines the slash-joined range; the gate still reads the
     // grammar's span and compares it exactly as before, so the lookup moving
     // cannot make a draft gain or lose the ability to ground.
-    const text = "Menurut HR. Bukhari no. 735/736, …";
-    expect(citationLabelScan(text).references).toEqual([]);
-    expect(citationSpansIn(text).map((span) => span.label)).toEqual(["HR. Bukhari no. 735"]);
     const retrieved = (hadithNo: string): Chunk => ({
       id: `hadith-${hadithNo}`,
       text: "evidence",
@@ -140,8 +176,18 @@ describe("citationReferencesIn", () => {
         hadithNo,
       },
     });
-    expect(validateCitations(text, [retrieved("735")]).grounded).toEqual(["HR. Bukhari no. 735"]);
-    expect(validateCitations(text, [retrieved("736")]).ungrounded).toEqual(["HR. Bukhari no. 735"]);
+    for (const text of [
+      "Menurut HR. Bukhari no. 735/736, …",
+      "Menurut HR. Bukhari no. 735/ 736, …",
+      "Menurut HR. Bukhari no. 735 / 736, …",
+    ]) {
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual(["HR. Bukhari no. 735"]);
+      expect(validateCitations(text, [retrieved("735")]).grounded).toEqual(["HR. Bukhari no. 735"]);
+      expect(validateCitations(text, [retrieved("736")]).ungrounded).toEqual([
+        "HR. Bukhari no. 735",
+      ]);
+    }
   });
 
   it("does not resolve a collection the corpus does not carry", () => {
