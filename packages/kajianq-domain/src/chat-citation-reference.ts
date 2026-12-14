@@ -25,9 +25,11 @@ import { parseQuranCitation } from "./quran-source";
  * sub-query, so a paraphrase cannot move it. A form whose identity is not a
  * single stored address is deliberately not resolved — a Kitab citation (not
  * ingested yet), a Quran range or a named-surah spelling this parser does not
- * resolve, and a dash-joined hadith number (the grammar keeps such a range whole
- * because it cannot enumerate it, and the gate refuses it) all yield no
- * reference — the lookup never guesses an address the label does not name.
+ * resolve, and a dash- or slash-joined hadith number all yield no reference —
+ * the lookup never guesses an address the label does not name. The slash form
+ * is read off the **written span**, not the comparison label: the comparison
+ * form reduces `no. 735/736` to its head for the gate, while the written span is
+ * the only place the second address still shows.
  *
  * **A span the scan saw but the parser did not resolve is reported, not
  * dropped silently.** "The question named no label" and "it named one the arm
@@ -35,10 +37,11 @@ import { parseQuranCitation } from "./quran-source";
  * leave the trace without a lookup: every unresolved span is recorded with its
  * reason ({@link DroppedCitationLabel}). The same rule covers a **continuation**
  * the grammar left outside its match — `no. 191, 192`, `no. 4697 — 4700`,
- * `no. 191 dan 192`, `no. 191 s.d. 193`. The grammar ends the span at the head
- * (a spaced range is indistinguishable from one address in its token), so the
- * parser refuses the whole form as a range or a list instead of reading the head
- * and discarding the rest.
+ * `no. 191 dan 192`, `no. 191 s.d. 193`, `no. 735 / 736` — and a slash-joined
+ * number the hadith token absorbed into its span (`no. 735/736`). The grammar
+ * ends the span at the head (a spaced range is indistinguishable from one
+ * address in its token), so the parser refuses the whole form as a range or a
+ * list instead of reading the head and discarding the rest.
  */
 
 /** How many references one question may name before the lookup stops reading:
@@ -60,11 +63,11 @@ export type CitationReference = {
 };
 
 /** Why a citation-shaped span the scan saw maps to no single stored address:
- * `range` (the grammar keeps the dash-joined form whole, or a dash continues
- * the head), `list` (`, n` / `dan n` / `s.d. n` continues it), `collection` (a
- * hadith the corpus registry does not carry), `budget` (the fixed reference
- * budget stopped the lookup first), or `unparsed` (no parser reduces it to one
- * stored address). */
+ * `range` (a dash keeps the written form compound — inside or after the span —
+ * or a slash joins it to another number), `list` (`, n` / `dan n` / `s.d. n`
+ * continues it), `collection` (a hadith the corpus registry does not carry),
+ * `budget` (the fixed reference budget stopped the lookup first), or `unparsed`
+ * (no parser reduces it to one stored address). */
 export type DroppedLabelReason = "range" | "list" | "collection" | "budget" | "unparsed";
 
 /** One span the citation grammar saw and the lookup did not resolve. */
@@ -97,6 +100,15 @@ const RANGE_CONTINUATION = /^\s*[-‐‑‒–—―−]\s*\p{Nd}+(?:\s*[-‐‑
  * ` dan 192`, ` s.d. 193`. */
 const LIST_CONTINUATION = /^\s*(?:,\s*\p{Nd}+(?:\s*,\s*\p{Nd}+)*|(?:dan|s\.d\.)\s+\p{Nd}+)/iu;
 
+/** A slash joining the address to a second number **inside** the written span:
+ * the hadith number token absorbs `735/736` whole, so the reduced label shows
+ * only the head while the absorbed tail hides the other address. */
+const SLASH_JOINED = /\/\s*\p{Nd}/u;
+
+/** A slash-joined continuation the grammar left outside its span: ` / 736`. The
+ * number token stops at whitespace, so a spaced joiner falls outside it. */
+const SLASH_CONTINUATION = /^\s*\/\s*\p{Nd}+(?:\s*\/\s*\p{Nd}+)*/u;
+
 /** The end and kind of a range/list continuation after a span, or `null` when
  * the address stands alone. A continuation is a whole form, never an endpoint. */
 function continuationAfter(
@@ -109,6 +121,18 @@ function continuationAfter(
   const list = LIST_CONTINUATION.exec(rest);
   if (list !== null) return { end: from + list[0].length, reason: "list" };
   return null;
+}
+
+/** Where a slash-joined hadith range ends, or `null` when the address is the
+ * whole written form. The hadith token absorbs a glued joiner (`no. 735/736`)
+ * and stops before a spaced one (`no. 735 / 736`), so both positions are read:
+ * a slash-joined range names no single stored row, and reading its head would
+ * answer a narrower question than the one asked — the same rule as the
+ * dash-joined and comma-list forms. */
+function slashRangeEnd(sourceText: string, start: number, end: number): number | null {
+  const continuation = SLASH_CONTINUATION.exec(sourceText.slice(end));
+  if (continuation !== null) return end + continuation[0].length;
+  return SLASH_JOINED.test(sourceText.slice(start, end)) ? end : null;
 }
 
 /** Why a citation-shaped span no parser resolved. A hadith-shaped label whose
@@ -143,6 +167,11 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
     if (hadith !== null) {
       if (DASH_JOINED.test(hadith.hadithNo)) {
         dropped.push({ label: writtenSpan(sourceText, span.start, span.end), reason: "range" });
+        continue;
+      }
+      const rangeEnd = slashRangeEnd(sourceText, span.start, span.end);
+      if (rangeEnd !== null) {
+        dropped.push({ label: writtenSpan(sourceText, span.start, rangeEnd), reason: "range" });
         continue;
       }
       const continuation = continuationAfter(sourceText, span.end);

@@ -229,6 +229,27 @@ describe("citation-label lookup — retrieval seam", () => {
     });
   });
 
+  it("records a slash-joined range as seen and unresolved instead of reading its head", async () => {
+    const { store } = await bukhariBook();
+    const { retrieve, events, reads } = harness(store);
+    const chunks = await retrieve(
+      routed("Jelaskan HR. Bukhari no. 4697/4698.", ["hadits bukhari 4697 4698"]),
+    );
+
+    // Both endpoints name stored rows, but the written form is a range: the arm
+    // reads neither and the event carries the whole span with its reason.
+    expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+    expect(reads).toEqual([]);
+    expect(lookupEvent(events)?.detail).toEqual({
+      labels: [],
+      missing: [],
+      dropped: [{ label: "HR. Bukhari no. 4697/4698", reason: "range" }],
+      returned: 0,
+      cap: DEFAULT_LABEL_LOOKUP_CAP,
+      truncated: false,
+    });
+  });
+
   it("records a spaced range or comma list as seen and unresolved, never its head", async () => {
     const { store } = await bukhariBook();
     const { retrieve, events, reads } = harness(store);
