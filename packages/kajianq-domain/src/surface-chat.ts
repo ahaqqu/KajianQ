@@ -114,6 +114,7 @@ export {
   knownCitationLabels,
   knownLabelsByChunk,
   citationCandidatesIn,
+  citationSpansIn,
   normalizeCitationLabel,
   // The per-address rule's two public halves: `groundingLabelsFor` is what the
   // gate and the citations frame both read to decide what is grounded, and

@@ -78,18 +78,18 @@ export function citationLabelsOf(chunk: Chunk): string[] {
  * one claim, and the page still grounds. Claiming is counted by work, not by
  * occurrence either — the same work's page carried by two chunks is one claim.
  *
- * A work is identified by its **exact normalized prefix text**, and by nothing
- * else: a prefix that differs even in case is a second work, and the page it
+ * For this count a claim is the **exact normalized prefix text**, and nothing
+ * else: a prefix that differs even in case is a second claim, and the page it
  * shares is dropped. A bare `<Jilid N, Hal. M>` label claims itself, so an
  * address with no work text before it is known on its own — but only until a
  * work prefix claims the same address, at which point the address is ambiguous
  * and the bare label's own printed form is dropped with it.
  *
- * **Known residual (#827).** Only the address is compared. With one work
- * retrieved, a draft that writes another work's name, or an invented bab,
- * around the real address still grounds: recognising a work in free prose is a
- * decision the gate does not make, so nothing here attests the work or the bab
- * a draft writes.
+ * **This set decides the bare address; the gate reads the work.** An address
+ * two retrieved works claim is not known, so a bare draft refuses it. A draft
+ * that names a work grounds through that work's own printed label, resolved
+ * from the draft's token against the registry; a token that resolves to nothing,
+ * or to more than one work, refuses. The bab a draft writes is not compared.
  */
 export function knownCitationLabels(chunks: readonly Chunk[]): Set<string> {
   const claims = new Map<string, Set<string>>();

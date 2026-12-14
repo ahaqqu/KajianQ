@@ -7,6 +7,7 @@ import {
   DEFAULT_REFUSALS,
   MACHINE_TRANSLATION_LABEL,
   applyProductRules,
+  formatKitabCitation,
   hasWeakWarning,
   normalizeCitationLabel,
   renderEvidenceChunk,
@@ -252,7 +253,7 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     // The chunk prints `<Work>, <Author>, Jilid N, Hal. M, Bab …` while the answer
     // cites the address inside it. The frame reads the same known-label map the
     // gate grounds on, so the row resolves to the chunk that printed the label.
-    const label = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء";
+    const label = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
     const chunks = [chunk("k1", label)];
     const answer = `Menurut ${label}, tiga hal membatalkan wudu.`;
     const { frame, sources } = withSources(traceWithChunks(["k1"]), answer, chunks);
@@ -261,21 +262,58 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     expect(validateCitations(answer, chunks.map(asChunk)).grounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
-  it("backs no row for an address two retrieved works print, agreeing with the gate", () => {
-    // The ambiguity rule is the gate's, read through one map: the frame drops the
-    // row the gate refuses, whichever work's full label the answer writes.
-    const alUmm = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 32, Bab الوضوء";
-    const mudawwana = "Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 32, Bab الوضوء";
+  it("backs the work the answer names for an address two retrieved works print", () => {
+    // An address two works print is ambiguous only while the answer writes it
+    // bare. Naming a claimant grounds that work's own label, and the frame reads
+    // the same decision — the row keeps the address the answer wrote and backs the
+    // chunk of the work it named.
+    const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
+    const mudawwana = formatKitabCitation({
+      workId: "mudawwana",
+      volume: 1,
+      page: 32,
+      bab: "الوضوء",
+    });
     const chunks = [chunk("k1", alUmm), chunk("k2", mudawwana)];
-    for (const draft of [alUmm, mudawwana, "Jilid 1, Hal. 32"]) {
+    for (const [draft, id] of [
+      [alUmm, "k1"],
+      [mudawwana, "k2"],
+    ] as const) {
       const answer = `Menurut ${draft}, tiga hal membatalkan wudu.`;
       const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
-      expect(frame.citations, draft).toEqual([]);
-      expect(sources, draft).toEqual([]);
-      expect(validateCitations(answer, chunks.map(asChunk)).ungrounded, draft).toEqual([
-        "Jilid 1, Hal. 32",
-      ]);
+      expect(
+        frame.citations.map((c) => c.label),
+        draft,
+      ).toEqual(["Jilid 1, Hal. 32"]);
+      expect(
+        sources.map((source) => source.id),
+        draft,
+      ).toEqual([id]);
+      expect(validateCitations(answer, chunks.map(asChunk)).ungrounded, draft).toEqual([]);
     }
+    const bare = "Menurut Jilid 1, Hal. 32, tiga hal membatalkan wudu.";
+    const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), bare, chunks);
+    expect(frame.citations).toEqual([]);
+    expect(sources).toEqual([]);
+    expect(validateCitations(bare, chunks.map(asChunk)).ungrounded).toEqual(["Jilid 1, Hal. 32"]);
+  });
+
+  it("keeps one row and one source per named work when one answer cites both", () => {
+    // The same written address can name two works; the carrier is part of the
+    // row's identity, so the frame and the pre-gate agree that the answer cited
+    // two passages rather than one.
+    const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
+    const mudawwana = formatKitabCitation({
+      workId: "mudawwana",
+      volume: 1,
+      page: 32,
+      bab: "الوضوء",
+    });
+    const chunks = [chunk("k1", alUmm), chunk("k2", mudawwana)];
+    const answer = `Menurut ${alUmm}, tiga hal membatalkan wudu, dan ${mudawwana} menyebutkan hal yang sama.`;
+    const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
+    expect(frame.citations.map((c) => c.label)).toEqual(["Jilid 1, Hal. 32", "Jilid 1, Hal. 32"]);
+    expect(sources.map((source) => source.id)).toEqual(["k1", "k2"]);
   });
 });
 

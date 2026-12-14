@@ -20,7 +20,9 @@ import {
   runCitationPregate,
   unattestedLabels,
 } from "./chat-reviewer-pregate";
+import { formatKitabCitation } from "./kitab-source";
 import { CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
+import { validateCitations } from "./chat-citation-validator";
 import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
@@ -895,5 +897,75 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
     if (refusal?.kind !== "refusal") throw new Error("no refusal event recorded");
     expect(refusal.detail?.trigger).toBe("ungrounded_citation");
     expect(out.text).not.toContain("QS. 2:255-256");
+  });
+});
+
+describe("the work a kitab citation names", () => {
+  // The printed labels come from the producer; the address is what the grammar
+  // reads inside them. The pre-gate must judge a claim against the passage of
+  // the work the draft named, not against another work that prints the address.
+  const AL_UMM = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
+  const MUDAWWANA = formatKitabCitation({
+    workId: "mudawwana",
+    volume: 1,
+    page: 32,
+    bab: "الوضوء",
+  });
+  const ADDRESS = "Jilid 1, Hal. 32";
+  const umm = chunk(AL_UMM, "matn al-umm");
+  const mudawwana = chunk(MUDAWWANA, "matn al-mudawwana");
+
+  it("passes only the named work's passage to the screen", () => {
+    for (const [label, text] of [
+      [AL_UMM, "matn al-umm"],
+      [MUDAWWANA, "matn al-mudawwana"],
+    ] as const) {
+      const plan = planCitationPregate({
+        draft: `Menurut ${label}, tiga hal membatalkan wudu.`,
+        chunks: [umm, mudawwana],
+      });
+      expect(plan?.items, label).toHaveLength(1);
+      expect(plan?.items[0]?.label, label).toBe(ADDRESS);
+      expect(plan?.items[0]?.passages, label).toEqual([{ address: label, text }]);
+    }
+  });
+
+  it("leaves a bare shared address unattested, as the gate refuses it", () => {
+    const draft = `Menurut ${ADDRESS}, tiga hal membatalkan wudu.`;
+    const plan = planCitationPregate({ draft, chunks: [umm, mudawwana] });
+    expect(plan?.items[0]?.passages).toEqual([]);
+    expect(unattestedLabels(plan?.items ?? [])).toEqual([ADDRESS]);
+    expect(validateCitations(draft, [umm, mudawwana]).ungrounded).toEqual([ADDRESS]);
+  });
+
+  it("passes no passage for a work the retrieved chunks do not carry", () => {
+    const draft = `Menurut ${MUDAWWANA}, tiga hal membatalkan wudu.`;
+    const plan = planCitationPregate({ draft, chunks: [umm] });
+    expect(plan?.items[0]?.passages).toEqual([]);
+    expect(unattestedLabels(plan?.items ?? [])).toEqual([ADDRESS]);
+    expect(validateCitations(draft, [umm]).ungrounded).toEqual([ADDRESS]);
+  });
+
+  it("passes the passage of a short-title citation", () => {
+    const ihya = formatKitabCitation({ workId: "ihya", volume: 4, page: 16 });
+    const plan = planCitationPregate({
+      draft: "Menurut [Ihya, Jilid 4, Hal. 16], ihya menghidupkan ilmu agama.",
+      chunks: [chunk(ihya, "matn ihya")],
+    });
+    expect(plan?.items[0]?.passages).toEqual([{ address: "Jilid 4, Hal. 16", text: "matn ihya" }]);
+    expect(
+      validateCitations(`Menurut [Ihya, Jilid 4, Hal. 16], …`, [chunk(ihya)]).grounded,
+    ).toEqual(["Jilid 4, Hal. 16"]);
+  });
+
+  it("judges two occurrences of one address under different works separately", () => {
+    const draft = `Menurut ${AL_UMM}, tiga hal membatalkan wudu, dan ${MUDAWWANA} menyebutkan hal yang sama.`;
+    const plan = planCitationPregate({ draft, chunks: [umm, mudawwana] });
+    expect(plan?.items.map((item) => item.label)).toEqual([ADDRESS, ADDRESS]);
+    expect(plan?.items.map((item) => item.passages)).toEqual([
+      [{ address: AL_UMM, text: "matn al-umm" }],
+      [{ address: MUDAWWANA, text: "matn al-mudawwana" }],
+    ]);
+    expect(validateCitations(draft, [umm, mudawwana]).grounded).toEqual([AL_UMM, MUDAWWANA]);
   });
 });

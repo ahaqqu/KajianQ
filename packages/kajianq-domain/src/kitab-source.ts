@@ -112,6 +112,8 @@ export type KitabWork = {
   /** The citation form the reader sees (SPECS §2.1). */
   title: string;
   titleAr: string;
+  /** The curated short citation name; null when the full title is the only form. */
+  shortTitle: string | null;
   /** The citation form of the author, as the citation template prints it. */
   author: string;
   authorAr: string;

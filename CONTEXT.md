@@ -141,6 +141,14 @@ _Avoid_: deep research (marketing term), read-all (rejected approach)
 A source reference rendered on an answer (e.g. `QS. 2:255`, `HR. Malik no. 18`), grounded against retrieved chunks and resolved for the UI from the answer's persisted trace — never re-parsed from answer text client-side (ADR-0040). The inline span renders as a chip that opens the passage's Arabic original, translation, grade, and source.
 _Avoid_: reference link (implies a URL), footnote
 
+**Citation Work Form**:
+A citation name the work registry declares for a kitab: its full title, its author, its title with the author in the printed order, or its curated **Short Title**. The work a kitab citation names is read from the token immediately before the address and resolved exactly against these forms; a token that resolves to none, or to more than one work, refuses (ADR-0074).
+_Avoid_: work alias (implies a synonym the registry did not declare), author match (that is one form, not the rule)
+
+**Short Title**:
+A work's curated citation name shorter than its full title (for example `Ihya`), declared in the registry beside the title and author. It is not derived by trimming the title or the author's name: only a declared short title is a citation work form (ADR-0074).
+_Avoid_: abbreviation (implies a mechanical shortening), nickname
+
 **Chat Session**:
 An anonymous user's conversation: a `chat_sessions` row whose turns are `chat_messages` (user question, assistant answer with its answer trace). The client persists the session id locally once the reader has agreed to keep the conversation in the browser, and for the tab only otherwise (ADR-0063); follow-ups append to it, and "new session" starts a clean one (ADR-0017 stakes, ADR-0040 rehydration).
 _Avoid_: chat history (ambiguous with the transcript), thread

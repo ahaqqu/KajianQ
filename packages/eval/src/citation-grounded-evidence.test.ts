@@ -114,7 +114,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "work-and-page address",
-    answer: "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102.",
+    answer: "Lihat Jilid 1, Hal. 102.",
     chunks: [chunk("Jilid 1, Hal. 102")],
     required: ["Jilid 1, Hal. 102"],
     present: ["Jilid 1, Hal. 102"],

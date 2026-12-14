@@ -120,11 +120,20 @@ export function planCitationPregate(input: {
   if (claims.length === 0) return null;
 
   const byLabel = passagesByCitation(input.chunks);
-  const items: CitationPregateItem[] = claims.map((claim) => ({
-    label: claim.label,
-    claim: claim.claim,
-    passages: passagesForCitation(claim.label, byLabel),
-  }));
+  const items: CitationPregateItem[] = [];
+  // One question per citation: a repeated mention standing on the same passages
+  // is one judgment. The passages are part of the identity because the same
+  // address can name different works; those occurrences are judged separately.
+  const seen = new Set<string>();
+  for (const claim of claims) {
+    const passages = passagesForCitation(claim.label, byLabel, input.draft.slice(0, claim.start));
+    const key = `${claim.label}\u0000${passages
+      .map((passage) => `${passage.address}\u0000${passage.text}`)
+      .join("\u0001")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ label: claim.label, claim: claim.claim, passages });
+  }
 
   const questions: Record<string, NoulQuestion> = {};
   items.forEach((_, index) => {
