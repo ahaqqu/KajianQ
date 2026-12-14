@@ -79,15 +79,61 @@ describe("the token immediately before an address", () => {
     expect(writtenWorkBefore("[Ihya, Jilid 1, Hal. 313; ")).toEqual({ kind: "none" });
   });
 
+  it("leaves a prose prefix tokenless, so the bare address grounds as on main", () => {
+    // Prose names no work: it occupies no label slot, so the address stays bare
+    // and the one-claimant rule decides it. A refusal here would be a false
+    // refusal of an ordinary citation.
+    for (const before of [
+      "Sebagaimana disebutkan, ",
+      "Dalam pembahasan ini, ",
+      "Menurutnya, ",
+      "Lihat: ",
+      "Lihat ",
+      "kitab yang tidak diketahui, ",
+    ]) {
+      expect(writtenWorkBefore(before), before).toEqual({ kind: "none" });
+    }
+  });
+
+  it("reads the token across every separator a draft can write", () => {
+    const separators = [", ", ". ", ": ", "; ", " — ", " – ", "\n", " "];
+    for (const separator of separators) {
+      expect(writtenWorkBefore(`Menurut Al-Umm${separator}`), separator).toEqual({
+        kind: "work",
+        workId: "al-umm",
+      });
+      expect(writtenWorkBefore(`Menurut Al-Mudawwana, Imam Sahnun${separator}`), separator).toEqual(
+        { kind: "work", workId: "mudawwana" },
+      );
+      expect(writtenWorkBefore(`Menurut ${separator}Imam Syafi'i${separator}`), separator).toEqual({
+        kind: "work",
+        workId: "al-umm",
+      });
+    }
+  });
+
   it("refuses a label-shaped token the registry does not carry", () => {
     for (const before of [
       "Al-Mudawwana al-Kubra, ",
       "الأم, ",
-      "kitab yang tidak diketahui, ",
       "XAl-Umm, ",
+      "Al-Ummi, ",
       "Al-Umm lain, ",
+      "Imam Nawawi, ",
+      "Fath al-Bari, ",
     ]) {
       expect(writtenWorkBefore(before), before).toEqual({ kind: "unresolved" });
+    }
+    // The same refusal does not depend on the trailing comma: every separator
+    // ends the field the same way, so a name-shaped field refuses with a period,
+    // a colon, a dash, a newline or whitespace too.
+    for (const separator of [". ", ": ", " — ", "\n", " "]) {
+      expect(writtenWorkBefore(`Menurut Al-Mudawwana al-Kubra${separator}`), separator).toEqual({
+        kind: "unresolved",
+      });
+      expect(writtenWorkBefore(`Menurut Imam Nawawi${separator}`), separator).toEqual({
+        kind: "unresolved",
+      });
     }
   });
 

@@ -1,11 +1,20 @@
 import { KITAB_GRAMMAR } from "./chat-citation-grammar";
 import { stripCitationFormatting } from "./chat-citation-spelling";
-import { KITAB_WORKS, type KitabWork, type KitabWorkId } from "./kitab-source";
+import {
+  CITATION_WORK_FORMS,
+  normalizeWorkName,
+  resolveWorkName,
+  type CitationWorkForm,
+  type WorkFormKind,
+} from "./chat-citation-work-forms";
+import type { KitabWorkId } from "./kitab-source";
 
 /**
  * The **work lookup** the citation gate reads when a kitab citation names a work:
- * the vocabulary every work is known by, the token immediately before the
- * address that names one, and the deterministic read of that token.
+ * the token immediately before the address that names one, and the deterministic
+ * read of that token. The vocabulary it resolves against lives in
+ * `chat-citation-work-forms`, next to the registry-derived forms and the
+ * comparison form's spelling fold.
  *
  * A kitab citation is `<Work>, <Author>, Jilid N, Hal. M, Bab …`. The address
  * grammar reads only the address, so the printed label's work is a second fact
@@ -22,80 +31,15 @@ import { KITAB_WORKS, type KitabWork, type KitabWorkId } from "./kitab-source";
  * exactly that reason: it is a citation form, never a computed abbreviation.
  */
 
-/** The kind of name a work form is: the label's two slots, and their pair. */
-type WorkFormKind = "title" | "short-title" | "author" | "title-author";
-
-/** One normalized name a work is cited by, and the work it names. */
-export type CitationWorkForm = {
-  readonly form: string;
-  readonly workId: KitabWorkId;
-  readonly kind: WorkFormKind;
-};
-
-/**
- * Fold a written work name to its comparison form: Unicode compatibility,
- * the apostrophe family Indonesian prose writes (`Imam Syafi’i` vs the
- * registry's `Imam Syafi'i`), comma spacing, whitespace and case. Only
- * spelling is folded; every letter that names the work stays, so a
- * near-miss is not a match.
- */
-export function normalizeWorkName(value: string): string {
-  return value
-    .normalize("NFKC")
-    .replace(/[\u2018\u2019\u02bc\u02bb]/gu, "'")
-    .replace(/\s*,\s*/gu, ", ")
-    .replace(/\s+/gu, " ")
-    .trim()
-    .toLowerCase();
-}
-
-/** The names one work is cited by, in the order the printed label uses them. */
-function formsOfWork(work: KitabWork): readonly (readonly [string, WorkFormKind])[] {
-  const forms: (readonly [string, WorkFormKind])[] = [
-    [work.title, "title"],
-    [work.author, "author"],
-    [`${work.title}, ${work.author}`, "title-author"],
-  ];
-  if (work.shortTitle !== null) forms.push([work.shortTitle, "short-title"]);
-  return forms;
-}
-
-/**
- * Every citation name the corpus's works carry, normalized. Built from
- * `KITAB_WORKS`, so adding a work adds its names to the lookup in one edit and
- * a name can never drift from the title the label writer prints.
- */
-export const CITATION_WORK_FORMS: readonly CitationWorkForm[] = Object.values(KITAB_WORKS).flatMap(
-  (work) =>
-    formsOfWork(work).map(([form, kind]) => ({
-      form: normalizeWorkName(form),
-      workId: work.id,
-      kind,
-    })),
-);
-
-/**
- * The works one written name resolves to: exactly one work for a citation name
- * the registry carries once, several when two works share a name (the caller
- * refuses — ambiguity is not a choice the lookup may make), none when the
- * registry does not carry it.
- *
- * The name must be the **whole** token, not a suffix of prose: the comparison
- * is exact after {@link normalizeWorkName}, so a token carrying an extra word
- * resolves to nothing rather than to the work it resembles.
- */
-export function resolveWorkName(
-  name: string,
-  forms: readonly CitationWorkForm[] = CITATION_WORK_FORMS,
-): readonly KitabWorkId[] {
-  const normalized = normalizeWorkName(name).replace(/[,\s]+$/u, "");
-  if (normalized === "") return [];
-  const works = new Set<KitabWorkId>();
-  for (const entry of forms) {
-    if (entry.form === normalized) works.add(entry.workId);
-  }
-  return [...works];
-}
+// The vocabulary lives in `chat-citation-work-forms` (the file-size split); this
+// module is its consumer and re-exports it, so a caller still reads the lookup
+// through one import path.
+export {
+  CITATION_WORK_FORMS,
+  normalizeWorkName,
+  resolveWorkName,
+  type CitationWorkForm,
+} from "./chat-citation-work-forms";
 
 /** The longest form ending at a word boundary, and every work that form names. */
 type SuffixMatch = { readonly form: string; readonly workIds: readonly KitabWorkId[] };
@@ -129,7 +73,112 @@ function longestSuffixMatch(
  * grammar's own, so it is a bare address, not an unresolved work token.
  */
 function endsWithAddress(normalized: string): boolean {
-  return /(?:^|,\s*)Hal\.\s*\p{Nd}+$/iu.test(normalized);
+  return /(?:^|[\s,;:.])Hal\.\s*\p{Nd}+(?:[-‐‑‒–—―−]\p{Nd}+)?$/iu.test(normalized);
+}
+
+/**
+ * The separators and closing delimiters that can trail the field immediately
+ * before an address: whitespace, the punctuation a sentence or list uses, dashes
+ * and the bracket/quote family a citation is wrapped in. Markdown emphasis is
+ * already gone (`stripCitationFormatting`). A separator is **not** part of the
+ * field it separates: the token read has to see the same token whether the draft
+ * wrote `Al-Umm, Jilid …`, `Al-Umm. Jilid …` or `Al-Umm — Jilid …`.
+ */
+const TRAILING_SEPARATOR = /[\s,;:.!?…·•\-‐‑‒–—―−)\]}>»”"'`]+$/u;
+
+/**
+ * A boundary between the fields a draft writes before an address: comma,
+ * semicolon, colon, a sentence stop followed by space or end, a line break, a
+ * bracket/quote family member, or a spaced dash. A dash inside a name
+ * (`al-Kubra`, `al-Darimi`) is not a boundary — only one with whitespace on both
+ * sides is.
+ */
+const FIELD_BOUNDARY = /[,;:\n]|[.!?](?=\s|$)|[[\](){}<>«»“”"]|\s[-‐‑‒–—―−]\s/gu;
+
+/**
+ * The text after the last field boundary — the field the trailing token read
+ * inspects when no registered form ends at the address. The whole window when it
+ * carries no boundary.
+ */
+function trailingField(text: string): string {
+  let start = 0;
+  for (const match of text.matchAll(FIELD_BOUNDARY)) {
+    start = match.index + match[0].length;
+  }
+  return text.slice(start);
+}
+
+/** Whether a word carries a capital letter — the shape a proper name's words have. */
+function hasCapital(word: string): boolean {
+  return /\p{Lu}/u.test(word);
+}
+
+/** One field word in the vocabulary's comparison form, without the punctuation
+ * a word carries from the written field (`Al-Umm,` → `al-umm`). */
+function normalizedWord(word: string): string {
+  return normalizeWorkName(word).replace(/[,\s.]+$/u, "");
+}
+
+/**
+ * Whether a field is **name-shaped**: text that occupies the label slot and can
+ * only be an attribution the lookup failed to resolve — never ordinary prose
+ * that happens to precede an address.
+ *
+ * The test is registry-anchored, so it decides *where a token is*, never what
+ * counts as a work name:
+ *
+ * - a word is a glued variant of a registered form (`XAl-Umm`, `Al-Ummi`);
+ * - a registered form occurs in the field beside more text (`Al-Mudawwana
+ *   al-Kubra`, `Al-Umm lain`) — an extension of a declared name, the near-miss a
+ *   prefix or fuzzy match would resolve to the wrong work;
+ * - the field carries Arabic script (`الأم`), which is how a work is named in
+ *   Arabic rather than a spelling of prose;
+ * - two or more consecutive words carry a capital (`Imam Nawawi`, `Fath
+ *   al-Bari`) — a written proper name the registry does not declare.
+ *
+ * Everything else is prose: `Lihat`, `Menurutnya`, `Sebagaimana disebutkan`,
+ * `Dalam pembahasan ini`. Those leave no token, so the address stays bare.
+ */
+function nameShaped(field: string, forms: readonly CitationWorkForm[]): boolean {
+  const words = field
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => word !== "");
+  if (words.length === 0) return false;
+  if (/\p{Script=Arabic}/u.test(field)) return true;
+  const normalized = words.map(normalizedWord);
+  for (const word of normalized) {
+    if (word === "") continue;
+    if (forms.some((entry) => entry.form === word)) continue;
+    // A name glued to an extra character is a different name: a prefix or suffix
+    // of a declared form is the near-miss the exact read refuses.
+    if (forms.some((entry) => word.startsWith(entry.form) || word.endsWith(entry.form))) {
+      return true;
+    }
+  }
+  // A declared name with more text around it in the same field: the field is an
+  // extension of a name, not the name, so it is refused rather than read as prose.
+  const whole = normalizeWorkName(field);
+  for (const entry of forms) {
+    for (let from = 0; ;) {
+      const at = whole.indexOf(entry.form, from);
+      if (at === -1) break;
+      from = at + 1;
+      const before = whole[at - 1];
+      if (at > 0 && before !== undefined && /[\p{L}\p{N}]/u.test(before)) continue;
+      // A form that ends the field would have resolved above; an occurrence
+      // before the field's end is an extension.
+      if (at + entry.form.length < whole.length) return true;
+    }
+  }
+  // A run of capitalized words is a written proper name, not a sentence's own
+  // first word: one capitalized word alone is how Indonesian prose starts.
+  let run = 0;
+  for (const word of words) {
+    run = hasCapital(word) ? run + 1 : 0;
+    if (run >= 2) return true;
+  }
+  return false;
 }
 
 /**
@@ -164,12 +213,18 @@ const WORK_WINDOW_CHARS = 160;
  * author is the printed form's first slot, so it must name the same work; a
  * different one is a draft naming two works in one label, and it refuses.
  *
- * **A bare address.** Text that does not end in a registered form and has no
- * label comma is the bare-address path (`; Jilid …`, `dan Jilid …`): the
- * existing ambiguity rule decides it. A comma-delimited field that is not an
- * address and resolves to nothing is a label-shaped token the lookup cannot
- * read — refused, never treated as bare, because that would ground by
- * elimination.
+ * **Where the token ends.** The separator between a token and the address is
+ * not part of either: a comma, a period, a colon, a dash, a newline, whitespace
+ * or a closing delimiter all end the token the same way, so
+ * `Al-Umm, Jilid …` and `Al-Umm. Jilid …` are one token. The read strips that
+ * trailing separator before matching and never depends on it being a comma.
+ *
+ * **A bare address.** Text that ends in no registered form and carries no
+ * name-shaped field before the address is the bare-address path (`Lihat
+ * Jilid …`, `; Jilid …`, `dan Jilid …`, and a citation list's later address):
+ * the existing ambiguity rule decides it. A name-shaped field the lookup cannot
+ * resolve (`Al-Mudawwana al-Kubra`, `الأم`, `Imam Nawawi`) is refused, never
+ * treated as bare — that would ground the address by elimination.
  */
 export function writtenWorkBefore(
   textBefore: string,
@@ -178,15 +233,16 @@ export function writtenWorkBefore(
   const window = stripCitationFormatting(
     textBefore.slice(Math.max(0, textBefore.length - WORK_WINDOW_CHARS)),
   );
-  const trimmed = window.trimEnd();
-  const labelled = trimmed.endsWith(",");
-  const normalized = normalizeWorkName(labelled ? trimmed.slice(0, -1) : trimmed);
+  const trimmed = window.replace(TRAILING_SEPARATOR, "");
+  const normalized = normalizeWorkName(trimmed);
   if (normalized === "") return { kind: "none" };
 
   const matched = longestSuffixMatch(normalized, forms);
   if (matched === null) {
-    if (!labelled || endsWithAddress(normalized)) return { kind: "none" };
-    return { kind: "unresolved" };
+    const field = trailingField(trimmed);
+    if (field.trim() === "") return { kind: "none" };
+    if (endsWithAddress(normalizeWorkName(field))) return { kind: "none" };
+    return nameShaped(field, forms) ? { kind: "unresolved" } : { kind: "none" };
   }
   if (matched.workIds.length > 1) return { kind: "ambiguous", workIds: matched.workIds };
   const workId = matched.workIds[0]!;
