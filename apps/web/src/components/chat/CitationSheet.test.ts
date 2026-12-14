@@ -24,6 +24,7 @@ afterEach(cleanup);
 
 const BASE: ChatCitation = {
   label: "HR. Bukhari no. 1",
+  carrier: "chunk-1",
   arabic: "حدثنا",
   machineTranslated: false,
   source: "HR. Bukhari",

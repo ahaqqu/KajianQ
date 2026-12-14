@@ -112,24 +112,36 @@ export function normalizeCitationLabel(label: string): string {
  * first-appearance order. Grammar matches inside brackets are found by the
  * same scan (`[QS. 2:255]` matches `\bQS\.`), so no separate bracket rule is
  * needed — and no non-citation bracketed text is picked up.
+ *
+ * The span list keeps repeated occurrences (a citation's work is read from the
+ * text beside it, so two occurrences of one address can name different works);
+ * this list is the distinct set of address forms the draft wrote.
  */
 export function citationCandidatesIn(text: string): string[] {
-  return scanCitations(text).map((citation) => citation.label);
+  const seen = new Set<string>();
+  const candidates: string[] = [];
+  for (const citation of scanCitations(text)) {
+    if (seen.has(citation.label)) continue;
+    seen.add(citation.label);
+    candidates.push(citation.label);
+  }
+  return candidates;
 }
 /** A citation-shaped span: its offsets in the text and its comparison form. One
  * shape for the grammar scan and every scan that composes with it. */
 export type CitationSpan = { start: number; end: number; label: string };
 /**
  * The same scan as {@link citationCandidatesIn}, but carrying each span's
- * offsets in the original text and ordered by **position in the text** rather
- * than by grammar (the candidate list is grammar-major: all Quran matches
- * before all hadith matches, whatever their order in the draft).
+ * offsets in the original text, ordered by **position in the text**, and kept
+ * **per occurrence** — two citations of one address are two spans because the
+ * work each names is read from its own span's surroundings.
  *
  * The offset+position form is what a consumer that must locate a groundable
  * citation *inside* the draft needs — the reviewer pre-gate keys its judgment
  * by citation position (ADR-0042) and must not split a claim span in the
  * middle of a citation. Both exports read the one scan, so the grammar,
- * the normalization, and the de-duplication rule cannot drift between them.
+ * the normalization and the span boundaries cannot drift between them; only
+ * the candidate list's distinct-label projection differs.
  */
 export function citationSpansIn(text: string): CitationSpan[] {
   return scanCitations(text)
@@ -137,7 +149,8 @@ export function citationSpansIn(text: string): CitationSpan[] {
     .sort((a, b) => a.start - b.start);
 }
 /**
- * The one grammar scan behind both citation-list exports (first-seen wins).
+ * The one grammar scan behind both citation-list exports, every occurrence kept
+ * in grammar-major order.
  *
  * The scan reads the **formatting-stripped** text, not the raw draft: the
  * ungrounded direction must read the same characters the comparison form does,
@@ -244,13 +257,11 @@ export function citationSpansIn(text: string): CitationSpan[] {
  */
 function scanCitations(text: string): CitationSpan[] {
   const found: CitationSpan[] = [];
-  const seen = new Set<string>();
   const { text: scanned, offsets } = stripCitationFormattingWithOffsets(text);
   for (const grammar of CITATION_GRAMMARS) {
     for (const match of scanned.matchAll(grammar.pattern())) {
       const label = normalizeCitationLabel(match[0]);
-      if (label === "" || seen.has(label)) continue;
-      seen.add(label);
+      if (label === "") continue;
       const start = offsets[match.index] ?? text.length;
       const end = offsets[match.index + match[0].length] ?? text.length;
       found.push({ start, end, label });

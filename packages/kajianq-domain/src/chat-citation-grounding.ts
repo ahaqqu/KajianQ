@@ -1,0 +1,193 @@
+import {
+  addressesInsideLabel,
+  addressesNamedBy,
+  declaresAddressList,
+} from "./chat-citation-addresses";
+import { normalizeCitationLabel } from "./chat-citation-normalize";
+import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
+import { isKitabAddress, resolveWorkPrefix, writtenWorkBefore } from "./chat-citation-work";
+import type { KitabWorkId } from "./kitab-source";
+
+/**
+ * **Which retrieved labels ground one citation-shaped span** — the single
+ * implementation of the gate's rule, returned rather than decided so every
+ * consumer of "grounded" reads the same answer.
+ *
+ * The gate's two directions, the reviewer pre-gate's passage selection and the
+ * user-visible citations frame all call this. A third consumer cannot be written
+ * by accident: the rule has one owner, and its result is the accepted label(s)
+ * rather than a boolean — the frame needs the label to find the display row, and
+ * the eval's frame path matches on exactly those labels.
+ *
+ * `candidate` is a normalized span (the grammar scan's output); `known` is the
+ * retrieved set's normalized labels, built by `knownCitationLabels` — it carries
+ * a label's embedded address, and leaves out an address more than one retrieved
+ * work claims. `writtenBefore` is the draft's own text before the span, read by
+ * the work lookup; every caller that decides grounding passes the text its
+ * draft wrote there, so a kitab span is never decided by its address alone. An
+ * address-rule test may pass the empty string, which reads as "no work written"
+ * — never as "skip the work read".
+ *
+ * **A kitab citation also names a work.** When the span is a kitab address, the
+ * work token ending at the address decides:
+ *
+ * - one work — the address grounds only to a retrieved label of that work. The
+ *   address alone grounds when that work is the one claimant; an address two
+ *   works print grounds to the named work's own printed label, so the draft's
+ *   attribution resolves the ambiguity instead of being refused for it.
+ * - no work — a bare address keeps the ambiguity rule below (one claimant
+ *   grounds, more than one refuses).
+ * - several works, an unresolved label-shaped token, or two works named in the
+ *   printed form's two slots — refuse. A token resolving to nothing is never
+ *   treated as bare: that would ground by elimination.
+ *
+ * The retrieval side cannot be widened by a written work: a work with no
+ * retrieved label carrying the address grounds nothing, so a fabricated address
+ * still refuses, and a work the retrieval does not carry cannot be invented into
+ * existence.
+ *
+ * **The address-only rule** runs three checks in the gate's order:
+ *
+ * 1. the span **is** a retrieved label (the ordinary case, and the address a
+ *    single printed label embeds);
+ * 2. the span **names addresses of its own** — a grammar that declares a list,
+ *    the Quran range, of any width — and every one of them is retrieved —
+ *    strict-whole, the interior included (ADR-0049);
+ * 3. the span **extends** a retrieved label with a grade the chunk did not
+ *    carry (`HR. Bukhari no. 573 (Sahih)`), which is the answer's provenance,
+ *    not a second address.
+ *
+ * **A declared list of ONE is a list too, and the branch reads the declaration
+ * itself.** Rule 2 decides a declared list of any width: a range whose endpoints
+ * are equal (`QS. 1:1–1`) names exactly the address its two endpoints spell, so
+ * it grounds exactly when that address is retrieved. A length test cannot see
+ * such a list at all — it reads as the ordinary case rule 1 already covers.
+ *
+ * That branch is taken **exactly when the grammar declares an address list**
+ * (`declaresAddressList`), read from the grammar's own structure rather than
+ * inferred from the shape of what the declaration named; the reason lives once on
+ * that declaration, the one owner of the mechanism, so this site points there
+ * rather than keeping a copy that can drift. A plain span's own address is the
+ * list of one its grammar declares, so it grounds on that address and on nothing
+ * else; a grammar that declares no list has no per-address reading to take and
+ * keeps the extension rule whole. A range of one the surah cannot hold
+ * (`QS. 2:0-0`, `QS. 2:999–999`) stays unenumerable and refuses above, like any
+ * other list that cannot be verified.
+ *
+ * The list rule runs **before** the extension rule, and a declared list that is
+ * not fully retrieved returns `null` rather than falling through: a spaced range
+ * (`QS. 2:255 - 256`) *does* extend the retrieved head with a space, so the
+ * extension rule alone would ground it on the head. A grammar that declares no
+ * list (the hadith number) keeps the extension rule as its only reading.
+ *
+ * A declared list the grammar **cannot enumerate** refuses too, and that refusal
+ * is read from a distinct state rather than guessed from the list's length:
+ * `addressesNamedBy` returns `null` for it, never a one-element list — the shape
+ * a single-address declaration has. Without that state the spaced spelling is
+ * weaker than its glued twin at exactly the address ADR-0049 names as the
+ * refusal case.
+ *
+ * No rule here can ground a label the retrieved set does not carry. `null`
+ * means nothing retrieved grounds the span; every returned label is in `known`
+ * by construction, so a caller can look each one up directly.
+ */
+export function groundingLabelsFor(
+  candidate: string,
+  known: ReadonlySet<string>,
+  writtenBefore: string,
+): readonly string[] | null {
+  if (isKitabAddress(candidate)) {
+    const written = writtenWorkBefore(writtenBefore);
+    if (written.kind !== "none") {
+      if (written.kind !== "work") return null;
+      return workGrounding(candidate, known, written.workId);
+    }
+  }
+  return addressGrounding(candidate, known);
+}
+
+/** The gate's address rule, without the work a kitab span may name. */
+function addressGrounding(candidate: string, known: ReadonlySet<string>): readonly string[] | null {
+  if (known.has(candidate)) return [candidate];
+  // A declared list the grammar could not enumerate is unverifiable: refuse
+  // outright, before the branch below can mistake it for a single address.
+  const declared = addressesNamedBy(candidate);
+  if (declared === null) return null;
+  // ADR-0049: every address the citation's own grammar declares it names must be
+  // present — a declared list of ONE exactly like a list of two. The branch is
+  // keyed to the grammar's DECLARATION (`declaresAddressList`), read from the
+  // grammar's own structure, never to the shape of the addresses it named — the
+  // declaration is the one owner of that fact. A grammar that declares no list
+  // has no address list to decide address by address: it names the label itself
+  // whole and keeps the extension rule below.
+  const named = declared.map(canonicalizeCitationSpelling);
+  if (declaresAddressList(candidate)) {
+    // A declared list that enumerated nothing is unverifiable too: refuse it
+    // rather than grounding a citation on an empty set.
+    if (named.length === 0) return null;
+    return named.every((address) => known.has(address)) ? named : null;
+  }
+  // The extension rule can match more than one known label (a shortened label
+  // and the same label carrying the grade), so all matches come back: this
+  // function's result is then exactly the labels the gate records as grounded
+  // for that span.
+  const extended = [...known].filter((label) => candidate.startsWith(`${label} `));
+  if (extended.length > 0) return extended;
+  return null;
+}
+
+/** The known label that carries `address` for `workId`, and the works claiming it. */
+type WorkClaims = {
+  /** Normalized address → every work whose known printed label carries it. */
+  readonly worksByAddress: ReadonlyMap<string, ReadonlySet<KitabWorkId>>;
+  /** Work + address → a known label of that work carrying that address. */
+  readonly labelByWorkAddress: ReadonlyMap<string, string>;
+};
+
+function workAddressKey(workId: KitabWorkId, address: string): string {
+  return `${workId}\u0000${address}`;
+}
+
+/**
+ * The work each known printed label names, read from the label's own prefix by
+ * the same lookup that reads a draft's token — never a second notion of the
+ * work. A prefix the registry does not carry contributes no claim: the gate can
+ * attribute an address to a work only when it can name that work.
+ */
+function claimsOf(known: ReadonlySet<string>): WorkClaims {
+  const worksByAddress = new Map<string, Set<KitabWorkId>>();
+  const labelByWorkAddress = new Map<string, string>();
+  for (const label of known) {
+    for (const { address, prefix } of addressesInsideLabel(label)) {
+      const workId = resolveWorkPrefix(prefix);
+      if (workId === null) continue;
+      const knownAddress = normalizeCitationLabel(address);
+      if (knownAddress === "") continue;
+      const works = worksByAddress.get(knownAddress) ?? new Set<KitabWorkId>();
+      works.add(workId);
+      worksByAddress.set(knownAddress, works);
+      const key = workAddressKey(workId, knownAddress);
+      if (!labelByWorkAddress.has(key)) labelByWorkAddress.set(key, label);
+    }
+  }
+  return { worksByAddress, labelByWorkAddress };
+}
+
+/**
+ * Ground `address` to `workId`: when the address itself is known, the work must
+ * be the one that claims it; when it is not known because two works print it,
+ * the work's own printed label is the accepted form. A work whose label the
+ * retrieval does not carry grounds nothing.
+ */
+function workGrounding(
+  address: string,
+  known: ReadonlySet<string>,
+  workId: KitabWorkId,
+): readonly string[] | null {
+  const claims = claimsOf(known);
+  if (known.has(address)) {
+    return claims.worksByAddress.get(address)?.has(workId) === true ? [address] : null;
+  }
+  const label = claims.labelByWorkAddress.get(workAddressKey(workId, address));
+  return label === undefined ? null : [label];
+}

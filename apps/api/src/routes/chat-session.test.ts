@@ -238,6 +238,7 @@ describe("GET /v1/chat/sessions/:id/messages", () => {
     expect(assistant?.citations?.citations).toEqual([
       {
         label: "QS. 2:255",
+        carrier: "c3",
         arabic: AYAT_KURSI.textAr,
         translation: AYAT_KURSI.textId,
         machineTranslated: false,

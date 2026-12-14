@@ -114,6 +114,7 @@ export {
   knownCitationLabels,
   knownLabelsByChunk,
   citationCandidatesIn,
+  citationSpansIn,
   normalizeCitationLabel,
   // The per-address rule's two public halves: `groundingLabelsFor` is what the
   // gate and the citations frame both read to decide what is grounded, and
@@ -124,6 +125,10 @@ export {
   // refuse.
   groundingLabelsFor,
   addressesNamedBy,
+  // The same declaration through the comparison form: the eval's injected
+  // grammar reads what a label names as a SET, so a printed label answers with
+  // the address it embeds instead of its whole text.
+  addressesNamedByLabel,
 } from "./chat-citation-validator";
 export {
   createKajianQGenerator,

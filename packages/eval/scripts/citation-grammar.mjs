@@ -14,7 +14,7 @@
  * injected grammar what a label names.
  */
 import {
-  addressesNamedBy,
+  addressesNamedByLabel,
   citationCandidatesIn,
   normalizeCitationLabel,
 } from "@app/kajianq-domain";
@@ -22,5 +22,10 @@ import {
 export const CITATION_GRAMMAR = {
   normalizeLabel: normalizeCitationLabel,
   labelsInText: citationCandidatesIn,
-  addressesNamedBy,
+  // What a label names as a SET. The domain's read answers a printed label with
+  // the address it embeds (`<Work>, <Author>, Jilid N, Hal. M`) — the exact shape
+  // the gate accepts from a draft naming one of two works that print the same
+  // page — so the no-citations-frame path credits the address a question
+  // requires instead of scoring the whole printed label as the evidence.
+  addressesNamedBy: addressesNamedByLabel,
 };

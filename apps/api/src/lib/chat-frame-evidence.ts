@@ -1,7 +1,7 @@
 import type { ChatChain, ChatTraceChunk, Trace, TraceEvent } from "@app/contracts";
 import type { DocChildById, NarratorIdsLookup, RagStore } from "@app/infra";
 import {
-  citationCandidatesIn,
+  citationSpansIn,
   groundingLabelsFor,
   knownLabelsByChunk,
   type StoreBridge,
@@ -165,8 +165,9 @@ export type CitedRow = { label: string; chunk: DocChildById };
  * retrieval refs, so a chunk the run never retrieved can never appear.
  *
  * A span keeps the form the answer wrote (`QS. 3:1-2`) while the chunk that
- * backs it is the first retrieved address the gate grounded (the range's head):
- * the same split the citation chips use.
+ * backs it is the first label the gate grounded (the range's head; for a kitab
+ * address two works print, the work the answer named): the same split the
+ * citation chips use.
  */
 export function citedSourcesOf(input: {
   chunkIds: readonly string[];
@@ -180,7 +181,8 @@ export function citedSourcesOf(input: {
     return [{ id: chunk.id, text: chunk.textAr, metadata: chunk.metadata, chunk }];
   });
   // The gate's own known-label map, so a kitab label's embedded address backs its
-  // row and an address more than one work claims backs none.
+  // row; an address two works print is not a key, and the gate resolves it to the
+  // named work's printed label instead.
   const grounded = new Map<string, DocChildById>();
   for (const [label, carrying] of knownLabelsByChunk(chunks)) {
     const first = carrying[0];
@@ -188,16 +190,21 @@ export function citedSourcesOf(input: {
   }
   const known = new Set(grounded.keys());
   const rows: CitedRow[] = [];
-  for (const span of citationCandidatesIn(input.answerText)) {
-    const labels = groundingLabelsFor(span, known);
+  for (const span of citationSpansIn(input.answerText)) {
+    const labels = groundingLabelsFor(span.label, known, input.answerText.slice(0, span.start));
     if (labels === null) continue;
     // The citation keeps the span as the answer wrote it, backed by the first
-    // address that grounds it — for a range, its head verse.
+    // label that grounds it — for a range, its head verse; for a kitab address
+    // two works print, the named work's own label.
     const chunk = labels
       .map((label) => grounded.get(label))
       .find((candidate): candidate is DocChildById => candidate !== undefined);
-    if (chunk === undefined || rows.some((row) => row.label === span)) continue;
-    rows.push({ label: span, chunk });
+    if (chunk === undefined) continue;
+    // Two citations written as the same address can name different works when
+    // that address is two works' page; the carrier is part of the row's identity,
+    // so each named work keeps its own row and source.
+    if (rows.some((row) => row.label === span.label && row.chunk.id === chunk.id)) continue;
+    rows.push({ label: span.label, chunk });
   }
   return { rows, sources: sourcesOf(rows) };
 }

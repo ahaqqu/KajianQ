@@ -132,3 +132,23 @@ export function addressesInsideLabel(label: string): readonly LabelAddress[] {
   }
   return addresses;
 }
+
+/**
+ * Every address a label names **when labels are compared as sets** — the read
+ * the eval's injected grammar exposes: a label that begins with a grammar
+ * declares through {@link addressesNamedBy} (the Quran range's addresses, or
+ * itself), and a printed label whose address sits inside it
+ * (`<Work>, <Author>, Jilid N, Hal. M, Bab …`) names the address
+ * {@link addressesInsideLabel} reads there.
+ *
+ * The two are one answer, so a consumer comparing a required citation against
+ * an accepted label needs one call and no second notion of what a label names.
+ * The citation gate keeps calling {@link addressesNamedBy} for its own decision:
+ * a comparison form is not a claim about which address a span may ground, and
+ * widening that read would let a printed label's work text decide a span.
+ */
+export function addressesNamedByLabel(label: string): readonly string[] | null {
+  const named = addressesNamedBy(label);
+  if (named === null || named.length > 0) return named;
+  return addressesInsideLabel(label).map((found) => found.address);
+}

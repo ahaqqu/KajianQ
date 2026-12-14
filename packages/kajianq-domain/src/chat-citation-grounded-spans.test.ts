@@ -8,10 +8,12 @@ import { routedQuery } from "./test-utils/routed-query";
 import {
   citationCandidatesIn,
   citationLabelsOf,
+  citationSpansIn,
   groundingLabelsFor,
   normalizeCitationLabel,
   validateCitations,
 } from "./chat-citation-validator";
+import { formatKitabCitation } from "./kitab-source";
 
 /**
  * The grounded set has one owner: {@link groundingLabelsFor} applied to the
@@ -247,7 +249,17 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
       {
         name: "kitab address",
         answer: "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102.",
-        chunks: [chunk("Jilid 1, Hal. 102")],
+        chunks: [chunk(formatKitabCitation({ workId: "al-umm", volume: 1, page: 102 }))],
+      },
+      {
+        name: "kitab short title",
+        answer: "Menurut [Ihya, Jilid 4, Hal. 16].",
+        chunks: [chunk(formatKitabCitation({ workId: "ihya", volume: 4, page: 16 }))],
+      },
+      {
+        name: "kitab wrong work",
+        answer: "Menurut Al-Mudawwana, Imam Sahnun, Jilid 1, Hal. 102.",
+        chunks: [chunk(formatKitabCitation({ workId: "al-umm", volume: 1, page: 102 }))],
       },
       {
         name: "fabricated hadith",
@@ -287,9 +299,9 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
       );
       const expectedGrounded = new Set<string>();
       const expectedUngrounded: string[] = [];
-      for (const span of citationCandidatesIn(shape.answer)) {
-        const accepted = groundingLabelsFor(span, known);
-        if (accepted === null) expectedUngrounded.push(span);
+      for (const span of citationSpansIn(shape.answer)) {
+        const accepted = groundingLabelsFor(span.label, known, shape.answer.slice(0, span.start));
+        if (accepted === null) expectedUngrounded.push(span.label);
         else for (const label of accepted) expectedGrounded.add(label);
       }
       const gate = validateCitations(shape.answer, shape.chunks);
@@ -332,7 +344,7 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
       {
         name: "kitab",
         answer: "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102.",
-        chunks: [chunk("Jilid 1, Hal. 102")],
+        chunks: [chunk(formatKitabCitation({ workId: "al-umm", volume: 1, page: 102 }))],
         grounded: ["Jilid 1, Hal. 102"],
       },
     ];

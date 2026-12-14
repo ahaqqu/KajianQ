@@ -19,6 +19,7 @@ const TRANSCRIPT: ChatSessionMessages = {
         citations: [
           {
             label: "QS. 2:255",
+            carrier: "chunk-quran",
             arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
             translation: "Allah, tidak ada tuhan selain Dia.",
             machineTranslated: false,
@@ -77,6 +78,7 @@ describe("conversationMarkdown", () => {
             citations: [
               {
                 label: "HR. Bukhari no. 1",
+                carrier: "chunk-hadith",
                 arabic: "حدثنا",
                 grade: "sahih",
                 machineTranslated: false,
@@ -122,6 +124,7 @@ describe("conversationMarkdown", () => {
             citations: [
               {
                 label: "HR. Bukhari no. 1",
+                carrier: "chunk-hadith",
                 arabic: "حدثنا",
                 grade: "sahih",
                 machineTranslated: false,

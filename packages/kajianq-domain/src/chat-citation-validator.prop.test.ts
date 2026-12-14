@@ -340,13 +340,13 @@ describe("normalizeCitationLabel — property (#253 tail class, review B1)", () 
           // endpoints spell — and not merely the head of a written string.
           expect(addressesNamedBy(form), form).toEqual([address]);
           // The comparison half, at the one owner the gate and the frame share.
-          expect(groundingLabelsFor(form, new Set([address])), form).toEqual([address]);
+          expect(groundingLabelsFor(form, new Set([address]), ""), form).toEqual([address]);
           expect(validateCitations(`Lihat ${form} ya`, [chunk(address)]).ungrounded, form).toEqual(
             [],
           );
           // The refused direction: a neighbouring verse retrieved is not the
           // address the span names, and the refusal still names the span.
-          expect(groundingLabelsFor(form, new Set([neighbour])), form).toBeNull();
+          expect(groundingLabelsFor(form, new Set([neighbour]), ""), form).toBeNull();
           expect(
             validateCitations(`Lihat ${form} ya`, [chunk(neighbour)]).ungrounded,
             form,
@@ -392,10 +392,10 @@ describe("normalizeCitationLabel — property (#253 tail class, review B1)", () 
         // The declaration is structural, so the per-address branch is taken.
         expect(declaresAddressList(candidate), address).toBe(true);
         // The class: nothing but the marker was retrieved, and it grounds nothing.
-        expect(groundingLabelsFor(candidate, new Set([marker])), address).toBeNull();
+        expect(groundingLabelsFor(candidate, new Set([marker]), ""), address).toBeNull();
         // The other direction: the address the span names grounds it, alone.
-        expect(groundingLabelsFor(candidate, new Set([address])), address).toEqual([address]);
-        expect(groundingLabelsFor(candidate, new Set([address, marker])), address).toEqual([
+        expect(groundingLabelsFor(candidate, new Set([address]), ""), address).toEqual([address]);
+        expect(groundingLabelsFor(candidate, new Set([address, marker]), ""), address).toEqual([
           address,
         ]);
       }
@@ -439,7 +439,7 @@ describe("normalizeCitationLabel — property (#253 tail class, review B1)", () 
         const known = new Set(families[family]!);
         const span = spans[rendering]!;
         const candidate = citationCandidatesIn(`Lihat ${span} ya`)[0]!;
-        const verdict = groundingLabelsFor(candidate, known);
+        const verdict = groundingLabelsFor(candidate, known, "");
         // Every shape in this space begins with the Quran grammar, which declares an
         // address list — the branch that decides a span per address.
         expect(declaresAddressList(candidate), span).toBe(true);
@@ -459,7 +459,7 @@ describe("normalizeCitationLabel — property (#253 tail class, review B1)", () 
         // citation the gate accepted with less.
         if (verdict !== null) {
           expect(
-            groundingLabelsFor(candidate, new Set([...known, address, marker])),
+            groundingLabelsFor(candidate, new Set([...known, address, marker]), ""),
             span,
           ).not.toBeNull();
         }

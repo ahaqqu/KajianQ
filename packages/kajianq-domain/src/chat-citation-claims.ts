@@ -18,37 +18,31 @@ import { citationSpansIn, groundingLabelsFor, knownLabelsByChunk } from "./chat-
  * is the text), so a citation the deterministic validator grounded is always
  * inside exactly one of them.
  */
-function claimSpansIn(text: string): string[] {
+type ClaimSpan = { text: string; start: number; end: number };
+
+function claimSpansWithOffsetsIn(text: string): ClaimSpan[] {
   const masked = text.split("");
   for (const citation of citationSpansIn(text)) {
     for (let i = citation.start; i < citation.end; i += 1) masked[i] = "x";
   }
   const boundaries = /[.!?…]+\s+|\n+/g;
-  const spans: string[] = [];
+  const spans: ClaimSpan[] = [];
   let start = 0;
   for (const match of masked.join("").matchAll(boundaries)) {
     const end = (match.index ?? 0) + match[0].length;
-    spans.push(text.slice(start, end));
+    const raw = text.slice(start, end);
+    const trimmed = raw.trim();
+    if (trimmed !== "") {
+      spans.push({ text: trimmed, start: start + raw.indexOf(trimmed), end });
+    }
     start = end;
   }
-  spans.push(text.slice(start));
-  return spans.map((span) => span.trim()).filter((span) => span !== "");
-}
-
-/**
- * The claim span a citation sits in: the span whose **own** citation labels
- * include it. Compared label against label, so the lookup never rests on the
- * citation comparison form preserving containment — a property of a spelling rule
- * rather than of this read, and one a fold of the collection name has to earn at
- * every position it rewrites.
- */
-export function claimForCitation(
-  spans: readonly string[],
-  normalizedLabel: string,
-): string | undefined {
-  return spans.find((span) =>
-    citationSpansIn(span).some((citation) => citation.label === normalizedLabel),
-  );
+  const raw = text.slice(start);
+  const trimmed = raw.trim();
+  if (trimmed !== "") {
+    spans.push({ text: trimmed, start: start + raw.indexOf(trimmed), end: text.length });
+  }
+  return spans;
 }
 
 /**
@@ -57,12 +51,21 @@ export function claimForCitation(
  * span partition is the draft's own sentences, so this is the degenerate case, not
  * the ordinary one) is claimed by the whole draft: the vendor judges it against the
  * widest honest reading of what the answer asserted rather than against nothing.
+ *
+ * Each occurrence is claimed by the span **containing its own start**, not by its
+ * label: two occurrences of one address in different sentences keep their own
+ * claims, which is what the work read needs when they name different works.
  */
-export function citationClaimsIn(draft: string): readonly { label: string; claim: string }[] {
-  const spans = claimSpansIn(draft);
+export function citationClaimsIn(
+  draft: string,
+): readonly { label: string; claim: string; start: number }[] {
+  const spans = claimSpansWithOffsetsIn(draft);
   return citationSpansIn(draft).map((citation) => ({
     label: citation.label,
-    claim: claimForCitation(spans, citation.label) ?? draft.trim(),
+    claim:
+      spans.find((span) => citation.start >= span.start && citation.start < span.end)?.text ??
+      draft.trim(),
+    start: citation.start,
   }));
 }
 
@@ -118,8 +121,9 @@ export type CitedPassage = { address: string; text: string };
 export function passagesForCitation(
   label: string,
   byLabel: ReadonlyMap<string, readonly string[]>,
+  writtenBefore: string,
 ): CitedPassage[] {
-  const accepted = groundingLabelsFor(label, new Set(byLabel.keys()));
+  const accepted = groundingLabelsFor(label, new Set(byLabel.keys()), writtenBefore);
   if (accepted === null) return [];
   const passages: CitedPassage[] = [];
   for (const address of accepted) {

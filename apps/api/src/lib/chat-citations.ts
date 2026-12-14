@@ -55,6 +55,7 @@ function toCitation(
   const machineTranslated = translation !== undefined && hasMachineTranslation({ metadata: meta });
   return {
     label,
+    carrier: chunk.id,
     arabic: chunk.textAr,
     ...(translation !== undefined ? { translation } : {}),
     ...(typeof grade === "string" && grade !== "" ? { grade } : {}),
