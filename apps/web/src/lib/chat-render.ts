@@ -41,12 +41,14 @@ export type AnswerBlock =
   | { kind: "list"; ordered: boolean; items: AnswerInline[][] };
 
 /**
- * The citation rows still to be handed out, keyed by label. One address cited
- * under two works is two frame rows with the same label and different carriers,
- * so a location is paired with the NEXT row of its label in frame order — the
- * frame emits one row per cited span occurrence, in text order (`citedSourcesOf`
- * walks the answer's spans), so the first occurrence of a label opens the first
- * row and the third its own row again.
+ * The citation rows still to be handed out, keyed by label. The answer text is
+ * all a location can be found by — it carries labels, never carriers — so the
+ * label here is a LOCATOR, not the row's identity: one address cited under two
+ * works is two frame rows with the same label and different carriers, and a
+ * location is paired with the NEXT row of its label in frame order. The frame
+ * emits one row per cited span occurrence, in text order (`citedSourcesOf` walks
+ * the answer's spans), so the first occurrence of a label opens the first row and
+ * the third its own row again, each with its own carrier.
  */
 type CitationPairing = {
   readonly rowsByLabel: ReadonlyMap<string, readonly ChatCitation[]>;
