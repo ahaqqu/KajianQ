@@ -335,9 +335,14 @@ describe("generated OpenAPI doc", () => {
     // The echo reuses the shared pipe, so it must carry the same maxLength and
     // the role-neutral description — never the request's 400 sentence.
     const echoed = stringLeaves(schema).filter((leaf) =>
-      /\.anchor\.anyOf\[0\]\.properties\.(id|grade|grader)$/.test(leaf.path),
+      /\.anchor\.anyOf\[0\]\.properties\.(id|carrier|grade|grader)$/.test(leaf.path),
     );
-    expect(echoed.map((leaf) => leaf.path.split(".").pop())).toEqual(["id", "grade", "grader"]);
+    expect(echoed.map((leaf) => leaf.path.split(".").pop())).toEqual([
+      "id",
+      "carrier",
+      "grade",
+      "grader",
+    ]);
     for (const leaf of echoed) {
       expect(leaf.maxLength, leaf.path).toBe(FEEDBACK_ANCHOR_STRING_MAX_LENGTH);
       expect(leaf.schema.description, leaf.path).toContain("code points");

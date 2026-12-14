@@ -26,9 +26,10 @@ import {
  *  2. The answer exists, has a persisted trace, and belongs to the caller; unknown
  *     and foreign answers are both 404, indistinguishably.
  *  3. A flag's anchor is validated against the persisted trace — chunk ids against
- *     the retrieval refs, other labels against the citations frame. A malformed
- *     anchor is a 422, never a stored row; a DEGRADED derivation is a 503
- *     `anchor_unavailable`, a server-side condition, never blamed on the user's input.
+ *     the retrieval refs, citation-family anchors against the row their carrier
+ *     names in the citations frame. A malformed anchor is a 422, never a stored
+ *     row; a DEGRADED derivation is a 503 `anchor_unavailable`, a server-side
+ *     condition, never blamed on the user's input.
  *
  * Rate limiting is inherited from the /v1 middleware, per-IP.
  */

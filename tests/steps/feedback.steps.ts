@@ -6,7 +6,8 @@ import { expect } from "@playwright/test";
  * LLM spend in CI. The POST /v1/feedback interception captures the request
  * body so each scenario asserts the ANCHOR the client sent: a thumb carries
  * the answer rating with no anchor; a Trace-panel flag carries the chunk id;
- * a citation-sheet flag carries the citation label. The wire shapes mirror
+ * a citation-sheet flag carries the citation label AND the carrier of the row
+ * the reader opened. The wire shapes mirror
  * the shared @app/contracts feedback contract the route validates: the stub
  * 404s a message id that is not a uuid, so the fixture cannot drift back to a
  * non-uuid placeholder and still show the sent state.
@@ -138,8 +139,15 @@ Then("the flag button confirms the report", async ({ page }) => {
   await expect(page.getByTestId("trace-chunk-flag-chunk-1-sent")).toBeVisible();
 });
 
-Then("the flag carries the citation label and the reason category", async () => {
+Then("the flag carries the citation label, its carrier and the reason category", async () => {
   expect(feedbackBodies).toHaveLength(1);
   const anchor = (feedbackBodies[0] ?? {})["anchor"] as Record<string, unknown>;
-  expect(anchor).toEqual({ type: "citation", category: "wrong_citation", id: "QS. 2:255" });
+  // The carrier is the row's identity: the sheet is open on the citation the
+  // chip handed it, so the report names that passage, never a label match.
+  expect(anchor).toEqual({
+    type: "citation",
+    category: "wrong_citation",
+    id: "QS. 2:255",
+    carrier: "chunk-1",
+  });
 });

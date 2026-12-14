@@ -145,6 +145,10 @@ _Avoid_: reference link (implies a URL), footnote
 A citation name the work registry declares for a kitab: its full title, its author, its title with the author in the printed order, or its curated **Short Title**. The work a kitab citation names is read from the token immediately before the address and resolved exactly against these forms; a token that resolves to none, or to more than one work, refuses (ADR-0074).
 _Avoid_: work alias (implies a synonym the registry did not declare), author match (that is one form, not the rule)
 
+**Citation Carrier**:
+The trace-retrieved chunk id one citation row is backed by, and that row's identity: one address printed by two works is two rows with the same label, so a chip — and a feedback flag on it — names its row by the carrier, never by the label alone (ADR-0040). The carrier is always one of the answer trace's own retrieval refs.
+_Avoid_: source id (that names the work), label id (a label is shared, a carrier is not)
+
 **Short Title**:
 A work's curated citation name shorter than its full title (for example `Ihya`), declared in the registry beside the title and author. It is not derived by trimming the title or the author's name: only a declared short title is a citation work form (ADR-0074).
 _Avoid_: abbreviation (implies a mechanical shortening), nickname
@@ -170,7 +174,7 @@ The product's canonical not-a-fatwa/consult-ulama copy — `Jawaban ini bukan fa
 _Avoid_: fatwa notice, legal disclaimer (generic — names no claim), weak-hadith disclaimer (that is the Dhaif warning)
 
 **Feedback anchor**:
-The element reference a feedback report carries (#13): a thumbs row anchors `answer`; a flag anchors one Trace element — `chunk` (a trace chunk id), `citation`, `translation`, or `grade` (a citation label) — with exactly one reason category per anchor type (`irrelevant_chunk`, `wrong_citation`, `bad_machine_translation`, `questionable_grade`). The server stores a flag only if the persisted Trace grounds the anchor; flags persist as rating −1. Identifiers come from the shared contract's frames only, never free-form coordinates (ADR-0007).
+The element reference a feedback report carries (#13): a thumbs row anchors `answer`; a flag anchors one Trace element — `chunk` (a trace chunk id), `citation`, `translation`, or `grade` (a citation row: its label and its **Citation Carrier**), or `chain` (that row plus one chain entry's position, grade and grader) — with exactly one reason category per anchor type (`irrelevant_chunk`, `wrong_citation`, `bad_machine_translation`, `questionable_grade`). The server stores a flag only if the persisted Trace grounds the anchor, resolving a citation flag by the carrier so the report lands on the row the reader saw; flags persist as rating −1. Identifiers come from the shared contract's frames only, never free-form coordinates (ADR-0007).
 _Avoid_: report tag, flag type, feedback reason (unqualified)
 
 **Narrator**:

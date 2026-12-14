@@ -5,10 +5,11 @@ import { sendFeedback } from "../../lib/feedback";
 import { t, useLocale, type Locale } from "../../lib/i18n";
 
 /**
- * The grade flag for one rendered chain row: the citation label, the row's
- * position, and that row's own verdict. The server re-derives the row and
- * rejects a mismatch, so a complaint can always be resolved to the sanad the
- * reader was looking at — never to the passage's flattened grade.
+ * The grade flag for one rendered chain row: the citation's label and carrier,
+ * the row's position, and that row's own verdict. The server re-derives the row
+ * and rejects a mismatch, so a complaint can always be resolved to the sanad the
+ * reader was looking at — never to the passage's flattened grade, and never to
+ * another row that happens to share the label.
  */
 export function chainGradeAnchor(
   citation: ChatCitation,
@@ -19,6 +20,7 @@ export function chainGradeAnchor(
     type: "chain",
     category: "questionable_grade",
     id: citation.label,
+    carrier: citation.carrier,
     chainIndex: index,
     ...(chain.grade !== undefined ? { grade: chain.grade } : {}),
     ...(chain.grader !== undefined ? { grader: chain.grader } : {}),
@@ -112,9 +114,9 @@ export function FeedbackBar({ messageId, persisted }: { messageId: string; persi
 /**
  * One trace-anchored flag button: `anchor` is the CONTRACT's `FeedbackAnchor`
  * variant carrying the element reference the frames actually showed (a chunk id
- * from the Trace panel, a citation label from the passage sheet); the server
- * re-validates it against the persisted trace — the client never invents an
- * anchor.
+ * from the Trace panel, a citation row's label and carrier from the passage
+ * sheet); the server re-validates it against the persisted trace — the client
+ * never invents an anchor.
  */
 export function FlagButton({
   messageId,

@@ -63,7 +63,12 @@ export function MessageCard({
           <FlagButton
             messageId={message.id}
             persisted={persisted}
-            anchor={{ type: "citation", category: "wrong_citation", id: active.label }}
+            anchor={{
+              type: "citation",
+              category: "wrong_citation",
+              id: active.label,
+              carrier: active.carrier,
+            }}
             labelKey="flagWrongCitation"
             testId="flag-citation"
           />
@@ -75,6 +80,7 @@ export function MessageCard({
                 type: "translation",
                 category: "bad_machine_translation",
                 id: active.label,
+                carrier: active.carrier,
               }}
               labelKey="flagBadTranslation"
               testId="flag-translation"
@@ -84,7 +90,12 @@ export function MessageCard({
             <FlagButton
               messageId={message.id}
               persisted={persisted}
-              anchor={{ type: "grade", category: "questionable_grade", id: active.label }}
+              anchor={{
+                type: "grade",
+                category: "questionable_grade",
+                id: active.label,
+                carrier: active.carrier,
+              }}
               labelKey="flagQuestionableGrade"
               testId="flag-grade"
             />

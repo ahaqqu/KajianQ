@@ -253,10 +253,11 @@ describe("readJsonBody — JSON syntax", () => {
 describe("readJsonBody — size", () => {
   it("rejects a streamed body over the ceiling with 413, without buffering it all", async () => {
     const chunk = textBytes("a".repeat(16 * 1024));
-    const result = await readJsonBody(
-      request(streamOf([chunk, chunk, chunk, chunk, chunk])),
-      "chat",
+    const chunks = Array.from(
+      { length: Math.ceil(BODY_MAX_BYTES / chunk.byteLength) + 1 },
+      () => chunk,
     );
+    const result = await readJsonBody(request(streamOf(chunks)), "chat");
     expect(result).toMatchObject({ success: false, error: "payload_too_large", status: 413 });
   });
 
@@ -332,7 +333,7 @@ describe("readJsonBody — rejection contract", () => {
 
   it("keeps the ceiling above the worst-case legal feedback body", async () => {
     // A chain flag is the widest valid shape: free text at its own code-point
-    // cap plus three anchored strings at the shared anchor cap. Every allowed
+    // cap plus four anchored strings at the shared anchor cap. Every allowed
     // code point is an astral character escaped as two \uXXXX sequences, and
     // the payload is schema-valid, so the fuzz can generate exactly it.
     const astral = (codePoints: number) => "😀".repeat(codePoints);
@@ -342,6 +343,7 @@ describe("readJsonBody — rejection contract", () => {
         type: "chain",
         category: "questionable_grade",
         id: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
+        carrier: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
         chainIndex: 0,
         grade: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
         grader: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),

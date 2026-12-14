@@ -51,7 +51,8 @@ export type FeedbackCategory = v.InferOutput<typeof FeedbackCategorySchema>;
 
 /**
  * The ceiling for every string a flag anchors with: the anchor `id` (a trace
- * chunk id or a citation label) and a chain row's own `grade` and `grader`.
+ * chunk id or a citation label), a citation's `carrier`, and a chain row's own
+ * `grade` and `grader`.
  *
  * The bound is the transport's, not the element's. The write route refuses a
  * request body over its byte ceiling with `413 payload_too_large`, so a
@@ -82,7 +83,7 @@ export const FeedbackAnchorStringSchema = v.pipe(
   ),
   v.metadata({ maxLength: FEEDBACK_ANCHOR_STRING_MAX_LENGTH }),
   v.description(
-    `A trace-anchored string — an anchor id (a trace chunk id or a citation label) or a chain row's own grade or grader — at most ${FEEDBACK_ANCHOR_STRING_MAX_LENGTH} code points on the raw string with no trim. JSON Schema maxLength counts the same code points, so the published bound and this check are one rule. The bound is what keeps the widest schema-valid feedback body within the route's request-body byte ceiling.`,
+    `A trace-anchored string — an anchor id (a trace chunk id or a citation label), a citation's carrier, or a chain row's own grade or grader — at most ${FEEDBACK_ANCHOR_STRING_MAX_LENGTH} code points on the raw string with no trim. JSON Schema maxLength counts the same code points, so the published bound and this check are one rule. The bound is what keeps the widest schema-valid feedback body within the route's request-body byte ceiling.`,
   ),
 );
 
@@ -91,13 +92,17 @@ export const FeedbackAnchorStringSchema = v.pipe(
  * the client saw it in a server-derived frame:
  *   - `chunk` → the trace chunk id (the Trace panel's rows);
  *   - `citation` / `translation` / `grade` → the citation label (the chip and
- *     its passage sheet). The server re-derives the citations frame from the
- *     persisted trace and rejects a label it does not ground.
- *   - `chain` → the citation label plus the row's position in that citation's
- *     rendered `chains` list, and that row's own grade and grader when it has
- *     them. The server re-derives the row and rejects an anchor whose position,
- *     grade or grader does not match it; a chain anchor never names the
- *     passage's flattened grade.
+ *     its passage sheet) plus the citation's `carrier`, the chunk the row is
+ *     backed by. The label alone does not name a row: one address printed by
+ *     two works is two rows with the same label, so the server resolves the row
+ *     by its carrier and refuses an anchor whose label the row does not carry.
+ *     The server re-derives the citations frame from the persisted trace, so a
+ *     carrier the trace does not ground is refused too.
+ *   - `chain` → the citation label and carrier as above, plus the row's
+ *     position in that citation's rendered `chains` list, and that row's own
+ *     grade and grader when it has them. The server re-derives the row and
+ *     rejects an anchor whose position, grade or grader does not match it; a
+ *     chain anchor never names the passage's flattened grade.
  */
 export const FeedbackAnchorSchema = v.variant("type", [
   v.object({
@@ -109,21 +114,25 @@ export const FeedbackAnchorSchema = v.variant("type", [
     type: v.literal("citation"),
     category: v.literal("wrong_citation"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackAnchorStringSchema,
   }),
   v.object({
     type: v.literal("translation"),
     category: v.literal("bad_machine_translation"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackAnchorStringSchema,
   }),
   v.object({
     type: v.literal("grade"),
     category: v.literal("questionable_grade"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackAnchorStringSchema,
   }),
   v.object({
     type: v.literal("chain"),
     category: v.literal("questionable_grade"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackAnchorStringSchema,
     chainIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
     grade: v.optional(FeedbackAnchorStringSchema),
     grader: v.optional(FeedbackAnchorStringSchema),
@@ -141,7 +150,7 @@ export type FeedbackAnchor = v.InferOutput<typeof FeedbackAnchorSchema>;
 const FeedbackRequestAnchorSchema = v.pipe(
   FeedbackAnchorSchema,
   v.description(
-    "The trace-anchored element to flag. An anchor string over the published cap on `id`, `grade` or `grader` is 400 invalid_request before auth or the store.",
+    "The trace-anchored element to flag. An anchor string over the published cap on `id`, `carrier`, `grade` or `grader` is 400 invalid_request before auth or the store.",
   ),
 );
 
@@ -235,6 +244,8 @@ export const FeedbackResponseSchema = v.object({
       type: FeedbackAnchorTypeSchema,
       category: FeedbackCategorySchema,
       id: FeedbackAnchorStringSchema,
+      /** The citation row's carrier, echoed for the flags that name one. */
+      carrier: v.optional(FeedbackAnchorStringSchema),
       /** A chain anchor's row position and that row's own verdict, when graded. */
       chainIndex: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
       grade: v.optional(FeedbackAnchorStringSchema),

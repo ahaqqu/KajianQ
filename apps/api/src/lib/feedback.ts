@@ -23,11 +23,12 @@ export { FEEDBACK_OPENAPI, parseFeedbackRequest } from "./feedback-openapi";
  *
  * The invariant this module owns: **a flag may only anchor an element the
  * persisted trace actually grounds.** Chunk anchors must be trace chunk refs
- * (the Trace panel's rows); citation/translation/grade anchors must be labels
- * the server-side citations derivation emits for that answer (the chips and
- * their passage sheet). A flag for an element the trace does not ground is
- * malformed — the same "never without provenance" posture the citations frame
- * itself takes (ADR-0040) — so a report is always actionable.
+ * (the Trace panel's rows); citation/translation/grade/chain anchors must name a
+ * row the server-side citations derivation emits for that answer (the chips and
+ * their passage sheet), by the row's carrier and its label. A flag for an element
+ * the trace does not ground is malformed — the same "never without provenance"
+ * posture the citations frame itself takes (ADR-0040) — so a report is always
+ * actionable.
  */
 /**
  * The citations-frame derivation a flag's label must appear in: a frame, or
@@ -87,14 +88,21 @@ export async function deriveFeedbackCitations(input: {
 
 /**
  * Is the anchor grounded? A chunk id must be a trace retrieval ref; a
- * citation/translation/grade label must be a label of the derived citations
- * frame. A translation anchor requires the citation's machine-provenance flag,
- * not merely a translation layer: every stored translation is human-made unless
- * a producer marks otherwise (ADR-0073), and flagging a human translation as a
- * bad machine translation is a claim the server must not store. A grade anchor
- * is valid only for a citation that renders the flattened grade (no per-chain
- * rows, not unread); a chain anchor must name a row the citation actually
- * rendered, at that position and with that row's own grade and grader.
+ * citation/translation/grade/chain flag must name a row of the derived citations
+ * frame. The row is found by its **carrier** — the chunk the citation is backed
+ * by — never by its label: one address printed by two works is two rows sharing
+ * a label, and a label lookup would validate the second row's report against the
+ * first. The label the flag also carries must be that row's own, so an anchor
+ * pairing one row's label with another's carrier is malformed rather than
+ * silently resolving to a passage the reader never saw.
+ *
+ * A translation anchor requires the citation's machine-provenance flag, not
+ * merely a translation layer: every stored translation is human-made unless a
+ * producer marks otherwise (ADR-0073), and flagging a human translation as a bad
+ * machine translation is a claim the server must not store. A grade anchor is
+ * valid only for a citation that renders the flattened grade (no per-chain rows,
+ * not unread); a chain anchor must name a row the citation actually rendered, at
+ * that position and with that row's own grade and grader.
  */
 export function validateFeedbackAnchor(input: {
   anchor: FeedbackAnchor;
@@ -104,8 +112,8 @@ export function validateFeedbackAnchor(input: {
   const { anchor, trace, citations } = input;
   if (anchor.type === "chunk") return traceChunkIds(trace).includes(anchor.id);
   if (citations === null) return false;
-  const citation = citations.citations.find((c) => c.label === anchor.id);
-  if (citation === undefined) return false;
+  const citation = citations.citations.find((c) => c.carrier === anchor.carrier);
+  if (citation === undefined || citation.label !== anchor.id) return false;
   if (anchor.type === "translation") return citation.machineTranslated;
   if (anchor.type === "chain") {
     const chain = citation.chains?.[anchor.chainIndex];
@@ -122,11 +130,14 @@ export function validateFeedbackAnchor(input: {
 }
 
 /**
- * The id a flag persists under. A chain flag names its row in that id because the
- * feedback table's natural key is (anchor_type, anchor_id, category): without the
- * position, complaints about two rows of one citation would update one record and
- * the review queue could not tell them apart.
+ * The id a flag persists under. A citation-family flag names its row's carrier in
+ * that id because the feedback table's natural key is (anchor_type, anchor_id,
+ * category): without it, complaints about two same-label rows of one answer would
+ * update one record and the review queue could not tell which passage was
+ * disputed. A chain flag appends its row's position for the same reason.
  */
 export function feedbackAnchorRowId(anchor: FeedbackAnchor): string {
-  return anchor.type === "chain" ? `${anchor.id}#chain:${anchor.chainIndex}` : anchor.id;
+  if (anchor.type === "chunk") return anchor.id;
+  const row = `${anchor.id}#carrier:${anchor.carrier}`;
+  return anchor.type === "chain" ? `${row}#chain:${anchor.chainIndex}` : row;
 }

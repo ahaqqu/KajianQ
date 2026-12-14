@@ -5,9 +5,10 @@ import { chainGradeAnchor } from "./FeedbackControls";
 
 /**
  * The grade flag on a chained citation. The anchor must name the specific row —
- * its position plus the row's own verdict — because the server resolves it
- * against the citation's `chains`; a label-only anchor names the passage and
- * cannot distinguish two disagreeing rows.
+ * the citation's carrier, the row's position, and the row's own verdict —
+ * because the server resolves it against the citation that carrier backs; a
+ * label-only anchor names no row at all, and cannot distinguish two disagreeing
+ * rows or two passages that share a label.
  */
 const CITATION: ChatCitation = {
   label: "HR. Bukhari no. 1",
@@ -29,6 +30,7 @@ describe("chainGradeAnchor", () => {
       type: "chain",
       category: "questionable_grade",
       id: "HR. Bukhari no. 1",
+      carrier: "chunk-1",
       chainIndex: 1,
       grade: "dhaif",
       grader: "al-daraqutni",
@@ -41,6 +43,7 @@ describe("chainGradeAnchor", () => {
       type: "chain",
       category: "questionable_grade",
       id: "HR. Bukhari no. 1",
+      carrier: "chunk-1",
       chainIndex: 0,
     });
   });
