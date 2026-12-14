@@ -1,7 +1,8 @@
 /**
  * The **label-level reads** over the citation grammars: which grammar a label
  * begins with, the address it carries, whether its grammar declares an address
- * list, and every address the label names. The grammars and their patterns are
+ * list, every address the label names, and the addresses a label **contains**
+ * when it begins with no grammar at all. The grammars and their patterns are
  * `chat-citation-grammar`'s; this module only asks them — split out for the
  * file-size cap, on the same terms as `chat-citation-range` (internal to the
  * domain pack, its public surface re-exported from the domain barrel through
@@ -80,4 +81,54 @@ export function addressesNamedBy(label: string): readonly string[] | null {
   if (declared !== undefined) return declared.filter((address) => address !== "");
   const address = at.grammar.addressOf(at.match);
   return address === null || address === "" ? [] : [label];
+}
+
+/**
+ * One address a printed label contains, and the label text before it.
+ *
+ * {@link prefix} is the work and author a kitab label carries ahead of the
+ * address. Two labels of **one** work share it whether or not they name the same
+ * bab (a printed page can hold two chapters), so it is what tells one work's page
+ * from another work's.
+ */
+export interface LabelAddress {
+  /** The address the grammar read, in the grammar's own spelling. */
+  readonly address: string;
+  /** The label text before the address, as the label spells it. */
+  readonly prefix: string;
+}
+
+/**
+ * Every address the grammars read **inside** a label that does not itself begin
+ * with one, in the grammar's own spelling, with the label text each one follows.
+ *
+ * A kitab label is `<Work>, <Author>, Jilid N, Hal. M, Bab …`: the printed label
+ * a reader turns to, whose work and author precede the address by design. The
+ * string a draft can copy is the whole label, while the string the gate compares
+ * is the address inside it, so the gate has to know the address belongs to that
+ * label — this read is what names it, and {@link LabelAddress.prefix} is the
+ * work it belongs to.
+ *
+ * A label that **begins** with a grammar is already an address — the ordinary
+ * Quran and hadith labels, and a kitab chunk whose citation is its address — so
+ * it contributes nothing here: its comparison form is the address itself, and a
+ * second, narrower spelling of it would let a citation ground on a label the
+ * retrieved chunk does not print.
+ *
+ * The readings are the grammars' own (`addressOf` and the match's position),
+ * never a second pattern: a grammar that does not match contributes nothing, and
+ * a match a grammar cannot reduce to an address contributes nothing to ground on.
+ */
+export function addressesInsideLabel(label: string): readonly LabelAddress[] {
+  if (grammarAtStart(label) !== null) return [];
+  const addresses: LabelAddress[] = [];
+  for (const grammar of CITATION_GRAMMARS) {
+    for (const match of label.matchAll(grammar.pattern())) {
+      const address = grammar.addressOf(match);
+      if (address !== null && address !== "") {
+        addresses.push({ address, prefix: label.slice(0, match.index) });
+      }
+    }
+  }
+  return addresses;
 }

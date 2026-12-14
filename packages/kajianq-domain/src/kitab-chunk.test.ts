@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { chunkKitabPassages, KITAB_CHUNK_MAX_CHARS } from "./kitab-chunk";
 import { parseKitabText } from "./kitab-parse";
 import { formatKitabCitation } from "./kitab-source";
+import { validateCitations } from "./chat-citation-validator";
 
 /**
  * The chunker against the real opening excerpt of Al-Umm.
@@ -204,5 +205,20 @@ describe("kitab chunking", () => {
     expect(formatKitabCitation({ workId: "al-umm", volume: 1, page: 102, bab: "باب الآنية" })).toBe(
       "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102, Bab باب الآنية",
     );
+
+    // The citation validator grounds the label the chunker actually wrote, not
+    // only a bare address: the work and author precede the address the grammar
+    // reads, and the bab is Arabic prose. A change to either the label writer or
+    // the gate's label side reddens here.
+    const withBab = children.find((child) =>
+      /, Bab /u.test((child.metadata as { citation: string }).citation),
+    );
+    if (withBab === undefined) throw new Error("expected a chunk under a bab");
+    const meta = withBab.metadata as { citation: string; volume: number; page: number };
+    expect(
+      validateCitations(`Menurut ${meta.citation}, tiga hal membatalkan wudu.`, [
+        { id: withBab.sourceKey, text: withBab.textPrimary, metadata: withBab.metadata },
+      ]),
+    ).toEqual({ grounded: [`Jilid ${meta.volume}, Hal. ${meta.page}`], ungrounded: [] });
   });
 });

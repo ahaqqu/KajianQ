@@ -111,6 +111,8 @@ export { chatSystemPrompt, chatUserPrompt, type ChatLanguage } from "./chat-prom
 export {
   validateCitations,
   citationLabelsOf,
+  knownCitationLabels,
+  knownLabelsByChunk,
   citationCandidatesIn,
   normalizeCitationLabel,
   // The per-address rule's two public halves: `groundingLabelsFor` is what the

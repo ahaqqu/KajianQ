@@ -1,5 +1,6 @@
 import type { Chunk } from "@app/rag-core";
 import { addressesNamedBy, declaresAddressList } from "./chat-citation-addresses";
+import { citationLabelsOf, knownCitationLabels, knownLabelsByChunk } from "./chat-citation-labels";
 import {
   citationCandidatesIn,
   citationSpansIn,
@@ -13,12 +14,17 @@ import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 // path. `addressesNamedBy` joins them because it IS the comparison form's other
 // half: the addresses a citation names are what the per-address rule compares,
 // and the eval's injected grammar reads the same declaration rather than a
-// second implementation of the range's semantics.
+// second implementation of the range's semantics. `citationLabelsOf`,
+// `knownCitationLabels` and `knownLabelsByChunk` join them from
+// `chat-citation-labels`, the label side the comparison form is built from.
 export {
   addressesNamedBy,
   citationCandidatesIn,
+  citationLabelsOf,
   citationSpansIn,
   declaresAddressList,
+  knownCitationLabels,
+  knownLabelsByChunk,
   normalizeCitationLabel,
 };
 
@@ -51,16 +57,6 @@ export {
  * model has everything it needs to stay verifiable.
  */
 
-export function citationLabelsOf(chunk: Chunk): string[] {
-  const meta = (chunk.metadata ?? {}) as Record<string, unknown>;
-  const citation = meta["citation"];
-  if (typeof citation === "string" && citation.trim() !== "") return [citation.trim()];
-  if (Array.isArray(citation)) {
-    return citation.filter((c): c is string => typeof c === "string" && c.trim() !== "");
-  }
-  return [];
-}
-
 /**
  * **Which retrieved labels ground one citation-shaped span** — the single
  * implementation of the gate's rule, returned rather than decided so every
@@ -73,10 +69,12 @@ export function citationLabelsOf(chunk: Chunk): string[] {
  * the eval's frame path matches on exactly those labels.
  *
  * `candidate` is a normalized span (the grammar scan's output); `known` is the
- * retrieved chunks' normalized citation labels. All three rules run in the
- * gate's order:
+ * retrieved set's normalized labels, built by {@link knownCitationLabels} — it
+ * carries a label's embedded address, and leaves out an address more than one
+ * retrieved work claims. All three rules run in the gate's order:
  *
- * 1. the span **is** a retrieved label (the ordinary case);
+ * 1. the span **is** a retrieved label (the ordinary case, and the address a
+ *    single printed label embeds);
  * 2. the span **names addresses of its own** — a grammar that declares a list,
  *    the Quran range, of any width — and every one of them is retrieved —
  *    strict-whole, the interior included (ADR-0049);
@@ -188,7 +186,10 @@ export function groundingLabelsFor(
  * through 260, interior included. The list comes from the grammar that declared
  * it (`addressesNamedBy`), never from splitting a dash at this site: a grammar
  * with no list-valued form names one address and its dash-joined compound
- * stays the opaque whole it was, unchanged for hadith.
+ * stays the opaque whole it was, unchanged for hadith. The retrieved labels are
+ * the set's own ({@link knownCitationLabels}): a kitab label's embedded address
+ * grounds only while one retrieved work claims it, and an address two works
+ * print grounds to neither.
  * The candidate label itself is untouched, so the refusal reason, the reviewer
  * pre-gate's claim spans and the citation the user reads keep naming what the
  * draft named.
@@ -197,13 +198,7 @@ export function validateCitations(
   answer: string,
   chunks: readonly Chunk[],
 ): { grounded: string[]; ungrounded: string[] } {
-  const known = new Set<string>();
-  for (const chunk of chunks) {
-    for (const label of citationLabelsOf(chunk)) {
-      const normalized = normalizeCitationLabel(label);
-      if (normalized !== "") known.add(normalized);
-    }
-  }
+  const known = knownCitationLabels(chunks);
   const grounded = new Set<string>();
   const ungrounded: string[] = [];
   for (const candidate of citationCandidatesIn(answer)) {
