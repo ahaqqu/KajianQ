@@ -19,6 +19,15 @@ import { ChatTraceFrameSchema } from "./chat-trace";
  */
 export const ChatCitationSchema = v.object({
   label: v.pipe(v.string(), v.minLength(1)),
+  /**
+   * The chunk id that backs this citation — the citation's own identity. One
+   * address cited under two works emits two rows with the SAME label and
+   * different carriers, and the passage each row opens is its carrier's; a
+   * client that keyed the row by its label would open the first work's passage
+   * for both. The id is one of the answer trace's retrieval refs, so a citation
+   * still cannot name a chunk the run never retrieved.
+   */
+  carrier: v.pipe(v.string(), v.minLength(1)),
   /** The Arabic original (canonical evidence layer); render RTL. */
   arabic: v.pipe(v.string(), v.minLength(1)),
   translation: v.optional(v.string()),

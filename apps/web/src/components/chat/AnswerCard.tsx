@@ -52,10 +52,7 @@ export function AnswerCard({
             key={key}
             label={node.label}
             locale={locale}
-            onOpen={() => {
-              const citation = citations.find((c) => c.label === node.label);
-              if (citation) onOpenCitation(citation);
-            }}
+            onOpen={() => onOpenCitation(node.citation)}
           />
         );
       case "bold":

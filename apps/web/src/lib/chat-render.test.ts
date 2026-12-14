@@ -12,6 +12,7 @@ import type { ChatCitation } from "@app/contracts";
 
 const citation = (label: string): ChatCitation => ({
   label,
+  carrier: `chunk-${label}`,
   arabic: "النص",
   machineTranslated: false,
 });
@@ -29,14 +30,18 @@ describe("parseInline", () => {
     const segments = parseInline("Dalilnya [QS. 2:255] jelas.", [citation("QS. 2:255")]);
     expect(segments).toEqual([
       { kind: "text", text: "Dalilnya " },
-      { kind: "citation", label: "QS. 2:255" },
+      { kind: "citation", label: "QS. 2:255", citation: citation("QS. 2:255") },
       { kind: "text", text: " jelas." },
     ]);
   });
 
   it("falls back to the bare label when the model wrote no brackets", () => {
     const segments = parseInline("Dalilnya QS. 2:255 jelas.", [citation("QS. 2:255")]);
-    expect(segments).toContainEqual({ kind: "citation", label: "QS. 2:255" });
+    expect(segments).toContainEqual({
+      kind: "citation",
+      label: "QS. 2:255",
+      citation: citation("QS. 2:255"),
+    });
   });
 
   it("never invents a chip: a frame label absent from the text renders nothing", () => {
@@ -66,7 +71,10 @@ describe("parseInline", () => {
   it("renders **QS. 2:255** as bold with the citation chip nested inside", () => {
     const segments = parseInline("**QS. 2:255**", [citation("QS. 2:255")]);
     expect(segments).toEqual([
-      { kind: "bold", children: [{ kind: "citation", label: "QS. 2:255" }] },
+      {
+        kind: "bold",
+        children: [{ kind: "citation", label: "QS. 2:255", citation: citation("QS. 2:255") }],
+      },
     ]);
   });
 
@@ -97,7 +105,12 @@ describe("parseInline", () => {
     expect(parseInline("***QS. 2:255***", [citation("QS. 2:255")])).toEqual([
       {
         kind: "bold",
-        children: [{ kind: "em", children: [{ kind: "citation", label: "QS. 2:255" }] }],
+        children: [
+          {
+            kind: "em",
+            children: [{ kind: "citation", label: "QS. 2:255", citation: citation("QS. 2:255") }],
+          },
+        ],
       },
     ]);
   });
@@ -173,7 +186,7 @@ describe("renderBodyBlocks", () => {
           [
             { kind: "bold", children: [{ kind: "text", text: "Allah" }] },
             { kind: "text", text: " Mahahidup " },
-            { kind: "citation", label: "QS. 2:255" },
+            { kind: "citation", label: "QS. 2:255", citation: citation("QS. 2:255") },
           ],
         ],
       },

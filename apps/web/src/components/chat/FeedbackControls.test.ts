@@ -11,6 +11,7 @@ import { chainGradeAnchor } from "./FeedbackControls";
  */
 const CITATION: ChatCitation = {
   label: "HR. Bukhari no. 1",
+  carrier: "chunk-1",
   arabic: "حدثنا",
   grade: "sahih",
   machineTranslated: false,

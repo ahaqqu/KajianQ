@@ -313,6 +313,9 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     const answer = `Menurut ${alUmm}, tiga hal membatalkan wudu, dan ${mudawwana} menyebutkan hal yang sama.`;
     const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
     expect(frame.citations.map((c) => c.label)).toEqual(["Jilid 1, Hal. 32", "Jilid 1, Hal. 32"]);
+    // The label is shared; the carrier is the row's identity, so the client can
+    // pair each occurrence with its own passage.
+    expect(frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2"]);
     expect(sources.map((source) => source.id)).toEqual(["k1", "k2"]);
   });
 });

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import type { ChatSessionMessage } from "@app/contracts";
+import type { ChatCitation, ChatSessionMessage } from "@app/contracts";
 import { LocaleCtx, messages, type Locale } from "../../lib/i18n";
 import { MACHINE_TRANSLATION_LABEL } from "../../lib/chat-render";
 import { AnswerCard } from "./AnswerCard";
@@ -322,5 +322,79 @@ describe("AnswerCard renders the interleaved copy + disclaimer paragraph once ea
     expect(occurrences(text, WARNING_ID)).toBe(1);
     expect(occurrences(text, other)).toBe(2); // the model's words stay, both copies
     expect(occurrences(text, DISCLAIMER)).toBe(1); // the footer only
+  });
+});
+
+/**
+ * Two citations of one address under two named works share their label and
+ * differ only in the passage that backs them. The chip for each occurrence must
+ * open ITS row — the frame's carrier is the citation's identity, so the second
+ * chip cannot open the first work's passage.
+ */
+describe("AnswerCard citation chips open their own frame row", () => {
+  const LABEL = "Jilid 1, Hal. 32";
+
+  function twoRows(): ChatCitation[] {
+    return [
+      { label: LABEL, carrier: "k1", arabic: "الأول", machineTranslated: false, source: "Al-Umm" },
+      {
+        label: LABEL,
+        carrier: "k2",
+        arabic: "الثاني",
+        machineTranslated: false,
+        source: "Al-Mudawwana",
+      },
+    ];
+  }
+
+  it("opens each work's own passage when two rows share one label", () => {
+    const opened: ChatCitation[] = [];
+    const message: ChatSessionMessage = {
+      id: "m-2",
+      role: "assistant",
+      content: `Menurut Al-Umm [${LABEL}], dan menurut Al-Mudawwana [${LABEL}].`,
+      citations: { messageId: "m-2", citations: twoRows(), refusal: false, dhaifWarning: false },
+      createdAt: 0,
+    };
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[0]!);
+    fireEvent.click(chips[1]!);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k1", "k2"]);
+    expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana"]);
+  });
+
+  it("keeps the pairing across paragraphs, not only within one block", () => {
+    const message: ChatSessionMessage = {
+      id: "m-3",
+      role: "assistant",
+      content: `Menurut Al-Umm [${LABEL}].\n\nDan menurut Al-Mudawwana [${LABEL}].`,
+      citations: { messageId: "m-3", citations: twoRows(), refusal: false, dhaifWarning: false },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    fireEvent.click(chips[1]!);
+    expect(opened[0]?.carrier).toBe("k2");
   });
 });

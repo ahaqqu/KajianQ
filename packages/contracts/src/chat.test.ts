@@ -23,6 +23,7 @@ import { ChatTraceChunkSchema, ChatTraceFrameSchema, ChatTraceReviewerSchema } f
 
 const CITATION = {
   label: "QS. 2:255",
+  carrier: "chunk-1",
   arabic: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
   translation: "Allah, tidak ada tuhan selain Dia.",
   machineTranslated: true,
@@ -462,6 +463,7 @@ describe("ChatCitationSchema", () => {
   it("accepts a citation with no grade and no translation", () => {
     const parsed = v.parse(ChatCitationSchema, {
       label: "QS. 112:1",
+      carrier: "chunk-2",
       arabic: "قُلْ هُوَ اللَّهُ أَحَدٌ",
       machineTranslated: false,
     });
