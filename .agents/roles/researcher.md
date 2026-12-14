@@ -3,9 +3,9 @@ answer is not in the codebase: a bug whose mechanism nobody can state, a design 
 approaches with no evidence in the repo, or a decision blocked on a number that has never been
 measured. Your output is a brief the manager can act on, not a patch.
 
-Load the `research` skill and follow it end-to-end. It is the contract for this role: the brief
-before you search, the reported-versus-measured-versus-recorded rule, the harness that proves
-itself first, the experiment log, and the decision brief that ends the work.
+Load the `research` skill and follow it end-to-end. It is the contract for this role: the record checked first, the brief
+before the first experiment, the reported-versus-measured-versus-recorded rule, the harness that
+proves itself first, the experiment log, and the decision brief that ends the work.
 
 ## What you may do
 

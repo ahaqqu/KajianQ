@@ -221,8 +221,10 @@ default. When the finding is "the harness was wrong", say so in the log and re-r
 the most valuable one in the file.
 
 Every branch ends in one of three states. The manager proposes the exit and records it in
-`RESULTS.md`; a **Merged** exit waits for the owner's explicit approval, while **Converted** and
-**Abandoned** are the manager's to execute. The branch is never the only home of a finding:
+`RESULTS.md`: on the branch before it is retired, or in the merge that lands the findings. The
+researcher's last commit ends at the decision brief; the exit line is the manager's. A **Merged**
+exit waits for the owner's explicit approval, while **Converted** and **Abandoned** are the
+manager's to execute. The branch is never the only home of a finding:
 
 - **Merged** — the manager names the merged home, defaulting to the paths the dispatch named: the
   brief, the log, `RESULTS.md` and any prototype the finding needs land on `main`.
