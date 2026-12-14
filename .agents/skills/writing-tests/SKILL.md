@@ -80,6 +80,7 @@ This repo ships no payments or sync layer (see `CONTEXT.md` / spec §3.1), so th
 - Property tests MUST exhaust the generator space. Don't write a property test that only tests three hand-picked values — that's a unit test with `fc` syntax.
 - BDD scenarios MUST describe the user's observable behavior. No "when I set localStorage" — describe what the user does and sees.
 - Mock at adapter boundaries, not at function boundaries. The adapter interface is the test seam.
+- **A consumer's fixture is built by the producer, never beside it.** When a module reads a shape another module writes, build the test's input through the producer's own formatter or exporter, never as a hand-written lookalike. A fixture authored separately from the producer passes on a shape no caller produces, and the test still reads as coverage of the case it never built.
 - Coverage MUST be above 80%. If a test can't reach coverage, the module is too coupled — refactor, don't force the test.
 - Dates, numbers, and currency in tests MUST use the `Intl` API — the same as the code under test.
 - Never test third-party code (libraries, frameworks). Test your integration with them, not their internals.
