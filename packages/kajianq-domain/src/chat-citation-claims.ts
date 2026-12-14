@@ -45,26 +45,6 @@ function claimSpansWithOffsetsIn(text: string): ClaimSpan[] {
   return spans;
 }
 
-function claimSpansIn(text: string): string[] {
-  return claimSpansWithOffsetsIn(text).map((span) => span.text);
-}
-
-/**
- * The claim span a citation sits in: the span whose **own** citation labels
- * include it. Compared label against label, so the lookup never rests on the
- * citation comparison form preserving containment — a property of a spelling rule
- * rather than of this read, and one a fold of the collection name has to earn at
- * every position it rewrites.
- */
-export function claimForCitation(
-  spans: readonly string[],
-  normalizedLabel: string,
-): string | undefined {
-  return spans.find((span) =>
-    citationSpansIn(span).some((citation) => citation.label === normalizedLabel),
-  );
-}
-
 /**
  * Every citation of a draft with the claim span it sits in — the pre-gate's items
  * before their passages are joined. A citation whose claim no span matches (the

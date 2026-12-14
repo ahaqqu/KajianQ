@@ -12,7 +12,7 @@ import {
 import { parseTrace, type CostRecord, type TraceEvent } from "@app/contracts";
 import { createKajianQReviewer, type KajianQReviewerDeps } from "./chat-reviewer";
 import { ulamaDisclaimer } from "./chat-postprocess";
-import { claimForCitation, type CitedPassage } from "./chat-citation-claims";
+import { citationClaimsIn, type CitedPassage } from "./chat-citation-claims";
 import {
   CITATION_SUPPORT_PURPOSE,
   CITATION_SUPPORT_THRESHOLD,
@@ -577,9 +577,11 @@ describe("#168 reviewer pre-gate — order, absence and cost discipline", () => 
 
 describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
   it("picks the sentence carrying the citation as the claim", () => {
-    const spans = ["Ayat Kursi adalah QS. 2:255.", "Hadithnya HR. Bukhari no. 1."];
-    expect(claimForCitation(spans, "QS. 2:255")).toBe(spans[0]);
-    expect(claimForCitation(spans, "HR. Bukhari no. 1")).toBe(spans[1]);
+    const draft = "Ayat Kursi adalah QS. 2:255. Hadithnya HR. Bukhari no. 1.";
+    expect(citationClaimsIn(draft).map((claim) => claim.claim)).toEqual([
+      "Ayat Kursi adalah QS. 2:255.",
+      "Hadithnya HR. Bukhari no. 1.",
+    ]);
   });
 
   it("grounds the claim span the same way the deterministic gate grounds a label", () => {
