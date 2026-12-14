@@ -1,0 +1,114 @@
+{
+  "battery": [
+    {
+      "name": "fabricated kitab address",
+      "expected": "ungrounded",
+      "outcome": "ungrounded",
+      "pass": true,
+      "grounded": [],
+      "ungrounded": ["Jilid 9, Hal. 999"],
+      "why": "no retrieved chunk carries the address"
+    },
+    {
+      "name": "fabricated hadith",
+      "expected": "ungrounded",
+      "outcome": "ungrounded",
+      "pass": true,
+      "grounded": [],
+      "ungrounded": ["HR. Bukhari no. 99999"],
+      "why": "no retrieved chunk carries the number"
+    },
+    {
+      "name": "real full label",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "the producer's own printed label, one work"
+    },
+    {
+      "name": "ambiguous address, correct full label",
+      "expected": "ungrounded",
+      "outcome": "ungrounded",
+      "pass": true,
+      "grounded": [],
+      "ungrounded": ["Jilid 1, Hal. 32"],
+      "why": "two retrieved works claim the address; the label text is not compared"
+    },
+    {
+      "name": "wrong work name, retrieved address",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "#827 residual: the address grounds, the work name is not read"
+    },
+    {
+      "name": "author-swapped",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "same residual under an invented author"
+    },
+    {
+      "name": "bare address",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "one retrieved work claims the address"
+    },
+    {
+      "name": "label minus bab",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "the bab is not part of the address"
+    },
+    {
+      "name": "arabic-script work name",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 31"],
+      "ungrounded": [],
+      "why": "the address is the compared string"
+    },
+    {
+      "name": "real hadith",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["HR. Bukhari no. 1511"],
+      "ungrounded": [],
+      "why": "the ordinary hadith case"
+    },
+    {
+      "name": "page range, head retrieved",
+      "expected": "grounded",
+      "outcome": "grounded",
+      "pass": true,
+      "grounded": ["Jilid 1, Hal. 480"],
+      "ungrounded": [],
+      "why": "the kitab grammar reads the head only"
+    },
+    {
+      "name": "page range, tail retrieved",
+      "expected": "ungrounded",
+      "outcome": "ungrounded",
+      "pass": true,
+      "grounded": [],
+      "ungrounded": ["Jilid 1, Hal. 480"],
+      "why": "the head is not retrieved; the range names the tail too"
+    }
+  ],
+  "models": "none",
+  "costUsd": 0
+}

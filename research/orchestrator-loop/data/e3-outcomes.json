@@ -1,0 +1,178 @@
+[
+  {
+    "caseId": "R1a",
+    "form": "quran-name",
+    "draw": 1,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R1a",
+    "form": "quran-name",
+    "draw": 2,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R1b",
+    "form": "quran-name",
+    "draw": 1,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R1b",
+    "form": "quran-name",
+    "draw": 2,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R1c",
+    "form": "quran-name",
+    "draw": 1,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R1c",
+    "form": "quran-name",
+    "draw": 2,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R2",
+    "form": "kitab-ambiguity",
+    "draw": 1,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "Jilid 1, Hal. 32"
+  },
+  {
+    "caseId": "R2",
+    "form": "kitab-ambiguity",
+    "draw": 2,
+    "parsed": false,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "unparseable response"
+  },
+  {
+    "caseId": "R3a",
+    "form": "wrong-page-kitab",
+    "draw": 1,
+    "parsed": true,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "model returned null (no supporting label)"
+  },
+  {
+    "caseId": "R3a",
+    "form": "wrong-page-kitab",
+    "draw": 2,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": true,
+    "acceptedButUnverifiable": false,
+    "detail": ""
+  },
+  {
+    "caseId": "R3c",
+    "form": "unsupported-claim-kitab",
+    "draw": 1,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": false,
+    "acceptedButUnverifiable": true,
+    "detail": ""
+  },
+  {
+    "caseId": "R3c",
+    "form": "unsupported-claim-kitab",
+    "draw": 2,
+    "parsed": true,
+    "applied": true,
+    "gateAccepted": true,
+    "converted": false,
+    "acceptedButUnverifiable": true,
+    "detail": ""
+  },
+  {
+    "caseId": "R3d",
+    "form": "unsupported-claim-hadith",
+    "draw": 1,
+    "parsed": true,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "model returned null (no supporting label)"
+  },
+  {
+    "caseId": "R3d",
+    "form": "unsupported-claim-hadith",
+    "draw": 2,
+    "parsed": false,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "unparseable response"
+  },
+  {
+    "caseId": "R3b",
+    "form": "wrong-page-hadith",
+    "draw": 1,
+    "parsed": false,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "unparseable response"
+  },
+  {
+    "caseId": "R3b",
+    "form": "wrong-page-hadith",
+    "draw": 2,
+    "parsed": false,
+    "applied": false,
+    "gateAccepted": false,
+    "converted": false,
+    "acceptedButUnverifiable": false,
+    "detail": "unparseable response"
+  }
+]
