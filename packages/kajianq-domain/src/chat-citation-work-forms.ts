@@ -12,8 +12,10 @@ import { KITAB_WORKS, type KitabWork, type KitabWorkId } from "./kitab-source";
  * A name is **whole token** or it is no name: the comparison is exact after
  * {@link normalizeWorkName}, so a token carrying an extra word resolves to
  * nothing rather than to the work it resembles. Split out for the file-size cap,
- * not a new seam — the token read that consumes it is `chat-citation-work`, and
- * the domain barrel re-exports both.
+ * not a new seam: the token read that consumes it is `chat-citation-work`, which
+ * re-exports this vocabulary so the lookup has one import path. Neither module is
+ * on the pack's public surface — `groundingLabelsFor` is what a caller outside
+ * this package reads.
  */
 
 /** The kind of name a work form is: the label's two slots, and their pair. */

@@ -44,8 +44,9 @@ export type AnswerBlock =
  * The citation rows still to be handed out, keyed by label. One address cited
  * under two works is two frame rows with the same label and different carriers,
  * so a location is paired with the NEXT row of its label in frame order — the
- * frame emits rows in text order (`citedSourcesOf` walks the answer's spans), so
- * the first occurrence of a label opens the first row and the second its own.
+ * frame emits one row per cited span occurrence, in text order (`citedSourcesOf`
+ * walks the answer's spans), so the first occurrence of a label opens the first
+ * row and the third its own row again.
  */
 type CitationPairing = {
   readonly rowsByLabel: ReadonlyMap<string, readonly ChatCitation[]>;
@@ -66,9 +67,9 @@ function nextCitation(pairing: CitationPairing, label: string): ChatCitation {
   const rows = pairing.rowsByLabel.get(label) ?? [];
   const taken = pairing.taken.get(label) ?? 0;
   pairing.taken.set(label, taken + 1);
-  // The frame de-duplicates identical (label, carrier) rows, so a text that
-  // repeats one citation has fewer rows than occurrences: the repeat reuses the
-  // last row rather than leaving the chip without a passage.
+  // A repeat the gate could not ground has no row of its own, so the frame can
+  // carry fewer rows of a label than the text has occurrences: the repeat reuses
+  // the last row rather than leaving the chip without a passage.
   return rows[Math.min(taken, rows.length - 1)]!;
 }
 

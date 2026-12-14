@@ -334,17 +334,12 @@ describe("AnswerCard renders the interleaved copy + disclaimer paragraph once ea
 describe("AnswerCard citation chips open their own frame row", () => {
   const LABEL = "Jilid 1, Hal. 32";
 
+  function row(carrier: string, source: string, arabic: string): ChatCitation {
+    return { label: LABEL, carrier, arabic, machineTranslated: false, source };
+  }
+
   function twoRows(): ChatCitation[] {
-    return [
-      { label: LABEL, carrier: "k1", arabic: "الأول", machineTranslated: false, source: "Al-Umm" },
-      {
-        label: LABEL,
-        carrier: "k2",
-        arabic: "الثاني",
-        machineTranslated: false,
-        source: "Al-Mudawwana",
-      },
-    ];
+    return [row("k1", "Al-Umm", "الأول"), row("k2", "Al-Mudawwana", "الثاني")];
   }
 
   it("opens each work's own passage when two rows share one label", () => {
@@ -372,6 +367,44 @@ describe("AnswerCard citation chips open their own frame row", () => {
     fireEvent.click(chips[1]!);
     expect(opened.map((citation) => citation.carrier)).toEqual(["k1", "k2"]);
     expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana"]);
+  });
+
+  it("pairs A, B, A with its own rows: the repeat opens the first work again", () => {
+    // The frame emits one row per cited occurrence, in text order, so the third
+    // chip's row is the first work's again. A frame that folded the repeat would
+    // carry [k1, k2] and the third chip would open the second work.
+    const message: ChatSessionMessage = {
+      id: "m-4",
+      role: "assistant",
+      content: `Menurut Al-Umm [${LABEL}], lalu Al-Mudawwana [${LABEL}], dan Al-Umm [${LABEL}] lagi.`,
+      citations: {
+        messageId: "m-4",
+        citations: [
+          row("k1", "Al-Umm", "الأول"),
+          row("k2", "Al-Mudawwana", "الثاني"),
+          row("k1", "Al-Umm", "الأول"),
+        ],
+        refusal: false,
+        dhaifWarning: false,
+      },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(3);
+    for (const chip of chips) fireEvent.click(chip);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k1", "k2", "k1"]);
+    expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana", "Al-Umm"]);
   });
 
   it("keeps the pairing across paragraphs, not only within one block", () => {

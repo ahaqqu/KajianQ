@@ -28,8 +28,9 @@ import {
  * The invariant under test: **a citation may never reach the UI without a matching
  * chunk in the persisted answer trace.** Proven in both directions — emitted ⊆
  * cited-and-grounded (no fabricated chip, the silent trust failure) and
- * grounded-and-cited ⊆ emitted (no lost citation) — by table tests on the adversarial
- * shapes and a fast-check property over randomized cite/fabricate compositions.
+ * grounded-and-cited ⊆ emitted (no lost citation), counting one row per cited span
+ * occurrence — by table tests on the adversarial shapes and a fast-check property
+ * over randomized cite/fabricate compositions.
  *
  * **The two frame fields are independent projections of ONE persisted trace.**
  * `refusal` reports the decision the reviewer stage recorded, while the citation list
@@ -298,10 +299,11 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     expect(validateCitations(bare, chunks.map(asChunk)).ungrounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
-  it("keeps one row and one source per named work when one answer cites both", () => {
+  it("emits one row per occurrence, so an A, B, A answer pairs [k1, k2, k1]", () => {
     // The same written address can name two works; the carrier is part of the
     // row's identity, so the frame and the pre-gate agree that the answer cited
-    // two passages rather than one.
+    // two passages rather than one. A repeat of the first work is its own row
+    // again, in text order: folding it back to k2 would open the wrong passage.
     const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
     const mudawwana = formatKitabCitation({
       workId: "mudawwana",
@@ -317,6 +319,19 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     // pair each occurrence with its own passage.
     expect(frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2"]);
     expect(sources.map((source) => source.id)).toEqual(["k1", "k2"]);
+
+    // A, B, A: one row per occurrence, in text order. The third citation is the
+    // first work again, and only a per-occurrence row keeps it that way.
+    const repeated = `Menurut ${alUmm}, tiga hal membatalkan wudu, dan ${mudawwana} menyebutkan hal yang sama. ${alUmm} menambahkan catatan.`;
+    const three = withSources(traceWithChunks(["k1", "k2"]), repeated, chunks);
+    expect(three.frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2", "k1"]);
+    expect(three.frame.citations.map((c) => c.label)).toEqual([
+      "Jilid 1, Hal. 32",
+      "Jilid 1, Hal. 32",
+      "Jilid 1, Hal. 32",
+    ]);
+    // The Trace panel's source list stays one row per passage, in citation order.
+    expect(three.sources.map((source) => source.id)).toEqual(["k1", "k2"]);
   });
 });
 
@@ -540,13 +555,16 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     expect(frame.citations).toEqual([]);
   });
 
-  it("duplicate spans collapse to one citation, in first-appearance order", () => {
+  it("keeps one row per occurrence, so a repeated span is in text order twice", () => {
+    // Each occurrence is its own chip and its own row, so a repeat is emitted
+    // where the answer wrote it — never folded back into the first appearance.
     const frame = frameOf(
       traceWithChunks(["c1", "c2"]),
       "[QS. 112:1] lalu [QS. 2:255] lagi [QS. 112:1].",
       [chunk("c2", "QS. 2:255"), chunk("c1", "QS. 112:1")],
     );
-    expect(frame.citations.map((c) => c.label)).toEqual(["QS. 112:1", "QS. 2:255"]);
+    expect(frame.citations.map((c) => c.label)).toEqual(["QS. 112:1", "QS. 2:255", "QS. 112:1"]);
+    expect(frame.citations.map((c) => c.carrier)).toEqual(["c1", "c2", "c1"]);
   });
 
   it("two chunks both cited yield two citations, each resolved to its own chunk", () => {
@@ -808,9 +826,10 @@ describe("rehydrateTranscript — a hybrid answer rehydrates with its chips (#43
 });
 
 /**
- * Property proof of both invariant directions over randomized compositions: emitted
- * labels are EXACTLY the cited spans that trace-retrieved chunks ground — nothing
- * fabricated sneaks in, nothing grounded is lost.
+ * Property proof of both invariant directions over randomized compositions: the
+ * emitted rows are EXACTLY the cited spans that trace-retrieved chunks ground, one
+ * row per occurrence — nothing fabricated sneaks in, nothing grounded is lost, and
+ * a repeated citation keeps its own row.
  */
 describe("deriveCitationsFrame — property (fast-check)", () => {
   // Canonical Quran-label chunks; spans may cite or fabricate.
@@ -840,9 +859,7 @@ describe("deriveCitationsFrame — property (fast-check)", () => {
         const expected: string[] = [];
         for (const span of spans) {
           const normalized = normalizeCitationLabel(span);
-          if (grounded.has(normalized) && !expected.includes(normalized)) {
-            expected.push(normalized);
-          }
+          if (grounded.has(normalized)) expected.push(normalized);
         }
         expect(frame.citations.map((c) => c.label)).toEqual(expected);
       },

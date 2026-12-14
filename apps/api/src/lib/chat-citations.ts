@@ -39,8 +39,10 @@ import * as v from "valibot";
  * (`@app/kajianq-domain`) enforces on the answer itself.
  *
  * The derivation is a pure intersection: emitted citations = the answer's inline citation
- * spans that some trace-retrieved chunk grounds. **"Grounds" is the gate's own decision**,
- * decided by `groundingLabelsFor`: matching an exact label alone would drop every range.
+ * spans that some trace-retrieved chunk grounds, **one row per span occurrence**. A label
+ * the answer writes twice is two rows, because each chip opens the passage its own
+ * sentence names. **"Grounds" is the gate's own decision**, decided by `groundingLabelsFor`:
+ * matching an exact label alone would drop every range.
  */
 
 /** The chunk's citation labels, normalized exactly as the gate normalizes. */
