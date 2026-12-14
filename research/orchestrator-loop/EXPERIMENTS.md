@@ -3,6 +3,13 @@
 Entries are appended as each experiment ends and never rewritten. Predictions were written in
 `BRIEF.md` §6 before the first run. Every paid call is in `data/repair-ledger.jsonl`.
 
+**Correction (manager, mid-run).** The skill contract moved to `.agents/skills/research/SKILL.md`
+at `59b8a52` while this run was in flight. Per its B2 I re-checked `main`: still `32c5c8d`, the
+code under test did not move, so there was no rebase and the census was not re-run for a code
+change. `BRIEF.md` was amended for the corrected §10 exit vocabulary and for the mid-run control
+split; the §6 predictions are unchanged and remain the pre-registration, including where they
+were wrong.
+
 ## E1 — what citation forms did the 16 answered questions actually write?
 
 **Predicted:** 82 kitab citations; 82/82 with a work name before the address and 0 bare; full
