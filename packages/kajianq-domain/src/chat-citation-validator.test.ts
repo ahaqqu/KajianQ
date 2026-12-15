@@ -2110,6 +2110,38 @@ describe("citationSpansIn — a span ends at the address's own last character", 
     expect(citationSpansIn("QS. 2:255")).toEqual([{ start: 0, end: 9, label: "QS. 2:255" }]);
   });
 
+  it("maps a match that does not start at index 0 through the answer's own offsets", () => {
+    // The declared address end is an offset in the text the match was found in,
+    // never an offset inside `match[0]`: a relative end would read the offset
+    // table at the wrong character and cut the address.
+    const hadith = "Dalilnya **HR. Bukhari no. 2056**: kemudian lanjut.";
+    expect(citationSpansIn(hadith)).toEqual([
+      { start: 11, end: 31, label: "HR. Bukhari no. 2056" },
+    ]);
+    expect(hadith.slice(11, 31)).toBe("HR. Bukhari no. 2056");
+
+    // The fallback path (a grammar that declares no end) at non-zero starts:
+    // the Quran span ends at its own last character and the kitab span stops at
+    // the printed address, with the `, Bab …` after it left outside.
+    const mixed =
+      "Dalilnya QS. 2:255, lalu **HR. Bukhari no. 2056**: dan Al-Umm, Imam Syafi'i, " +
+      "Jilid 1, Hal. 102, Bab wudu.";
+    const spans = citationSpansIn(mixed);
+    expect(spans.map((span) => mixed.slice(span.start, span.end))).toEqual([
+      "QS. 2:255",
+      "HR. Bukhari no. 2056",
+      "Jilid 1, Hal. 102",
+    ]);
+    expect(spans.map((span) => span.start)).toEqual([9, 27, 77]);
+  });
+
+  it("keeps a written range whole where the grammar declares no address end", () => {
+    // The Quran grammar's address is the range as written, not its head: a
+    // declared end at `addressOf` would shrink the chip to `QS. 3:1`.
+    expect(citationSpansIn("**QS. 3:1-2**")).toEqual([{ start: 2, end: 11, label: "QS. 3:1-2" }]);
+    expect(citationSpansIn("*QS. 3:1-2*")).toEqual([{ start: 1, end: 10, label: "QS. 3:1-2" }]);
+  });
+
   it("stops at the address under every wrapper the answer writes", () => {
     for (const { name, text } of WRAPPED) {
       const spans = citationSpansIn(text);

@@ -114,6 +114,29 @@ describe("citationReferencesIn", () => {
     }
   });
 
+  it("reads a slash between two collections as two citations, not a range", () => {
+    // A range joins two numbers of ONE collection (`no. 735/736`, declined
+    // above); a slash between two collection names is a compact list of two
+    // sources. The hadith token absorbs the `/Muslim` tail, and the span ends
+    // at the address, so the second source is read as the prose form it is.
+    expect(citationLabelScan("HR. Bukhari no. 573/Muslim 735")).toEqual({
+      references: [
+        {
+          label: "HR. Bukhari no. 573",
+          sourceType: "hadith",
+          match: { collection: "bukhari", hadithNo: "573" },
+        },
+        {
+          label: "HR. Muslim no. 735",
+          sourceType: "hadith",
+          match: { collection: "muslim", hadithNo: "735" },
+        },
+      ],
+      dropped: [],
+    });
+    expect(citationLabelScan("HR. Bukhari no. 573(Muslim 735)").references).toHaveLength(2);
+  });
+
   it("walks a compound to its last joiner, naming a range wherever one appears", () => {
     // A list and a slash can follow one another. The record is the whole form
     // the question wrote — not the first compound the scan met — and a range in

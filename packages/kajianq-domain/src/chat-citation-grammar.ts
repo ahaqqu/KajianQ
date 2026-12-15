@@ -3,25 +3,19 @@
  * grammar identifies inside its own match**, and the **addresses a match names**
  * when the form is a list rather than one address.
  *
- * A grammar's token class absorbs whatever trails the address until it meets a
- * character it excludes (whitespace, a comma, a closing bracket), and that
- * absorbed tail is not address: the footnote in `HR. Bukhari no. 5010:1`, the
- * superscript in `… no. 5010¹`, the glued grade in `… no. 5010(Sahih` and the
- * prose in `… no. 5010-ia` are one shape — characters the token took along with
- * it. Where an address ends is not decidable from the tail's characters — a
- * trailing-character rule cannot reduce `5010:1` without also eating the verse
- * digits of `QS. 2:255` — but each grammar already knows its own address, and
- * `addressOf` is where it says so. {@link addressesNamedBy} is the declaration a
- * label makes about the addresses it names, {@link declaresAddressList} is that
- * declaration's structural half, and `chat-citation-reduce` carries a
+ * A grammar's token class absorbs whatever trails the address until a character it excludes
+ * (whitespace, a comma, a closing bracket), and that absorbed tail is not address: the footnote in
+ * `… no. 5010:1`, the superscript in `… no. 5010¹`, the glued grade in `… no. 5010(Sahih` and the
+ * prose in `… no. 5010-ia` are one shape. A trailing-character rule cannot reduce `5010:1` without
+ * eating the verse digits of `QS. 2:255`, but each grammar knows its own address: `addressOf` names
+ * it, and {@link addressEndOf} says where the rendered address stops when the match runs past it.
+ * {@link addressesNamedBy} is the declaration a label makes about the addresses it names,
+ * {@link declaresAddressList} its structural half, and `chat-citation-reduce` carries a
  * grammar-initial label to its comparison form.
  *
- * The split is for the file-size cap, not a new seam: this module is internal to
- * the domain pack and its public surface is re-exported from the domain barrel
- * through `chat-citation-validator`, like the rest of the citation family. Its
- * one import is `chat-citation-range`, which owns what a Quran **range** names
- * (the interior enumeration and the surah's ayah bound) — the one part of a
- * grammar's address list that is Islamic-domain data rather than grammar.
+ * The split is for the file-size cap, not a new seam: the module is internal and re-exported
+ * through `chat-citation-validator`. Its one import, `chat-citation-range`, owns what a Quran
+ * **range** names — the one part of an address list that is Islamic-domain data, not grammar.
  */
 import { quranRangeAddresses } from "./chat-citation-range";
 
@@ -34,7 +28,15 @@ export interface CitationGrammar {
    * citation attempt, still refused, with the lexical tail strip owning it.
    */
   readonly addressOf: (match: RegExpExecArray) => string | null;
-  /** Where the address ends inside the match, exclusive; absent means the match's own end. */
+  /**
+   * Where the rendered address ends, exclusive: an **offset into the text the match was found
+   * in** (the `match.index` space), never inside `match[0]`; absent means the match's own end.
+   * Declared only where the match outruns the rendered address — the hadith token absorbs a
+   * non-address tail, so the chip stops at its number word. The Quran grammar must not: its
+   * `addressOf` is the head verse while the written range (`QS. 3:1-2`) is the displayed address
+   * an end at the head would shrink. The kitab grammar must not either: its match is the address
+   * and the following `, Bab …` is outside.
+   */
   readonly addressEndOf?: (match: RegExpExecArray) => number;
   /**
    * Every address this grammar's match **names**, or `undefined` when the
@@ -126,16 +128,13 @@ function hadithAddressOf(match: RegExpExecArray): string | null {
  * make validation order-dependent, and a non-deterministic safety gate is no
  * gate. Extending the validator for a new source type is one addition here.
  *
- * **Digits.** Every address digit is `\p{Nd}`, so a citation written in
- * another script's decimal digits is still a citation attempt and cannot slip
- * past the gate unseen. The *fold* to the ASCII digits the corpus labels carry
- * belongs to the comparison form, not here (`chat-citation-validator` folds the
- * fullwidth block, the one `\p{Nd}` block that is a rendering variant of
- * ASCII). Every other block therefore stays unfolded and **refuses**: it is
- * recognised, and no retrieved ASCII label grounds it — the fail-closed
- * direction this gate defaults to. The hadith number is stricter still: its
- * address is ASCII-digit-led, and a number in another script has no address
- * core at all, so the lexical tail rule owns it and it likewise refuses.
+ * **Digits.** Every address digit is `\p{Nd}`, so a citation in another script's decimal digits is
+ * still a citation attempt and cannot slip past the gate unseen. The *fold* to the ASCII digits the
+ * corpus labels carry belongs to the comparison form, not here (`chat-citation-validator` folds the
+ * fullwidth block, the one `\p{Nd}` block that is a rendering variant of ASCII). Every other block
+ * therefore stays unfolded and **refuses** — recognised, with no retrieved ASCII label to ground
+ * it, the fail-closed direction this gate defaults to. The hadith number is stricter still: its
+ * address is ASCII-digit-led, so a number in another script has no address core and likewise refuses.
  */
 // Hadith: `HR. Bukhari no. 573` / `HR. Ibn Majah no. 224 (Dhaif)`, the dot-less
 // `HR Bukhari no. 573`, and the CJK spellings `HR．Muslim no. 224` (U+FF0E) /
