@@ -61,6 +61,7 @@
         "valibot": "1.6.0",
       },
       "devDependencies": {
+        "@app/kajianq-domain": "workspace:*",
         "@tailwindcss/vite": "4.3.5",
         "@testing-library/dom": "10.4.2",
         "@testing-library/react": "16.3.3",

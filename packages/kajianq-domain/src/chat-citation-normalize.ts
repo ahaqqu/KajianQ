@@ -127,8 +127,8 @@ export function citationCandidatesIn(text: string): string[] {
   }
   return candidates;
 }
-/** A citation-shaped span: its offsets in the text and its comparison form. One
- * shape for the grammar scan and every scan that composes with it. */
+/** A citation-shaped span: the address's offsets in the text and its comparison
+ * form. One shape for the grammar scan and every scan that composes with it. */
 export type CitationSpan = { start: number; end: number; label: string };
 /**
  * The same scan as {@link citationCandidatesIn}, but carrying each span's
@@ -139,9 +139,12 @@ export type CitationSpan = { start: number; end: number; label: string };
  * The offset+position form is what a consumer that must locate a groundable
  * citation *inside* the draft needs — the reviewer pre-gate keys its judgment
  * by citation position (ADR-0042) and must not split a claim span in the
- * middle of a citation. Both exports read the one scan, so the grammar,
- * the normalization and the span boundaries cannot drift between them; only
- * the candidate list's distinct-label projection differs.
+ * middle of a citation. Each span covers the address the draft wrote, not the
+ * formatting around it and not the grammar token's absorbed tail, so a
+ * consumer that places a chip at the range draws it over the citation alone.
+ * Both exports read the one scan, so the grammar, the normalization and the
+ * span boundaries cannot drift between them; only the candidate list's
+ * distinct-label projection differs.
  */
 export function citationSpansIn(text: string): CitationSpan[] {
   return scanCitations(text)
@@ -157,8 +160,13 @@ export function citationSpansIn(text: string): CitationSpan[] {
  * or a fabricated `HR. Bukhari no\u200c. 99999` or `_QS. 9:99_` is invisible to
  * the gate and passes unseen. {@link stripCitationFormattingWithOffsets}
  * carries the one formatting set (invisible formatting and markdown emphasis)
- * and the offset policy that keeps each span pointing at where the draft wrote
- * it.
+ * and the offset policy that maps each span back onto the address's own first
+ * and last character, so the span is neither the grammar's absorbed tail nor
+ * the marker run around it. The digits are folded to the comparison width
+ * before the match, because the fold is length-preserving and the hadith
+ * address read needs the number word a fullwidth-digit address spells; an
+ * unwritten address width is a different spelling of the same address, never a
+ * different match.
  *
  * **A marker's separator is a spelling axis, not a residual.** The hadith
  * grammar admits the ASCII dot, the fullwidth full stop (U+FF0E), the ideographic
@@ -257,13 +265,19 @@ export function citationSpansIn(text: string): CitationSpan[] {
  */
 function scanCitations(text: string): CitationSpan[] {
   const found: CitationSpan[] = [];
-  const { text: scanned, offsets } = stripCitationFormattingWithOffsets(text);
+  const { text: stripped, offsets } = stripCitationFormattingWithOffsets(text);
+  const scanned = foldAddressDigits(stripped);
   for (const grammar of CITATION_GRAMMARS) {
     for (const match of scanned.matchAll(grammar.pattern())) {
       const label = normalizeCitationLabel(match[0]);
       if (label === "") continue;
+      // A span covers the address, not the extent of the grammar's match: its
+      // ends are the address's own first and last written character, so a
+      // markdown marker the scan read through — and a non-address tail the
+      // grammar's token absorbed beside the address — stay outside the span.
+      const addressEnd = grammar.addressEndOf?.(match) ?? match.index + match[0].length;
       const start = offsets[match.index] ?? text.length;
-      const end = offsets[match.index + match[0].length] ?? text.length;
+      const end = (offsets[addressEnd - 1] ?? text.length - 1) + 1;
       found.push({ start, end, label });
     }
   }

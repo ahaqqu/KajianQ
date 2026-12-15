@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { citationFrameOf } from "@app/kajianq-domain/test-utils/citation-frame";
+import type { GroundedPassage } from "@app/kajianq-domain/test-utils/citation-frame";
 import {
   DISCLAIMER_MARKERS,
   MACHINE_TRANSLATION_LABEL,
@@ -7,7 +9,7 @@ import {
   renderBodyBlocks,
   splitAnswerBlocks,
 } from "./chat-render";
-import type { AnswerInline } from "./chat-render";
+import type { AnswerBlock, AnswerInline } from "./chat-render";
 import type { ChatCitation } from "@app/contracts";
 
 const citation = (label: string): ChatCitation => ({
@@ -17,20 +19,30 @@ const citation = (label: string): ChatCitation => ({
   machineTranslated: false,
 });
 
-/**
- * Test-side frame construction: one occurrence per citation whose label occurs
- * literally in `body`, at its first position. A citation whose label is absent
- * from the body has no occurrence, matching a frame the server could not emit.
- */
-const frameOf = (citations: ChatCitation[], body = "") => {
-  const occurrences = citations.flatMap((row) => {
-    const start = body.indexOf(row.label);
-    return start === -1
-      ? []
-      : [{ label: row.label, carrier: row.carrier, start, end: start + row.label.length }];
-  });
-  return { citations, occurrences: occurrences.sort((a, b) => a.start - b.start) };
-};
+/** One retrieved passage: its chunk's known label and the payload shipped for it. */
+const passage = (label: string): GroundedPassage => ({
+  knownLabel: label,
+  citation: citation(label),
+});
+
+/** The server's frame for these grounded passages, derived from the producer's own rule. */
+const frameOf = (passages: GroundedPassage[], body = "") => citationFrameOf(body, passages);
+
+/** Every citation chip the render places, in text order, however deeply nested. */
+const chipsIn = (inlines: readonly AnswerInline[]): Extract<AnswerInline, { kind: "citation" }>[] =>
+  inlines.flatMap((inline) =>
+    inline.kind === "citation"
+      ? [inline]
+      : inline.kind === "bold" || inline.kind === "em"
+        ? chipsIn(inline.children)
+        : [],
+  );
+
+/** Every chip in a block list, flattened across paragraphs and list items. */
+const blockChips = (blocks: readonly AnswerBlock[]) =>
+  blocks.flatMap((block) =>
+    block.kind === "para" ? chipsIn(block.inlines) : block.items.flatMap(chipsIn),
+  );
 
 /** Every character the render would show as plain text, including span interiors. */
 const textOf = (inline: AnswerInline): string =>
@@ -40,11 +52,21 @@ const textOf = (inline: AnswerInline): string =>
       ? inline.children.map(textOf).join("")
       : "";
 
+/** Every character the render would show as plain text, across blocks. */
+const blockText = (blocks: readonly AnswerBlock[]): string =>
+  blocks
+    .flatMap((block) =>
+      block.kind === "para"
+        ? block.inlines.map(textOf)
+        : block.items.flatMap((item) => item.map(textOf)),
+    )
+    .join("");
+
 describe("parseInline", () => {
   it("turns a bracketed frame label into a chip and keeps the rest verbatim", () => {
     const segments = parseInline(
       "Dalilnya [QS. 2:255] jelas.",
-      frameOf([citation("QS. 2:255")], "Dalilnya [QS. 2:255] jelas."),
+      frameOf([passage("QS. 2:255")], "Dalilnya [QS. 2:255] jelas."),
     );
     expect(segments).toEqual([
       { kind: "text", text: "Dalilnya " },
@@ -56,7 +78,7 @@ describe("parseInline", () => {
   it("falls back to the bare label when the model wrote no brackets", () => {
     const segments = parseInline(
       "Dalilnya QS. 2:255 jelas.",
-      frameOf([citation("QS. 2:255")], "Dalilnya QS. 2:255 jelas."),
+      frameOf([passage("QS. 2:255")], "Dalilnya QS. 2:255 jelas."),
     );
     expect(segments).toContainEqual({
       kind: "citation",
@@ -66,17 +88,20 @@ describe("parseInline", () => {
   });
 
   it("never invents a chip: a payload with no occurrence entry renders nothing", () => {
-    const segments = parseInline(
-      "Tanpa sitasi.",
-      frameOf([citation("QS. 2:255")], "Tanpa sitasi."),
-    );
+    const segments = parseInline("Tanpa sitasi.", frameOf([passage("QS. 2:255")], "Tanpa sitasi."));
     expect(segments).toEqual([{ kind: "text", text: "Tanpa sitasi." }]);
+  });
+
+  it("never invents a chip for a citation-shaped span the frame does not ground", () => {
+    const text = "Dalilnya QS. 2:255 jelas.";
+    const segments = parseInline(text, frameOf([passage("HR. Bukhari no. 735")], text));
+    expect(segments).toEqual([{ kind: "text", text }]);
   });
 
   it("leaves non-citation brackets untouched ([Peringatan] is not a chip)", () => {
     const segments = parseInline(
       "[Peringatan] waspada.",
-      frameOf([citation("QS. 2:255")], "[Peringatan] waspada."),
+      frameOf([passage("QS. 2:255")], "[Peringatan] waspada."),
     );
     expect(segments).toEqual([{ kind: "text", text: "[Peringatan] waspada." }]);
   });
@@ -84,7 +109,7 @@ describe("parseInline", () => {
   it("locates multiple citations left-to-right; the leftmost wins overlaps", () => {
     const segments = parseInline(
       "[QS. 112:1] dan [QS. 2:255].",
-      frameOf([citation("QS. 2:255"), citation("QS. 112:1")], "[QS. 112:1] dan [QS. 2:255]."),
+      frameOf([passage("QS. 2:255"), passage("QS. 112:1")], "[QS. 112:1] dan [QS. 2:255]."),
     );
     expect(segments.filter((s) => s.kind === "citation").map((s) => s.label)).toEqual([
       "QS. 112:1",
@@ -96,10 +121,7 @@ describe("parseInline", () => {
   // them rich, never as literal asterisks.
 
   it("renders **QS. 2:255** as bold with the citation chip nested inside", () => {
-    const segments = parseInline(
-      "**QS. 2:255**",
-      frameOf([citation("QS. 2:255")], "**QS. 2:255**"),
-    );
+    const segments = parseInline("**QS. 2:255**", frameOf([passage("QS. 2:255")], "**QS. 2:255**"));
     expect(segments).toEqual([
       {
         kind: "bold",
@@ -133,7 +155,7 @@ describe("parseInline", () => {
       },
     ]);
     expect(
-      parseInline("***QS. 2:255***", frameOf([citation("QS. 2:255")], "***QS. 2:255***")),
+      parseInline("***QS. 2:255***", frameOf([passage("QS. 2:255")], "***QS. 2:255***")),
     ).toEqual([
       {
         kind: "bold",
@@ -162,7 +184,7 @@ describe("parseInline", () => {
 
   it("never leaves a literal marker on a well-formed span, including span interiors", () => {
     const text = "**QS. 2:255** dan ***penting sekali*** dalam *ayat takhta* / _surah_.";
-    const segments = parseInline(text, frameOf([citation("QS. 2:255")], text));
+    const segments = parseInline(text, frameOf([passage("QS. 2:255")], text));
     const literals = segments.map(textOf).join("");
     expect(literals).not.toContain("*");
     expect(literals).not.toContain("_surah_");
@@ -211,7 +233,7 @@ describe("renderBodyBlocks", () => {
   it("keeps a citation chip and bold span working inside a list item", () => {
     const blocks = renderBodyBlocks(
       "- **Allah** Mahahidup [QS. 2:255]",
-      frameOf([citation("QS. 2:255")], "- **Allah** Mahahidup [QS. 2:255]"),
+      frameOf([passage("QS. 2:255")], "- **Allah** Mahahidup [QS. 2:255]"),
     );
     expect(blocks).toEqual([
       {
@@ -233,6 +255,59 @@ describe("renderBodyBlocks", () => {
     expect(renderBodyBlocks(body, frameOf([]))).toEqual([
       { kind: "para", inlines: [{ kind: "text", text: body }] },
     ]);
+  });
+});
+
+/**
+ * The shapes the recorded Golden Set answer and the folded-spelling answer put on
+ * the wire. The frame is derived from the citation scan, so these cases fail
+ * both when the server's span overruns the address and when the card stops
+ * placing a range the server emits.
+ */
+describe("renderBodyBlocks over the server's own occurrence frames", () => {
+  it("places all four chips on the Golden Set Ayat Kursi answer's shapes (gs-v0-001)", () => {
+    const answer =
+      "Ayat Kursi adalah **QS. 2:255**. Ayat ini disebut lagi dalam **[QS. 2:255]**, " +
+      "juga [HR. Abu Dawud no. 1460] dan [HR. Muslim no. 1885].";
+    const frame = frameOf(
+      [passage("QS. 2:255"), passage("HR. Abu Dawud no. 1460"), passage("HR. Muslim no. 1885")],
+      answer,
+    );
+    expect(frame.occurrences).toHaveLength(4);
+
+    const blocks = renderBodyBlocks(answer, frame);
+    expect(blockChips(blocks).map((chip) => chip.label)).toEqual([
+      "QS. 2:255",
+      "QS. 2:255",
+      "HR. Abu Dawud no. 1460",
+      "HR. Muslim no. 1885",
+    ]);
+    // The first chip sits inside the bold run the answer wrapped it in.
+    const first = blocks[0];
+    const inlines = first?.kind === "para" ? first.inlines : [];
+    expect(inlines[1]).toMatchObject({
+      kind: "bold",
+      children: [{ kind: "citation", label: "QS. 2:255" }],
+    });
+    expect(blockText(blocks)).not.toContain("*");
+  });
+
+  it("places the chip of a folded spelling whose span ends at a bold run and a colon", () => {
+    const answer =
+      "Yang membatalkan wudu: **hr. bukhari no. 2056**: menyentuh kemaluan, " +
+      "dan **jilid 1, hal. 34**.";
+    const frame = frameOf([passage("HR. Bukhari no. 2056"), passage("Jilid 1, Hal. 34")], answer);
+    expect(frame.occurrences).toHaveLength(2);
+
+    const blocks = renderBodyBlocks(answer, frame);
+    expect(blockChips(blocks).map((chip) => chip.label)).toEqual([
+      "HR. Bukhari no. 2056",
+      "Jilid 1, Hal. 34",
+    ]);
+    // The colon written after the closing marker stays ordinary text: the span
+    // ends at the address, not at the marker or the tail the token absorbed.
+    expect(blockText(blocks)).toContain(": menyentuh");
+    expect(blockText(blocks)).not.toContain("*");
   });
 });
 

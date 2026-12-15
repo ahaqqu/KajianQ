@@ -584,6 +584,31 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
     ]);
   });
 
+  it("ends a citation's claim at a glued sentence stop", () => {
+    // A citation followed by a glued `!`, `?` or `…` ends its claim there: the
+    // stop belongs to the sentence, not to the address the citation spans, so
+    // the paid reviewer judges that sentence instead of the whole draft. A `.`
+    // tail and a Quran address never sat inside the span; the tighter end makes
+    // the hadith token's absorbed stop agree with them.
+    for (const stop of ["!", "?", "…"]) {
+      const draft = `Dalilnya HR. Bukhari no. 2056${stop} Kemudian lanjut.`;
+      expect(
+        citationClaimsIn(draft).map((claim) => claim.claim),
+        stop,
+      ).toEqual([`Dalilnya HR. Bukhari no. 2056${stop}`]);
+    }
+    // The closing marker run is outside the span too, so a stop after a
+    // bold-wrapped address splits the claim the same way.
+    expect(
+      citationClaimsIn("Dalilnya **HR. Bukhari no. 2056**! Kemudian lanjut.").map(
+        (claim) => claim.claim,
+      ),
+    ).toEqual(["Dalilnya **HR. Bukhari no. 2056**!"]);
+    expect(
+      citationClaimsIn("Dalilnya QS. 2:255! Kemudian lanjut.").map((claim) => claim.claim),
+    ).toEqual(["Dalilnya QS. 2:255!"]);
+  });
+
   it("grounds the claim span the same way the deterministic gate grounds a label", () => {
     // The model wrote the dot-less spelling; the gate canonicalizes it, so the
     // pre-gate must find the claim instead of falling back to the whole draft.

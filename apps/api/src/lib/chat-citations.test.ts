@@ -585,6 +585,21 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     }
   });
 
+  it("records each occurrence at the address's own range, not the markdown around it", () => {
+    // The wire range is what the card places the chip at, so it must exclude both
+    // the emphasis markers the scan read through and the tail the grammar's token
+    // absorbed after the address.
+    const answer = "Ayat Kursi adalah **QS. 2:255**. Lalu **hr. bukhari no. 2056**:";
+    const frame = frameOf(traceWithChunks(["c1", "c2"]), answer, [
+      chunk("c1", "QS. 2:255"),
+      chunk("c2", "HR. Bukhari no. 2056"),
+    ]);
+    expect(frame.occurrences.map((one) => [one.label, answer.slice(one.start, one.end)])).toEqual([
+      ["QS. 2:255", "QS. 2:255"],
+      ["HR. Bukhari no. 2056", "hr. bukhari no. 2056"],
+    ]);
+  });
+
   it("a hybrid draft that carries the warning line reports it (the shortcut froze this flag too)", () => {
     // `dhaifWarning` is the postprocess's own predicate on the delivered text,
     // refusal-bearing trace or not: the frame cannot disagree with the answer.

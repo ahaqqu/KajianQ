@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["vite-plus/client"]
+    "types": ["vite-plus/client"],
+    "paths": {
+      "@app/kajianq-domain/test-utils/*": ["../../packages/kajianq-domain/src/test-utils/*"]
+    }
   },
   "include": ["src"]
 }
