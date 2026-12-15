@@ -25,10 +25,11 @@ import { parseQuranCitation } from "./quran-source";
  * sub-query, so a paraphrase cannot move it. A form whose identity is not a
  * single stored address is deliberately not resolved — a Kitab citation (not
  * ingested yet), a Quran range or a named-surah spelling this parser does not
- * resolve, and a dash- or slash-joined hadith number all yield no reference —
- * the lookup never guesses an address the label does not name. A joined form is
- * read off the **written text**, not the comparison label: the comparison form
- * reduces `no. 735/736` to its head, while the written text keeps the second.
+ * resolve, and a dash- or slash-joined number — hadith or Quran — all yield no
+ * reference: the lookup never guesses an address the label does not name. A
+ * joined form is read off the **written text**, not the comparison label: the
+ * comparison form reduces `no. 735/736` to its head, while the written text
+ * keeps the second.
  *
  * **A span the scan saw but the parser did not resolve is reported, not
  * dropped silently.** "The question named no label" and "it named one the arm
@@ -63,10 +64,11 @@ export type CitationReference = {
 
 /** Why a citation-shaped span the scan saw maps to no single stored address:
  * `range` (a dash keeps the written form compound — inside or after the span —
- * or a slash joins it to another number), `list` (`, n` / `dan n` / `s.d. n`
- * continues it), `collection` (a hadith the corpus registry does not carry),
- * `budget` (the fixed reference budget stopped the lookup first), or `unparsed`
- * (no parser reduces it to one stored address). */
+ * or a slash joins it to another number), `list` (a separator continues it:
+ * `, n`, `; n`, `& n`, `+ n`, `~ n`, `dan n`, `atau n`, `s.d. n`, `s/d n`),
+ * `collection` (a hadith the corpus registry does not carry), `budget` (the
+ * fixed reference budget stopped the lookup first), or `unparsed` (no parser
+ * reduces it to one stored address). */
 export type DroppedLabelReason = "range" | "list" | "collection" | "budget" | "unparsed";
 
 /** One span the citation grammar saw and the lookup did not resolve. */
@@ -93,15 +95,18 @@ const RANGE_SHAPED = /[-‐‑‒–—―−]\s*\p{Nd}/u;
 const RANGE_CONTINUATION =
   /^\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
 
-/** A list continuation: `, 192, 193`, ` dan 192`, ` s.d. 193`. */
+/** A list continuation joining the address to another one: a separator the
+ * reader writes between addresses — `,` (glued or spaced), `;`, `&`, `+`, `~` —
+ * or the words `dan`, `atau`, `s.d.` and `s/d`. */
 const LIST_CONTINUATION =
-  /^\s*(?:,\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*,\s*\p{Nd}[\p{L}\p{Nd}]*)*|(?:dan|s\.d\.)\s+\p{Nd}[\p{L}\p{Nd}]*)/iu;
+  /^\s*(?:[,;&+~]\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*[,;&+~]\s*\p{Nd}[\p{L}\p{Nd}]*)*|(?:dan|atau|s\.d\.|s\/d\.?)\s+\p{Nd}[\p{L}\p{Nd}]*)/iu;
 
-/** A slash joining the address to another number: the hadith number word stops
- * before it and the grammar's trailing tail takes it from there. A glued joiner
- * carries the second number (`no. 735/736`), the tail stops after one whitespace
- * follows (`no. 735/ 736`), and a spaced joiner stays outside. Read from the
- * number's own end, all three are one continuation. */
+/** A slash joining the address to another number, whichever grammar read the
+ * address: a glued joiner (`735/736`, `2:255/256`), a spaced one
+ * (`735 / 736`), and one with air on only one side are the same continuation.
+ * The hadith number word stops before a glued slash and the grammar's trailing
+ * tail absorbs it; the Quran grammar's span ends at its `surah:ayah`, so the
+ * slash stays outside it. Read from the address's own end, both are one walk. */
 const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
 
 /** One joiner that makes a written form name more than one address: the spelling
@@ -115,9 +120,11 @@ const COMPOUND_CONTINUATIONS: readonly {
 }[] = [
   { pattern: RANGE_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
   { pattern: LIST_CONTINUATION, reason: "list", sourceTypes: ["hadith", "quran"] },
-  // The Quran grammar's span ends at its `surah:ayah`; the hadith number word is
-  // what hands the trailing tail a slash to absorb, so the slash row is hadith's.
-  { pattern: SLASH_CONTINUATION, reason: "range", sourceTypes: ["hadith"] },
+  // Both grammars end their span at the address itself — the hadith number word,
+  // the Quran `surah:ayah` — so the walk from that end reads a slash after
+  // either one. A slash followed by a citation rather than a number
+  // (`no. 573/Muslim 735`) continues nothing and is not a range.
+  { pattern: SLASH_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
 ];
 
 /** The end and kind of every compound continuation a written address spells,
