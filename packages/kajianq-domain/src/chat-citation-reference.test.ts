@@ -89,13 +89,18 @@ describe("citationReferencesIn", () => {
 
   it("decides every compound spelling the same way: no head read, one declined record", () => {
     // Neither the spelling of the joiner, the spacing around it, the digit class
-    // of the written address, the letters after its last number, nor the
-    // punctuation after the form changes the decision: whichever way the question
-    // writes a range or a list, the scan declines the whole written form and
-    // records it without the trailing punctuation, ending at the last number the
-    // address names. The Quran and hadith rows sit in one table so a spelling
-    // added to one family cannot leave the other half-read.
+    // of the written address, the letters after its last number, a grade, bracket
+    // or formatting tail, nor the punctuation after the form changes the decision:
+    // whichever way the question writes a range or a list, the scan declines the
+    // whole written form and records it without the trailing punctuation, ending
+    // at the last number the address names. The Quran and hadith rows sit in one
+    // table so a spelling added to one family cannot leave the other half-read.
     const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    const graded = formatHadithCitation({
+      collection: "bukhari",
+      hadithNo: "735",
+      grade: "sahih",
+    });
     const ayah = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
     const rows = [
       ["Jelaskan HR. Bukhari no. 5010—5011.", "HR. Bukhari no. 5010—5011", "range"],
@@ -121,6 +126,10 @@ describe("citationReferencesIn", () => {
       [`Jelaskan ${ayah}//256.`, `${ayah}//256`, "range"],
       [`Jelaskan ${ayah}/256/257.`, `${ayah}/256/257`, "range"],
       [`Jelaskan ${ayah}/256?`, `${ayah}/256`, "range"],
+      [`Jelaskan ${ayah}/2:256.`, `${ayah}/2:256`, "range"],
+      [`Jelaskan ${ayah}; 2:256.`, `${ayah}; 2:256`, "list"],
+      [`Jelaskan ${ayah} dan 2:256.`, `${ayah} dan 2:256`, "list"],
+      [`Jelaskan ${ayah} s/d. 256.`, `${ayah} s/d. 256`, "list"],
       [`Bandingkan ${hadith}, 736.`, `${hadith}, 736`, "list"],
       [`Bandingkan ${hadith},736.`, `${hadith},736`, "list"],
       [`Bandingkan ${hadith}; 736.`, `${hadith}; 736`, "list"],
@@ -135,10 +144,129 @@ describe("citationReferencesIn", () => {
       [`Bandingkan ${hadith} dan 736.`, `${hadith} dan 736`, "list"],
       [`Bandingkan ${hadith} s.d. 736.`, `${hadith} s.d. 736`, "list"],
       [`Bandingkan ${hadith} s/d 736.`, `${hadith} s/d 736`, "list"],
+      [`Bandingkan ${hadith} s/d. 736.`, `${hadith} s/d. 736`, "list"],
+      [`Bandingkan ${hadith} DAN 736.`, `${hadith} DAN 736`, "list"],
+      [`Bandingkan ${hadith} S/D. 736.`, `${hadith} S/D. 736`, "list"],
       [`Bandingkan ${ayah}; 256.`, `${ayah}; 256`, "list"],
+      [`Bandingkan [${ayah}]; 256.`, `${ayah}]; 256`, "list"],
+      [`Jelaskan ${ayah} (ayat kursi) — 256.`, `${ayah} (ayat kursi) — 256`, "range"],
+      [`Bandingkan ${graded}; 736.`, `${graded}; 736`, "list"],
+      [`Bandingkan ${graded} & 736.`, `${graded} & 736`, "list"],
+      [`Bandingkan ${graded}/736.`, `${graded}/736`, "range"],
+      [`Bandingkan **${graded}**; 736.`, `HR. Bukhari no. 735 (Sahih)**; 736`, "list"],
+      [`Bandingkan **${hadith}**; 736.`, `${hadith}**; 736`, "list"],
+      [`Bandingkan [${hadith}]; 736.`, `${hadith}]; 736`, "list"],
+      [`Bandingkan “${hadith}”; 736.`, `${hadith}”; 736`, "list"],
+      [`Bandingkan ${hadith}[1]; 736.`, `${hadith}[1]; 736`, "list"],
     ] as const;
     for (const [text, label, reason] of rows) {
       expect(citationLabelScan(text)).toEqual({ references: [], dropped: [{ label, reason }] });
+    }
+  });
+
+  it("declines a graded label joined to another address by every separator", () => {
+    // The grade suffix sits between the address and the joiner. The walk reads
+    // past it, and every separator the list row accepts starts the same decline.
+    const graded = formatHadithCitation({
+      collection: "bukhari",
+      hadithNo: "735",
+      grade: "sahih",
+    });
+    for (const separator of [
+      ", ",
+      ",",
+      "; ",
+      ";",
+      " & ",
+      "&",
+      " + ",
+      "+",
+      " ~ ",
+      "~",
+      " dan ",
+      " atau ",
+      " s.d. ",
+      " s/d ",
+      " s/d. ",
+    ]) {
+      expect(citationLabelScan(`Bandingkan ${graded}${separator}736.`)).toEqual({
+        references: [],
+        dropped: [{ label: `${graded}${separator}736`, reason: "list" }],
+      });
+    }
+    for (const joiner of ["/", "/ ", " / ", " /", "//"]) {
+      expect(citationLabelScan(`Bandingkan ${graded}${joiner}736.`)).toEqual({
+        references: [],
+        dropped: [{ label: `${graded}${joiner}736`, reason: "range" }],
+      });
+    }
+    expect(citationLabelScan(`Bandingkan ${graded}/736/737.`)).toEqual({
+      references: [],
+      dropped: [{ label: `${graded}/736/737`, reason: "range" }],
+    });
+  });
+
+  it("resolves a single address when a separator introduces a count, not another address", () => {
+    const ayah = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
+    const reference = {
+      label: ayah,
+      sourceType: "quran",
+      match: { surah: 2, ayah: 255 },
+    };
+    for (const tail of [
+      " ~ 2 menit",
+      " & 5 ayat",
+      "; 2 ayat",
+      " + 3 ayat",
+      " atau 5 ayat",
+      " dan 5 ayat",
+      ", 5 ayat",
+    ]) {
+      expect(citationLabelScan(`${ayah}${tail}`)).toEqual({
+        references: [reference],
+        dropped: [],
+      });
+    }
+    // A bare number that closes the address form is still indistinguishable from
+    // a list member, so it declines the head.
+    expect(citationLabelScan(`${ayah} + 3`)).toEqual({
+      references: [],
+      dropped: [{ label: `${ayah} + 3`, reason: "list" }],
+    });
+    // Recorded trade-off: a list followed by a quantity word resolves its head.
+    expect(citationLabelScan(`${ayah} dan 256 ayat`)).toEqual({
+      references: [reference],
+      dropped: [],
+    });
+    const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    for (const tail of ["; 736", " & 192", " + 3", " ~ 4"]) {
+      expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
+        references: [],
+        dropped: [{ label: `${hadith}${tail}`, reason: "list" }],
+      });
+    }
+  });
+
+  it("leaves a word after a separator, a URL and a fraction as prose", () => {
+    const ayah = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
+    const reference = {
+      label: ayah,
+      sourceType: "quran",
+      match: { surah: 2, ayah: 255 },
+    };
+    for (const tail of [
+      " menjelaskan & menegaskan",
+      " ataukah",
+      " s/dahulu",
+      " s.d.nya",
+      " dan/atau",
+      " https://example.com/5",
+      " 1/2",
+    ]) {
+      expect(citationLabelScan(`${ayah}${tail}`)).toEqual({
+        references: [reference],
+        dropped: [],
+      });
     }
   });
 
@@ -247,22 +375,7 @@ describe("citationReferencesIn", () => {
       });
     const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
     const ayah = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
-
-    for (const joiner of ["/", "/ ", " / ", "//"]) {
-      const text = `Menurut ${hadith}${joiner}736, …`;
-      expect(citationLabelScan(text).references).toEqual([]);
-      expect(citationSpansIn(text).map((span) => span.label)).toEqual([hadith]);
-      expect(validateCitations(text, [retrievedHadith("735")]).grounded).toEqual([hadith]);
-      expect(validateCitations(text, [retrievedHadith("736")]).ungrounded).toEqual([hadith]);
-    }
-    for (const joiner of ["/", "/ ", " / ", "//"]) {
-      const text = `Menurut ${ayah}${joiner}256, …`;
-      expect(citationLabelScan(text).references).toEqual([]);
-      expect(citationSpansIn(text).map((span) => span.label)).toEqual([ayah]);
-      expect(validateCitations(text, [retrievedAyah(255)]).grounded).toEqual([ayah]);
-      expect(validateCitations(text, [retrievedAyah(256)]).ungrounded).toEqual([ayah]);
-    }
-    for (const separator of [
+    const separators = [
       ", ",
       ",",
       "; ",
@@ -277,12 +390,61 @@ describe("citationReferencesIn", () => {
       " atau ",
       " s.d. ",
       " s/d ",
+      " s/d. ",
+      " DAN ",
+      " S/D. ",
+    ];
+
+    for (const suffix of ["/736", "/ 736", " / 736", " /736", "//736", "/736/737", "/736?"]) {
+      const text = `Menurut ${hadith}${suffix}, …`;
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("735")]).grounded).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("736")]).ungrounded).toEqual([hadith]);
+    }
+    for (const suffix of [
+      "/256",
+      "/ 256",
+      " / 256",
+      " /256",
+      "//256",
+      "/256/257",
+      "/256?",
+      "/2:256",
+      "; 2:256",
+      " dan 2:256",
     ]) {
+      const text = `Menurut ${ayah}${suffix}, …`;
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(255)]).grounded).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(256)]).ungrounded).toEqual([ayah]);
+    }
+    for (const text of [
+      `Menurut ${hadith} (Sahih); 736, …`,
+      `Menurut ${hadith} (Sahih) & 736, …`,
+      `Menurut ${hadith} (Sahih)/736, …`,
+      `Menurut **${hadith} (Sahih)**; 736, …`,
+      `Menurut [${hadith}]; 736, …`,
+    ]) {
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("735")]).grounded).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("736")]).ungrounded).toEqual([hadith]);
+    }
+    for (const separator of separators) {
       const text = `Menurut ${hadith}${separator}736, …`;
       expect(citationLabelScan(text).references).toEqual([]);
       expect(citationSpansIn(text).map((span) => span.label)).toEqual([hadith]);
       expect(validateCitations(text, [retrievedHadith("735")]).grounded).toEqual([hadith]);
       expect(validateCitations(text, [retrievedHadith("736")]).ungrounded).toEqual([hadith]);
+    }
+    for (const separator of separators) {
+      const text = `Menurut ${ayah}${separator}256, …`;
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(255)]).grounded).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(256)]).ungrounded).toEqual([ayah]);
     }
   });
 

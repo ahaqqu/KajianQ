@@ -8,46 +8,42 @@ import { parseQuranCitation } from "./quran-source";
  * Citation references named by a question (KajianQ domain pack, ADR-0058).
  *
  * A citation label is an **identifier**, not a topic: `HR. <collection> no. <n>`
- * names one stored passage whether or not its wording resembles the question,
- * so retrieval has to recognise the label the caller wrote and read its
- * address rather than hope dense similarity surfaces it. Detection reads the
- * grammar's own spans plus the **prose forms a reader writes** and the grammar
- * cannot spell (`Bukhari 735`, `Sahih al-Bukhari 735`) — a prose reading is a
- * RETRIEVAL reading only: it widens which stored rows the lookup reads and
- * which refusals get ADR-0055's directed reread, never what the gate grounds,
- * and a draft still grounds solely on a label the grammar compares. Each parsed
- * address is mapped onto **the metadata identity the corpus wrote at ingest**: a
- * hadith's collection and number, an ayah's surah and ayah. Those pairs are
- * what the store's generic metadata read matches; the engine never learns what
- * they mean.
+ * names one stored passage whether or not its wording resembles the question, so
+ * retrieval must recognise the label the caller wrote and read its address rather
+ * than hope dense similarity surfaces it. Detection reads the grammar's spans plus
+ * the **prose forms a reader writes** and the grammar cannot spell (`Bukhari 735`,
+ * `Sahih al-Bukhari 735`) — a prose reading is a RETRIEVAL reading only: it widens
+ * which stored rows the lookup reads and which refusals get ADR-0055's directed
+ * reread, never what the gate grounds; a draft still grounds solely on a label the
+ * grammar compares. Each parsed address maps onto **the metadata identity the
+ * corpus wrote at ingest** — a hadith's collection and number, an ayah's surah and
+ * ayah — the pairs the store's generic metadata read matches; the engine never
+ * learns what they mean.
  *
  * The reference is read off the **verbatim question**, never off a router
- * sub-query, so a paraphrase cannot move it. A form whose identity is not a
- * single stored address is deliberately not resolved — a Kitab citation (not
- * ingested yet), a Quran range or a named-surah spelling this parser does not
- * resolve, and a dash- or slash-joined number — hadith or Quran — all yield no
- * reference: the lookup never guesses an address the label does not name. A
- * joined form is read off the **written text**, not the comparison label: the
- * comparison form reduces `no. 735/736` to its head, while the written text
- * keeps the second.
+ * sub-query, so a paraphrase cannot move it. A form whose identity is not one
+ * stored address is not resolved — an un-ingested Kitab citation, a Quran range
+ * or named-surah spelling this parser does not resolve, and a dash- or
+ * slash-joined number, hadith or Quran — so the lookup never guesses an address
+ * the label does not name. A joined form is read off the **written text**, not
+ * the comparison label: the comparison form reduces `no. 735/736` to its head,
+ * while the written text keeps the second.
  *
- * **A span the scan saw but the parser did not resolve is reported, not
- * dropped silently.** "The question named no label" and "it named one the arm
- * deliberately did not resolve" are different states, and only the first may
- * leave the trace without a lookup: every unresolved span is recorded with its
- * reason ({@link DroppedCitationLabel}). The same rule covers a **continuation**
- * the grammar left outside its match — `no. 191, 192`, `no. 4697 — 4700`,
- * `no. 191 dan 192`, `no. 191 s.d. 193`, `no. 735 / 736` — and a joiner the
- * grammar's trailing tail absorbs after the address (`no. 735/736`,
- * `no. 735/ 736`): a citation span ends at the head number, and the parser walks
- * on from that address's own end, so it refuses the whole form instead of
- * reading the head.
+ * **A span the scan saw but the parser did not resolve is reported, not dropped
+ * silently.** "The question named no label" and "it named one the arm deliberately
+ * did not resolve" are different states, and only the first may leave the trace
+ * without a lookup: every unresolved span is recorded with its reason
+ * ({@link DroppedCitationLabel}). The same rule covers a **continuation** the
+ * grammar left outside its match — `no. 191, 192`, `no. 4697 — 4700`, `no. 191
+ * dan 192`, `no. 191 s.d. 193`, `no. 735 / 736` — and a joiner the grammar's
+ * trailing tail absorbs (`no. 735/736`, `no. 735/ 736`): the walk starts at the
+ * matched span's end, past any grade, bracket or formatting tail, so it refuses
+ * the whole form instead of reading the head.
  */
 
 /** How many references one question may name before the lookup stops reading:
- * each costs one bounded store read, and a question naming more addresses than
- * this is not an address question. Over-budget spans are reported as unresolved
- * (`budget`), so a budget cut is never mistaken for a question with no label. */
+ * each costs one bounded store read, and a question naming more is not an
+ * address question. Over-budget spans are reported as `budget`, never silently cut. */
 export const MAX_CITATION_REFERENCES = 4;
 
 /** One named citation label and the opaque metadata pairs that address it. */
@@ -65,10 +61,10 @@ export type CitationReference = {
 /** Why a citation-shaped span the scan saw maps to no single stored address:
  * `range` (a dash keeps the written form compound — inside or after the span —
  * or a slash joins it to another number), `list` (a separator continues it:
- * `, n`, `; n`, `& n`, `+ n`, `~ n`, `dan n`, `atau n`, `s.d. n`, `s/d n`),
- * `collection` (a hadith the corpus registry does not carry), `budget` (the
- * fixed reference budget stopped the lookup first), or `unparsed` (no parser
- * reduces it to one stored address). */
+ * `,`, `;`, `&`, `+`, `~` (glued or spaced), or `dan`, `atau`, `s.d.`, `s/d` or
+ * `s/d.` (any case), followed by an address-shaped number), `collection` (a
+ * hadith the corpus registry does not carry), `budget` (the reference budget
+ * stopped the lookup first), or `unparsed` (no parser reduces it to one). */
 export type DroppedLabelReason = "range" | "list" | "collection" | "budget" | "unparsed";
 
 /** One span the citation grammar saw and the lookup did not resolve. */
@@ -91,28 +87,42 @@ export type CitationLabelScan = {
 const RANGE_SHAPED = /[-‐‑‒–—―−]\s*\p{Nd}/u;
 
 /** A range continuation: `— 4700`, `- 3`, and the dash a hadith number word
- * keeps (`5010—5011`). */
-const RANGE_CONTINUATION =
-  /^\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
+ * keeps (`5010—5011`). Both grammars reach it: a Quran dash is normally absorbed
+ * into the span and declined as unresolved, but one after a non-address tail is
+ * read from the parsed address's span end. */
+const RANGE_CONTINUATION = /^\s*[-‐‑‒–—―−]\s*\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*/u;
 
 /** A list continuation joining the address to another one: a separator the
- * reader writes between addresses — `,` (glued or spaced), `;`, `&`, `+`, `~` —
- * or the words `dan`, `atau`, `s.d.` and `s/d`. */
+ * reader writes between addresses — `,`, `;`, `&`, `+`, `~` (glued or spaced) —
+ * or a word joiner (`dan`, `atau`, `s.d.`, `s/d` or `s/d.`, any case). A count
+ * (`5 ayat`, `2 menit`) is prose, not a list: {@link COUNT_UNIT}. */
 const LIST_CONTINUATION =
-  /^\s*(?:[,;&+~]\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*[,;&+~]\s*\p{Nd}[\p{L}\p{Nd}]*)*|(?:dan|atau|s\.d\.|s\/d\.?)\s+\p{Nd}[\p{L}\p{Nd}]*)/iu;
+  /^\s*(?:[,;&+~]\s*\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*|(?:dan|atau|s\.d\.|s\/d\.?)\s+\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*)/iu;
 
 /** A slash joining the address to another number, whichever grammar read the
- * address: a glued joiner (`735/736`, `2:255/256`), a spaced one
- * (`735 / 736`), and one with air on only one side are the same continuation.
- * The hadith number word stops before a glued slash and the grammar's trailing
- * tail absorbs it; the Quran grammar's span ends at its `surah:ayah`, so the
- * slash stays outside it. Read from the address's own end, both are one walk. */
-const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
+ * address: glued (`735/736`, `2:255/256`), spaced (`735 / 736`) and one-sided
+ * air are one continuation. The hadith span ends at its number word (the
+ * grammar's `addressEndOf`); a Quran span ends at `surah:ayah` for every parsed
+ * label, because its only post-address text is a dash chain that does not parse
+ * (a Quran dash range is declined before the walk). The walk uses `span.end`. */
+const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*/u;
+
+/** Decoration a written label can put between its address and a joiner: a grade
+ * parenthetical, a footnote or closing bracket/quote/brace, and the markdown
+ * emphasis the gate reads through. */
+const ADDRESS_TAIL = /^(?:\s*(?:\([^()]*\)|\[[^[\]]*\]|\p{Cf}|[*_`]|[)\]}»”’"']))*/u;
+
+/** A count's unit after a continuation number (`5 ayat`, `2 menit`): the number
+ * is a quantity, not a second address, so the walk stops there. A count whose
+ * number closes the form still declines it; a list followed by a unit resolves its head. */
+const COUNT_UNIT =
+  /^\s+(?:ayat|menit|detik|jam|hari|minggu|bulan|tahun|kali|hadis|hadits|surah|rakaat|orang|buah|lembar|halaman|baris|kata|kalimat|paragraf|bab|jilid|persen|ribu|juta|poin|butir|doa|tasbih|verses?|minutes?|seconds?|hours?|days?|times?|pages?|words?|chapters?|hadiths?)\b/iu;
 
 /** One joiner that makes a written form name more than one address: the spelling
- * it matches at the address's own end, the reason the trace names, and the
- * grammars that read it. A new compound spelling is one row; a grammar that
- * starts reading an existing one widens `sourceTypes`. */
+ * it matches after the address, the reason the trace names, and the grammars
+ * that read it. A new compound spelling is one row; a grammar that starts
+ * reading an existing one widens `sourceTypes`. Every continuation number reads
+ * a bare number, a number word or a full `surah:ayah` pair. */
 const COMPOUND_CONTINUATIONS: readonly {
   readonly pattern: RegExp;
   readonly reason: "range" | "list";
@@ -120,17 +130,16 @@ const COMPOUND_CONTINUATIONS: readonly {
 }[] = [
   { pattern: RANGE_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
   { pattern: LIST_CONTINUATION, reason: "list", sourceTypes: ["hadith", "quran"] },
-  // Both grammars end their span at the address itself — the hadith number word,
-  // the Quran `surah:ayah` — so the walk from that end reads a slash after
-  // either one. A slash followed by a citation rather than a number
-  // (`no. 573/Muslim 735`) continues nothing and is not a range.
+  // A slash followed by a citation rather than a number (`no. 573/Muslim 735`)
+  // continues nothing and is not a range.
   { pattern: SLASH_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
 ];
 
 /** The end and kind of every compound continuation a written address spells,
- * walked from the address's own end, or `null` when it stands alone. The walk
- * continues to the last joiner, so the record covers the whole form; a range
- * anywhere in it names the reason, whichever list it sits in. */
+ * walked from the matched span's end, or `null` when it stands alone. The walk
+ * skips a grade, bracket or formatting tail before each joiner and continues to
+ * the last, so the record covers the whole form; a range anywhere in it names
+ * the reason, whichever list it sits in. */
 function compoundAfter(
   sourceText: string,
   from: number,
@@ -139,15 +148,18 @@ function compoundAfter(
   let cursor = from;
   let reason: "range" | "list" | null = null;
   for (;;) {
-    const rest = sourceText.slice(cursor);
+    const tail = ADDRESS_TAIL.exec(sourceText.slice(cursor))?.[0].length ?? 0;
+    const rest = sourceText.slice(cursor + tail);
     let match: { end: number; reason: "range" | "list" } | null = null;
     for (const continuation of COMPOUND_CONTINUATIONS) {
       if (!continuation.sourceTypes.includes(sourceType)) continue;
       const matched = continuation.pattern.exec(rest);
-      if (matched !== null) {
-        match = { end: cursor + matched[0].length, reason: continuation.reason };
-        break;
+      if (matched === null) continue;
+      if (continuation.reason === "list" && COUNT_UNIT.test(rest.slice(matched[0].length))) {
+        continue;
       }
+      match = { end: cursor + tail + matched[0].length, reason: continuation.reason };
+      break;
     }
     if (match === null) break;
     reason = reason === "range" || match.reason === "range" ? "range" : "list";
@@ -156,10 +168,10 @@ function compoundAfter(
   return reason === null ? null : { end: cursor, reason };
 }
 
-/** Why a citation-shaped span no parser resolved. A hadith-shaped label whose
- * collection the registry lacks is `collection`; a dash-joined number is a
- * `range`; everything else (an un-ingested work, a named-surah spelling, a tail
- * with no address core) is `unparsed`. */
+/** Why a citation-shaped span no parser resolved: a hadith-shaped label whose
+ * collection the registry lacks is `collection`, a dash-joined number `range`,
+ * everything else (an un-ingested work, named-surah spelling, tailless core)
+ * `unparsed`. */
 function unresolvedReason(label: string): DroppedLabelReason {
   if (/^HR[.．。]\s/u.test(label)) return "collection";
   if (RANGE_SHAPED.test(label)) return "range";
@@ -174,9 +186,8 @@ function writtenSpan(sourceText: string, start: number, end: number): string {
 
 /**
  * Every citation reference a question names, and every citation-shaped span it
- * named that maps to no single stored address. References keep the order the
- * question wrote them (so a capped lookup spends its budget on the earliest);
- * dropped spans keep it too, and neither list contains a label twice.
+ * named that maps to no single stored address. Both lists keep the question's
+ * order (a capped lookup spends its budget on the earliest) and are deduplicated.
  */
 export function citationLabelScan(sourceText: string): CitationLabelScan {
   const references: CitationReference[] = [];
@@ -237,10 +248,8 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
 /**
  * The citation labels the assembled context carries for the addresses the
  * verbatim question names — the deterministic "the asked passage is present"
- * signal.
- *
- * A refusal is the generator's claim that the evidence cannot answer. When the
- * question names an address and the context holds a chunk of that address's own
+ * signal. A refusal is the generator's claim that the evidence cannot answer. When
+ * the question names an address and the context holds a chunk of that address's own
  * source type, a refusal is contradicted by a fact the pipeline read, not by
  * another sample of the same model (ADR-0055). This is not the retrieval lookup:
  * the lookup reads the corpus for a label the fused hits missed, while this

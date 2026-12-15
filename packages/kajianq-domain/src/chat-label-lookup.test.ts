@@ -38,6 +38,11 @@ type MemoryStore = ReturnType<typeof createMemoryRagStore>;
 
 const DISPLAY: Record<string, string> = { bukhari: "Bukhari", malik: "Malik" };
 
+/**
+ * A parent + child row as the hadith ingest writes them: the identity metadata
+ * and rendered citation come from `formatHadithCitation`; the structured citation
+ * object mirrors the ingest's own literal shape.
+ */
 async function seedHadith(
   store: MemoryStore,
   opts: {
@@ -83,9 +88,10 @@ async function seedHadith(
 }
 
 /**
- * A parent + child row as the Quran ingest writes them: the citation object and
- * the identity metadata come from the producer, not a hand-written lookalike, so
- * the row the lookup reads is keyed the way ingestion keys it.
+ * A parent + child row as the Quran ingest writes them: the identity metadata and
+ * rendered citation come from the producers (`ayahMetadata` → `formatQuranCitation`);
+ * the structured citation object mirrors the ingest's own literal shape, so the
+ * row the lookup reads is keyed the way ingestion keys it.
  */
 async function seedAyah(
   store: MemoryStore,
@@ -394,6 +400,7 @@ describe("citation-label lookup — retrieval seam", () => {
       [`Bandingkan ${head} dan 4698?`, `${head} dan 4698`],
       [`Bandingkan ${head} s.d. 4698?`, `${head} s.d. 4698`],
       [`Bandingkan ${head} s/d 4698?`, `${head} s/d 4698`],
+      [`Bandingkan ${head} s/d. 4698?`, `${head} s/d. 4698`],
     ] as const;
     for (const [sourceText, label] of rows) {
       const { retrieve, events, reads } = harness(store);
@@ -410,6 +417,60 @@ describe("citation-label lookup — retrieval seam", () => {
         truncated: false,
       });
     }
+  });
+
+  it("declines a list after a graded label or a bracket and formatting tail", async () => {
+    const { store } = await bukhariBook();
+    const head = formatHadithCitation({
+      collection: "bukhari",
+      hadithNo: "4697",
+      grade: "sahih",
+    });
+    const rows = [
+      [`Bandingkan ${head}; 4698?`, `${head}; 4698`, "list"],
+      [`Bandingkan ${head} & 4698?`, `${head} & 4698`, "list"],
+      [`Bandingkan ${head}/4698?`, `${head}/4698`, "range"],
+      [`Bandingkan **${head}**; 4698?`, `HR. Bukhari no. 4697 (Sahih)**; 4698`, "list"],
+      [`Bandingkan [${head}]; 4698?`, `HR. Bukhari no. 4697 (Sahih)]; 4698`, "list"],
+    ] as const;
+    for (const [sourceText, label, reason] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["bandingkan hadits"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
+  it("reads the one address a count follows instead of recording a list", async () => {
+    const store = createMemoryRagStore();
+    const id = await seedAyah(store, { surah: 2, ayah: 255, ordinal: 0, vector: FAR });
+    await seedAyah(store, { surah: 2, ayah: 256, ordinal: 1, vector: NEAR });
+    await seedAyah(store, { surah: 2, ayah: 257, ordinal: 2, vector: NEAR });
+    const { retrieve, events, reads } = harness(store);
+
+    const chunks = await retrieve(routed("Apa makna QS. 2:255 ~ 2 menit?", ["makna ayat"]));
+
+    expect(chunks.some((chunk) => chunk.id === id && chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(
+      true,
+    );
+    expect(reads).toEqual([DEFAULT_LABEL_LOOKUP_CAP + 1]);
+    expect(lookupEvent(events)?.detail).toEqual({
+      labels: ["QS. 2:255"],
+      missing: [],
+      dropped: [],
+      returned: 1,
+      cap: DEFAULT_LABEL_LOOKUP_CAP,
+      truncated: false,
+    });
   });
 
   it("records a spaced range or comma list as seen and unresolved, never its head", async () => {
