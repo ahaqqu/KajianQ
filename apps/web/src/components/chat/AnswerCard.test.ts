@@ -23,7 +23,7 @@ function renderCard(content: string, dhaifWarning: boolean, locale: Locale = "id
     id: "m-1",
     role: "assistant",
     content,
-    citations: { messageId: "m-1", citations: [], refusal: false, dhaifWarning },
+    citations: { messageId: "m-1", citations: [], occurrences: [], refusal: false, dhaifWarning },
     createdAt: 0,
   };
   render(
@@ -328,8 +328,8 @@ describe("AnswerCard renders the interleaved copy + disclaimer paragraph once ea
 /**
  * Two citations of one address under two named works share their label and
  * differ only in the passage that backs them. The chip for each occurrence must
- * open ITS row — the frame's carrier is the citation's identity, so the second
- * chip cannot open the first work's passage.
+ * open ITS row — the occurrence pair (label, carrier) is its identity, so the
+ * second chip cannot open the first work's passage.
  */
 describe("AnswerCard citation chips open their own frame row", () => {
   const LABEL = "Jilid 1, Hal. 32";
@@ -342,13 +342,29 @@ describe("AnswerCard citation chips open their own frame row", () => {
     return [row("k1", "Al-Umm", "الأول"), row("k2", "Al-Mudawwana", "الثاني")];
   }
 
+  /** The frame for a citation list: one occurrence per row, in array order. */
+  function frame(messageId: string, citations: ChatCitation[]) {
+    const counts = new Map<string, number>();
+    return {
+      messageId,
+      citations,
+      occurrences: citations.map((citation) => {
+        const ordinal = counts.get(citation.label) ?? 0;
+        counts.set(citation.label, ordinal + 1);
+        return { label: citation.label, carrier: citation.carrier, ordinal };
+      }),
+      refusal: false,
+      dhaifWarning: false,
+    };
+  }
+
   it("opens each work's own passage when two rows share one label", () => {
     const opened: ChatCitation[] = [];
     const message: ChatSessionMessage = {
       id: "m-2",
       role: "assistant",
       content: `Menurut Al-Umm [${LABEL}], dan menurut Al-Mudawwana [${LABEL}].`,
-      citations: { messageId: "m-2", citations: twoRows(), refusal: false, dhaifWarning: false },
+      citations: frame("m-2", twoRows()),
       createdAt: 0,
     };
     render(
@@ -377,16 +393,11 @@ describe("AnswerCard citation chips open their own frame row", () => {
       id: "m-4",
       role: "assistant",
       content: `Menurut Al-Umm [${LABEL}], lalu Al-Mudawwana [${LABEL}], dan Al-Umm [${LABEL}] lagi.`,
-      citations: {
-        messageId: "m-4",
-        citations: [
-          row("k1", "Al-Umm", "الأول"),
-          row("k2", "Al-Mudawwana", "الثاني"),
-          row("k1", "Al-Umm", "الأول"),
-        ],
-        refusal: false,
-        dhaifWarning: false,
-      },
+      citations: frame("m-4", [
+        row("k1", "Al-Umm", "الأول"),
+        row("k2", "Al-Mudawwana", "الثاني"),
+        row("k1", "Al-Umm", "الأول"),
+      ]),
       createdAt: 0,
     };
     const opened: ChatCitation[] = [];
@@ -407,12 +418,50 @@ describe("AnswerCard citation chips open their own frame row", () => {
     expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana", "Al-Umm"]);
   });
 
+  it("leaves a refused earlier repeat as text and opens the later repeat's own row", () => {
+    // Only the second occurrence grounded (the first names a work the retrieval
+    // does not carry). The frame carries no entry at ordinal 0, so the first
+    // span stays plain text; the second opens k2. Counting text occurrences
+    // instead would pair the first span with k2 and open a passage its sentence
+    // never named.
+    const message: ChatSessionMessage = {
+      id: "m-5",
+      role: "assistant",
+      content: `Menurut Al-Umm [${LABEL}], dan menurut Ibnu Hazm [${LABEL}] hal itu batal.`,
+      citations: {
+        messageId: "m-5",
+        citations: [row("k2", "Al-Mudawwana", "الثاني")],
+        occurrences: [{ label: LABEL, carrier: "k2", ordinal: 1 }],
+        refusal: false,
+        dhaifWarning: false,
+      },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(1);
+    fireEvent.click(chips[0]!);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k2"]);
+    // The refused span keeps its brackets as ordinary text.
+    expect(screen.getByTestId("message-assistant").textContent).toContain(`[${LABEL}]`);
+  });
+
   it("keeps the pairing across paragraphs, not only within one block", () => {
     const message: ChatSessionMessage = {
       id: "m-3",
       role: "assistant",
       content: `Menurut Al-Umm [${LABEL}].\n\nDan menurut Al-Mudawwana [${LABEL}].`,
-      citations: { messageId: "m-3", citations: twoRows(), refusal: false, dhaifWarning: false },
+      citations: frame("m-3", twoRows()),
       createdAt: 0,
     };
     const opened: ChatCitation[] = [];

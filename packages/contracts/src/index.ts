@@ -27,11 +27,13 @@ export {
   type ChatRequest,
 } from "./chat";
 export {
+  ChatCitationOccurrenceSchema,
   ChatCitationSchema,
   ChatCitationsFrameSchema,
   ChatSessionMessageSchema,
   ChatSessionMessagesSchema,
   type ChatCitation,
+  type ChatCitationOccurrence,
   type ChatCitationsFrame,
   type ChatSessionMessage,
   type ChatSessionMessages,
@@ -57,10 +59,12 @@ export {
 export { isWithinCodePointCap } from "./code-points";
 export {
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
+  FEEDBACK_CARRIER_MAX_LENGTH,
   FEEDBACK_FREE_TEXT_MAX_LENGTH,
   FEEDBACK_INITIAL_STATUS,
   FeedbackAnchorSchema,
   FeedbackAnchorStringSchema,
+  FeedbackCarrierSchema,
   FeedbackAnchorTypeSchema,
   FeedbackCategorySchema,
   FeedbackErrorSchema,

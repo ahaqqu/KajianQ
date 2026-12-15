@@ -172,11 +172,13 @@ export type ChatError = v.InferOutput<typeof ChatErrorSchema>;
  * too: a consumer of this module path reads the same values, never a copy.
  */
 export {
+  ChatCitationOccurrenceSchema,
   ChatCitationSchema,
   ChatCitationsFrameSchema,
   ChatSessionMessageSchema,
   ChatSessionMessagesSchema,
   type ChatCitation,
+  type ChatCitationOccurrence,
   type ChatCitationsFrame,
   type ChatSessionMessage,
   type ChatSessionMessages,

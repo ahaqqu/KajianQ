@@ -2,6 +2,7 @@ import {
   CHAT_MESSAGE_MAX_LENGTH,
   ChatRequestSchema,
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
+  FEEDBACK_CARRIER_MAX_LENGTH,
   FEEDBACK_FREE_TEXT_MAX_LENGTH,
   FeedbackRequestSchema,
 } from "@app/contracts";
@@ -318,6 +319,12 @@ describe("readJsonBody — rejection contract", () => {
     expect(REJECTION_STATUS.invalid_request).toBe(400);
   });
 
+  it("shares one 64 KiB ceiling across both public write routes", () => {
+    // The ceiling is not a per-route lever: /v1/chat's worst case is unchanged,
+    // and a feedback-only field is constrained at the contract instead.
+    expect(BODY_MAX_BYTES).toBe(64 * 1024);
+  });
+
   it("keeps the ceiling above the worst-case legal chat body", async () => {
     // 2,000 astral code points — the ceiling is counted in code points, so this
     // is the widest message the chat schema admits: 4,000 UTF-16 units, every
@@ -333,9 +340,10 @@ describe("readJsonBody — rejection contract", () => {
 
   it("keeps the ceiling above the worst-case legal feedback body", async () => {
     // A chain flag is the widest valid shape: free text at its own code-point
-    // cap plus four anchored strings at the shared anchor cap. Every allowed
-    // code point is an astral character escaped as two \uXXXX sequences, and
-    // the payload is schema-valid, so the fuzz can generate exactly it.
+    // cap, three anchored strings at the shared anchor cap, and the carrier at
+    // its tighter cap. Every allowed code point is an astral character escaped
+    // as two \uXXXX sequences, and the payload is schema-valid, so the fuzz can
+    // generate exactly it.
     const astral = (codePoints: number) => "😀".repeat(codePoints);
     const legal = {
       messageId: "00000000-0000-4000-8000-000000000000",
@@ -343,7 +351,7 @@ describe("readJsonBody — rejection contract", () => {
         type: "chain",
         category: "questionable_grade",
         id: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
-        carrier: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
+        carrier: astral(FEEDBACK_CARRIER_MAX_LENGTH),
         chainIndex: 0,
         grade: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),
         grader: astral(FEEDBACK_ANCHOR_STRING_MAX_LENGTH),

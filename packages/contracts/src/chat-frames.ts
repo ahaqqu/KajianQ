@@ -10,22 +10,26 @@ import { ChatTraceFrameSchema } from "./chat-trace";
  */
 
 /**
- * One resolved citation, derived SERVER-SIDE from the answer's persisted trace
- * (its `retrieval` chunk refs joined to the store's chunk rows): the client
- * never parses the answer text, so a label no retrieved chunk grounds cannot
- * reach the UI. `label` is the normalized inline citation span as the answer
- * wrote it (canonical `QS.`/`HR.` markers, grade suffix stripped). Grade values
- * travel as plain strings — the grade vocabulary is domain data.
+ * One cited passage's display payload, derived SERVER-SIDE from the answer's
+ * persisted trace (its `retrieval` chunk refs joined to the store's chunk rows):
+ * the client never parses the answer text, so a label no retrieved chunk grounds
+ * cannot reach the UI. There is ONE entry per distinct carrier, so a passage
+ * repeated by the answer — or a range and its head, which share a carrier — ships
+ * its Arabic, translation and chains once; `ChatCitationOccurrenceSchema` carries
+ * the per-occurrence labels and order. `label` is the first occurrence's
+ * normalized inline citation span as the answer wrote it (canonical `QS.`/`HR.`
+ * markers, grade suffix stripped); a chip uses its own occurrence's label. Grade
+ * values travel as plain strings — the grade vocabulary is domain data.
  */
 export const ChatCitationSchema = v.object({
   label: v.pipe(v.string(), v.minLength(1)),
   /**
-   * The chunk id that backs this citation — the citation's own identity. One
-   * address cited under two works emits two rows with the SAME label and
-   * different carriers, and the passage each row opens is its carrier's; a
-   * client that keyed the row by its label would open the first work's passage
-   * for both. The id is one of the answer trace's retrieval refs, so a citation
-   * still cannot name a chunk the run never retrieved.
+   * The chunk id of the passage this payload belongs to — the passage's
+   * identity, never the row's. One address printed by two works is two labels on
+   * different carriers, and a range and its head are two labels on one carrier;
+   * one passage cited repeatedly keeps one carrier across all its occurrences.
+   * The id is one of the answer trace's retrieval refs, so a citation still
+   * cannot name a chunk the run never retrieved.
    */
   carrier: v.pipe(v.string(), v.minLength(1)),
   /** The Arabic original (canonical evidence layer); render RTL. */
@@ -58,22 +62,51 @@ export const ChatCitationSchema = v.object({
 export type ChatCitation = v.InferOutput<typeof ChatCitationSchema>;
 
 /**
+ * One grounded citation occurrence: the span's own label, the passage it opens,
+ * and its zero-based position among the answer's spans that write that label.
+ *
+ * `ordinal` counts every span the gate read, INCLUDING spans it refused, and is
+ * the client's pairing key: a located text occurrence at that position opens
+ * this entry's carrier, while a position with no entry stays plain text. A
+ * refused occurrence therefore takes no entry — it cannot consume a later
+ * grounded occurrence's passage — and a repeat the gate grounded keeps its own
+ * place. The label alone cannot carry this: one label may be written around
+ * another (`A, B, A`) or grounded only on a later repeat.
+ */
+export const ChatCitationOccurrenceSchema = v.object({
+  label: v.pipe(v.string(), v.minLength(1)),
+  carrier: v.pipe(v.string(), v.minLength(1)),
+  ordinal: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+
+export type ChatCitationOccurrence = v.InferOutput<typeof ChatCitationOccurrenceSchema>;
+
+/**
  * The SSE `citations` frame payload, emitted after the answer's deltas and
  * before `done`, and with the same shape per assistant message on the
- * rehydration transcript. `citations` is the cited-and-grounded intersection;
- * `refusal` independently reports that the run's trace recorded a `refusal` event
- * — the answer is a Refusal or a Content-free decline — and never empties the list,
- * so a hybrid answer carries both. It is not a claim that the draft was replaced: a
- * pure refusal delivers the draft that already was the canonical sentence, and a
- * hybrid refusal delivers that draft with the product rules' copy appended; every
- * other refusal delivers product copy in the draft's place.
- * `dhaifWarning` tells the UI to render the deterministic warning card the
- * answer text carries. `messageId` is the message this frame decorates — the
+ * rehydration transcript.
+ *
+ * `citations` is the passage payload, one entry per distinct carrier, so a
+ * passage cited many times is shipped once. `occurrences` is the carrier list in
+ * span order: one entry per cited-and-grounded occurrence, each carrying its own
+ * label and carrier. The two lists are the cited-and-grounded intersection, with
+ * occurrence identity as data rather than a client-side count of filtered rows;
+ * a client pairs occurrence N of a label with the entry whose `ordinal` is N.
+ *
+ * `refusal` independently reports that the run's trace recorded a `refusal`
+ * event — the answer is a Refusal or a Content-free decline — and never empties
+ * the list, so a hybrid answer carries both. It is not a claim that the draft
+ * was replaced: a pure refusal delivers the draft that already was the canonical
+ * sentence, and a hybrid refusal delivers that draft with the product rules'
+ * copy appended; every other refusal delivers product copy in the draft's
+ * place. `dhaifWarning` tells the UI to render the deterministic warning card
+ * the answer text carries. `messageId` is the message this frame decorates — the
  * chat message id the transcript returns for the same answer.
  */
 export const ChatCitationsFrameSchema = v.object({
   messageId: v.pipe(v.string(), v.minLength(1)),
   citations: v.array(ChatCitationSchema),
+  occurrences: v.array(ChatCitationOccurrenceSchema),
   refusal: v.boolean(),
   dhaifWarning: v.boolean(),
 });

@@ -17,6 +17,19 @@ const citation = (label: string): ChatCitation => ({
   machineTranslated: false,
 });
 
+/** Test-side frame construction: one occurrence per citation, in array order. */
+const frameOf = (citations: ChatCitation[]) => {
+  const counts = new Map<string, number>();
+  return {
+    citations,
+    occurrences: citations.map((row) => {
+      const ordinal = counts.get(row.label) ?? 0;
+      counts.set(row.label, ordinal + 1);
+      return { label: row.label, carrier: row.carrier, ordinal };
+    }),
+  };
+};
+
 /** Every character the render would show as plain text, including span interiors. */
 const textOf = (inline: AnswerInline): string =>
   inline.kind === "text"
@@ -27,7 +40,7 @@ const textOf = (inline: AnswerInline): string =>
 
 describe("parseInline", () => {
   it("turns a bracketed frame label into a chip and keeps the rest verbatim", () => {
-    const segments = parseInline("Dalilnya [QS. 2:255] jelas.", [citation("QS. 2:255")]);
+    const segments = parseInline("Dalilnya [QS. 2:255] jelas.", frameOf([citation("QS. 2:255")]));
     expect(segments).toEqual([
       { kind: "text", text: "Dalilnya " },
       { kind: "citation", label: "QS. 2:255", citation: citation("QS. 2:255") },
@@ -36,7 +49,7 @@ describe("parseInline", () => {
   });
 
   it("falls back to the bare label when the model wrote no brackets", () => {
-    const segments = parseInline("Dalilnya QS. 2:255 jelas.", [citation("QS. 2:255")]);
+    const segments = parseInline("Dalilnya QS. 2:255 jelas.", frameOf([citation("QS. 2:255")]));
     expect(segments).toContainEqual({
       kind: "citation",
       label: "QS. 2:255",
@@ -45,20 +58,20 @@ describe("parseInline", () => {
   });
 
   it("never invents a chip: a frame label absent from the text renders nothing", () => {
-    const segments = parseInline("Tanpa sitasi.", [citation("QS. 2:255")]);
+    const segments = parseInline("Tanpa sitasi.", frameOf([citation("QS. 2:255")]));
     expect(segments).toEqual([{ kind: "text", text: "Tanpa sitasi." }]);
   });
 
   it("leaves non-citation brackets untouched ([Peringatan] is not a chip)", () => {
-    const segments = parseInline("[Peringatan] waspada.", [citation("QS. 2:255")]);
+    const segments = parseInline("[Peringatan] waspada.", frameOf([citation("QS. 2:255")]));
     expect(segments).toEqual([{ kind: "text", text: "[Peringatan] waspada." }]);
   });
 
   it("locates multiple citations left-to-right; the leftmost wins overlaps", () => {
-    const segments = parseInline("[QS. 112:1] dan [QS. 2:255].", [
-      citation("QS. 2:255"),
-      citation("QS. 112:1"),
-    ]);
+    const segments = parseInline(
+      "[QS. 112:1] dan [QS. 2:255].",
+      frameOf([citation("QS. 2:255"), citation("QS. 112:1")]),
+    );
     expect(segments.filter((s) => s.kind === "citation").map((s) => s.label)).toEqual([
       "QS. 112:1",
       "QS. 2:255",
@@ -69,7 +82,7 @@ describe("parseInline", () => {
   // them rich, never as literal asterisks.
 
   it("renders **QS. 2:255** as bold with the citation chip nested inside", () => {
-    const segments = parseInline("**QS. 2:255**", [citation("QS. 2:255")]);
+    const segments = parseInline("**QS. 2:255**", frameOf([citation("QS. 2:255")]));
     expect(segments).toEqual([
       {
         kind: "bold",
@@ -79,7 +92,7 @@ describe("parseInline", () => {
   });
 
   it("renders bold text as a bold span when no citation matches", () => {
-    const segments = parseInline("**Ayat Kursi** adalah perlindungan.", []);
+    const segments = parseInline("**Ayat Kursi** adalah perlindungan.", frameOf([]));
     expect(segments).toEqual([
       { kind: "bold", children: [{ kind: "text", text: "Ayat Kursi" }] },
       { kind: "text", text: " adalah perlindungan." },
@@ -87,22 +100,22 @@ describe("parseInline", () => {
   });
 
   it("renders *emphasis* and _emphasis_ as em spans", () => {
-    expect(parseInline("*ayat takhta*", [])).toEqual([
+    expect(parseInline("*ayat takhta*", frameOf([]))).toEqual([
       { kind: "em", children: [{ kind: "text", text: "ayat takhta" }] },
     ]);
-    expect(parseInline("_ayat takhta_", [])).toEqual([
+    expect(parseInline("_ayat takhta_", frameOf([]))).toEqual([
       { kind: "em", children: [{ kind: "text", text: "ayat takhta" }] },
     ]);
   });
 
   it("renders ***bold italic*** as bold wrapping em (no leaked asterisk)", () => {
-    expect(parseInline("***penting sekali***", [])).toEqual([
+    expect(parseInline("***penting sekali***", frameOf([]))).toEqual([
       {
         kind: "bold",
         children: [{ kind: "em", children: [{ kind: "text", text: "penting sekali" }] }],
       },
     ]);
-    expect(parseInline("***QS. 2:255***", [citation("QS. 2:255")])).toEqual([
+    expect(parseInline("***QS. 2:255***", frameOf([citation("QS. 2:255")]))).toEqual([
       {
         kind: "bold",
         children: [
@@ -116,7 +129,7 @@ describe("parseInline", () => {
   });
 
   it("renders bold containing emphasis (**a *b* c**) without leaking its markers", () => {
-    expect(parseInline("**kalam *masyhur* mazhab**", [])).toEqual([
+    expect(parseInline("**kalam *masyhur* mazhab**", frameOf([]))).toEqual([
       {
         kind: "bold",
         children: [
@@ -130,7 +143,7 @@ describe("parseInline", () => {
 
   it("never leaves a literal marker on a well-formed span, including span interiors", () => {
     const text = "**QS. 2:255** dan ***penting sekali*** dalam *ayat takhta* / _surah_.";
-    const segments = parseInline(text, [citation("QS. 2:255")]);
+    const segments = parseInline(text, frameOf([citation("QS. 2:255")]));
     const literals = segments.map(textOf).join("");
     expect(literals).not.toContain("*");
     expect(literals).not.toContain("_surah_");
@@ -138,12 +151,12 @@ describe("parseInline", () => {
 
   it("keeps arithmetic and snake_case verbatim (no span around a space or word char)", () => {
     const text = "Hasil 2 * 3 * 4 = 24 dan nilai awal_x_akhir tetap.";
-    expect(parseInline(text, [])).toEqual([{ kind: "text", text }]);
+    expect(parseInline(text, frameOf([]))).toEqual([{ kind: "text", text }]);
   });
 
   it("leaves an unclosed marker verbatim instead of guessing", () => {
     const text = "Jawaban **penting tanpa penutup.";
-    expect(parseInline(text, [])).toEqual([{ kind: "text", text }]);
+    expect(parseInline(text, frameOf([]))).toEqual([{ kind: "text", text }]);
   });
 });
 
@@ -151,7 +164,7 @@ describe("renderBodyBlocks", () => {
   it("groups consecutive bullet lines into one unordered list block", () => {
     const blocks = renderBodyBlocks(
       "- Allah Mahahidup\n- Penjaga segala sesuatu\n\nParagraf penutup.",
-      [],
+      frameOf([]),
     );
     expect(blocks).toEqual([
       {
@@ -167,7 +180,7 @@ describe("renderBodyBlocks", () => {
   });
 
   it("tells ordered from unordered bullets and groups each kind separately", () => {
-    const blocks = renderBodyBlocks("1. Rukun pertama\n2) Rukun kedua\n- catatan", []);
+    const blocks = renderBodyBlocks("1. Rukun pertama\n2) Rukun kedua\n- catatan", frameOf([]));
     expect(
       blocks.map((b) => ({ kind: b.kind, ordered: b.kind === "list" ? b.ordered : null })),
     ).toEqual([
@@ -177,7 +190,10 @@ describe("renderBodyBlocks", () => {
   });
 
   it("keeps a citation chip and bold span working inside a list item", () => {
-    const blocks = renderBodyBlocks("- **Allah** Mahahidup [QS. 2:255]", [citation("QS. 2:255")]);
+    const blocks = renderBodyBlocks(
+      "- **Allah** Mahahidup [QS. 2:255]",
+      frameOf([citation("QS. 2:255")]),
+    );
     expect(blocks).toEqual([
       {
         kind: "list",
@@ -195,7 +211,7 @@ describe("renderBodyBlocks", () => {
 
   it("renders a marker-free body as a single paragraph, newlines preserved", () => {
     const body = "Baris pertama\nBaris kedua.";
-    expect(renderBodyBlocks(body, [])).toEqual([
+    expect(renderBodyBlocks(body, frameOf([]))).toEqual([
       { kind: "para", inlines: [{ kind: "text", text: body }] },
     ]);
   });

@@ -128,6 +128,7 @@ const GENERATOR_REFUSAL: Trace["events"][number] = {
 const PURE_REFUSAL_FRAME = {
   messageId: "m1",
   citations: [],
+  occurrences: [],
   refusal: true,
   dhaifWarning: false,
 };
@@ -240,7 +241,12 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
       "QS. 1:1-2 lalu QS. 1:1.",
       chunks,
     );
-    expect(frame.citations.map((c) => c.label)).toEqual(["QS. 1:1-2", "QS. 1:1"]);
+    // One carrier, so one payload; the range and its head are two occurrences.
+    expect(frame.citations.map((c) => c.label)).toEqual(["QS. 1:1-2"]);
+    expect(frame.occurrences).toEqual([
+      { label: "QS. 1:1-2", carrier: "c1", ordinal: 0 },
+      { label: "QS. 1:1", carrier: "c1", ordinal: 0 },
+    ]);
     expect(sources).toEqual([{ id: "c1", label: "QS. 1:1-2", source: "Sumber Tampilan" }]);
   });
 
@@ -300,8 +306,8 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
   });
 
   it("emits one row per occurrence, so an A, B, A answer pairs [k1, k2, k1]", () => {
-    // The same written address can name two works; the carrier is part of the
-    // row's identity, so the frame and the pre-gate agree that the answer cited
+    // The same written address can name two works; the pair (label, carrier) is
+    // the row's identity, so the frame and the pre-gate agree that the answer cited
     // two passages rather than one. A repeat of the first work is its own row
     // again, in text order: folding it back to k2 would open the wrong passage.
     const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
@@ -314,9 +320,11 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     const chunks = [chunk("k1", alUmm), chunk("k2", mudawwana)];
     const answer = `Menurut ${alUmm}, tiga hal membatalkan wudu, dan ${mudawwana} menyebutkan hal yang sama.`;
     const { frame, sources } = withSources(traceWithChunks(["k1", "k2"]), answer, chunks);
-    expect(frame.citations.map((c) => c.label)).toEqual(["Jilid 1, Hal. 32", "Jilid 1, Hal. 32"]);
-    // The label is shared; the carrier is the row's identity, so the client can
-    // pair each occurrence with its own passage.
+    // The label is shared; the pair (label, carrier) is the occurrence's
+    // identity, and the occurrence list keeps both in text order while the
+    // passage payload ships once per carrier.
+    expect(frame.occurrences.map((o) => o.label)).toEqual(["Jilid 1, Hal. 32", "Jilid 1, Hal. 32"]);
+    expect(frame.occurrences.map((o) => o.carrier)).toEqual(["k1", "k2"]);
     expect(frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2"]);
     expect(sources.map((source) => source.id)).toEqual(["k1", "k2"]);
 
@@ -324,14 +332,53 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     // first work again, and only a per-occurrence row keeps it that way.
     const repeated = `Menurut ${alUmm}, tiga hal membatalkan wudu, dan ${mudawwana} menyebutkan hal yang sama. ${alUmm} menambahkan catatan.`;
     const three = withSources(traceWithChunks(["k1", "k2"]), repeated, chunks);
-    expect(three.frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2", "k1"]);
-    expect(three.frame.citations.map((c) => c.label)).toEqual([
+    expect(three.frame.occurrences.map((o) => o.carrier)).toEqual(["k1", "k2", "k1"]);
+    expect(three.frame.occurrences.map((o) => o.label)).toEqual([
       "Jilid 1, Hal. 32",
       "Jilid 1, Hal. 32",
       "Jilid 1, Hal. 32",
     ]);
+    expect(three.frame.citations.map((c) => c.carrier)).toEqual(["k1", "k2"]);
     // The Trace panel's source list stays one row per passage, in citation order.
     expect(three.sources.map((source) => source.id)).toEqual(["k1", "k2"]);
+  });
+
+  it("emits one passage but two occurrences for a grounded range and its head", () => {
+    // Both spans ground the head chunk, so the payload ships once; the range and
+    // its head keep distinct labels in the occurrence list, which is what lets a
+    // feedback flag name either row on the one carrier.
+    const chunks = [chunk("c1", "QS. 3:1"), chunk("c2", "QS. 3:2")];
+    const { frame } = withSources(
+      traceWithChunks(["c1", "c2"]),
+      "Dalilnya QS. 3:1-2 dan juga QS. 3:1 tentang hal ini.",
+      chunks,
+    );
+    expect(frame.citations.map((citation) => [citation.label, citation.carrier])).toEqual([
+      ["QS. 3:1-2", "c1"],
+    ]);
+    expect(frame.occurrences).toEqual([
+      { label: "QS. 3:1-2", carrier: "c1", ordinal: 0 },
+      { label: "QS. 3:1", carrier: "c1", ordinal: 0 },
+    ]);
+  });
+
+  it("keeps a refused earlier repeat out of the occurrence list, with the later ordinal intact", () => {
+    // The first occurrence names a work the retrieval does not carry, so the gate
+    // refuses it; the second grounds k1. The occurrence list has no entry for
+    // ordinal 0 — the client leaves that span as text — and the grounded repeat
+    // carries ordinal 1, so it cannot be stolen by the refused one.
+    const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
+    const mudawwana = formatKitabCitation({
+      workId: "mudawwana",
+      volume: 1,
+      page: 32,
+      bab: "الوضوء",
+    });
+    const chunks = [chunk("k1", alUmm)];
+    const answer = `Menurut ${mudawwana}, dan menurut ${alUmm}, tiga hal membatalkan wudu.`;
+    const { frame } = withSources(traceWithChunks(["k1"]), answer, chunks);
+    expect(frame.citations.map((citation) => citation.carrier)).toEqual(["k1"]);
+    expect(frame.occurrences).toEqual([{ label: "Jilid 1, Hal. 32", carrier: "k1", ordinal: 1 }]);
   });
 });
 
@@ -479,7 +526,13 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     type FrameInput = Parameters<typeof deriveCitationsFrame>[0];
     const baseFrameOf = (input: FrameInput) =>
       input.trace.events.some((event) => event.kind === "refusal")
-        ? { messageId: input.messageId, citations: [], refusal: true, dhaifWarning: false }
+        ? {
+            messageId: input.messageId,
+            citations: [],
+            occurrences: [],
+            refusal: true,
+            dhaifWarning: false,
+          }
         : deriveCitationsFrame(input);
 
     const warningText =
@@ -499,14 +552,20 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     const head = deriveCitationsFrame(input);
     const base = baseFrameOf(input);
     // The baseline, byte for byte: both frozen fields, flag already true.
-    expect(base).toEqual({ messageId: "m1", citations: [], refusal: true, dhaifWarning: false });
+    expect(base).toEqual({
+      messageId: "m1",
+      citations: [],
+      occurrences: [],
+      refusal: true,
+      dhaifWarning: false,
+    });
     expect(head.citations.map((c) => c.label)).toEqual(["HR. Malik no. 18"]);
     expect(head.refusal).toBe(true);
     // The delta, enumerated: exactly the two fields.
     const changed = Object.keys(head).filter(
       (key) => head[key as keyof typeof head] !== base[key as keyof typeof base],
     );
-    expect(changed).toEqual(["citations", "dhaifWarning"]);
+    expect(changed).toEqual(["citations", "occurrences", "dhaifWarning"]);
     expect(head.dhaifWarning).toBe(true);
   });
 
@@ -555,16 +614,18 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     expect(frame.citations).toEqual([]);
   });
 
-  it("keeps one row per occurrence, so a repeated span is in text order twice", () => {
-    // Each occurrence is its own chip and its own row, so a repeat is emitted
-    // where the answer wrote it — never folded back into the first appearance.
+  it("keeps one occurrence per repeat, with the payload once per passage", () => {
+    // Each occurrence is its own chip, so a repeat is emitted where the answer
+    // wrote it — never folded back into the first appearance — while the passage
+    // payload ships once.
     const frame = frameOf(
       traceWithChunks(["c1", "c2"]),
       "[QS. 112:1] lalu [QS. 2:255] lagi [QS. 112:1].",
       [chunk("c2", "QS. 2:255"), chunk("c1", "QS. 112:1")],
     );
-    expect(frame.citations.map((c) => c.label)).toEqual(["QS. 112:1", "QS. 2:255", "QS. 112:1"]);
-    expect(frame.citations.map((c) => c.carrier)).toEqual(["c1", "c2", "c1"]);
+    expect(frame.occurrences.map((o) => o.label)).toEqual(["QS. 112:1", "QS. 2:255", "QS. 112:1"]);
+    expect(frame.occurrences.map((o) => o.carrier)).toEqual(["c1", "c2", "c1"]);
+    expect(frame.citations.map((c) => c.carrier)).toEqual(["c1", "c2"]);
   });
 
   it("two chunks both cited yield two citations, each resolved to its own chunk", () => {
@@ -861,7 +922,7 @@ describe("deriveCitationsFrame — property (fast-check)", () => {
           const normalized = normalizeCitationLabel(span);
           if (grounded.has(normalized)) expected.push(normalized);
         }
-        expect(frame.citations.map((c) => c.label)).toEqual(expected);
+        expect(frame.occurrences.map((o) => o.label)).toEqual(expected);
       },
     );
     expect(fc.assert(property, { numRuns: 300 })).toBeUndefined();

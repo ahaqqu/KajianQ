@@ -12,7 +12,7 @@
 import { isJsonMediaType, PUBLIC_JSON_MEDIA_TYPE } from "./media-type";
 
 /** The largest JSON request body either public write route accepts, in bytes. */
-export const BODY_MAX_BYTES = 96 * 1024;
+export const BODY_MAX_BYTES = 64 * 1024;
 
 /** The codes `readJsonBody` answers: the transport boundary, before any schema. */
 export type BodyErrorCode =

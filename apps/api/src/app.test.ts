@@ -3,6 +3,7 @@ import { createApi } from "./app";
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
+  FEEDBACK_CARRIER_MAX_LENGTH,
   FEEDBACK_FREE_TEXT_MAX_LENGTH,
   STORABLE_TEXT_PATTERN,
 } from "@app/contracts";
@@ -286,8 +287,8 @@ describe("generated OpenAPI doc", () => {
     const unbounded = unboundedStringLeaves(schema, ["uuid"]);
     expect(unbounded.map((leaf) => `${leaf.path} (${leaf.format ?? "no bound"})`)).toEqual([]);
 
-    // The shared caps reach every request role; the walk above is what makes a
-    // future field redden, these pins keep today's fields on the shared values.
+    // The published caps reach every request role; the walk above is what makes
+    // a future field redden, these pins keep today's fields on their values.
     const leaves = stringLeaves(schema);
     const anchorIds = leaves.filter((leaf) =>
       /\.anchor\.oneOf\[\d+\]\.properties\.id$/.test(leaf.path),
@@ -301,6 +302,12 @@ describe("generated OpenAPI doc", () => {
     expect(chainFields).toHaveLength(2);
     for (const leaf of chainFields) {
       expect(leaf.maxLength, leaf.path).toBe(FEEDBACK_ANCHOR_STRING_MAX_LENGTH);
+    }
+    const carriers = leaves.filter((leaf) => leaf.path.endsWith(".properties.carrier"));
+    expect(carriers).toHaveLength(4);
+    for (const leaf of carriers) {
+      expect(leaf.maxLength, leaf.path).toBe(FEEDBACK_CARRIER_MAX_LENGTH);
+      expect(leaf.schema.description, leaf.path).toContain("code points");
     }
     const freeText = leaves.filter((leaf) => leaf.path.endsWith(".properties.freeText"));
     expect(freeText).toHaveLength(2);
@@ -324,7 +331,7 @@ describe("generated OpenAPI doc", () => {
     expect(BODY_MAX_BYTES).toBeGreaterThanOrEqual(2 * worstCase);
   });
 
-  it("pins the response echo to the same anchor cap without the request-only sentence", async () => {
+  it("pins the response echo to the same published caps without the request-only sentence", async () => {
     const { doc } = await getDoc();
     const responses = doc.paths["/v1/feedback"]?.["post"]?.["responses"] as
       | Record<string, { content: { "application/json": { schema: OpenApiSchema } } }>
@@ -332,7 +339,7 @@ describe("generated OpenAPI doc", () => {
     const schema = responses?.["200"]?.content["application/json"].schema;
     expect(schema).toBeDefined();
     if (schema === undefined) return;
-    // The echo reuses the shared pipe, so it must carry the same maxLength and
+    // The echo reuses the same pipes, so it must carry the same maxLength and
     // the role-neutral description — never the request's 400 sentence.
     const echoed = stringLeaves(schema).filter((leaf) =>
       /\.anchor\.anyOf\[0\]\.properties\.(id|carrier|grade|grader)$/.test(leaf.path),
@@ -344,7 +351,10 @@ describe("generated OpenAPI doc", () => {
       "grader",
     ]);
     for (const leaf of echoed) {
-      expect(leaf.maxLength, leaf.path).toBe(FEEDBACK_ANCHOR_STRING_MAX_LENGTH);
+      const expected = leaf.path.endsWith(".carrier")
+        ? FEEDBACK_CARRIER_MAX_LENGTH
+        : FEEDBACK_ANCHOR_STRING_MAX_LENGTH;
+      expect(leaf.maxLength, leaf.path).toBe(expected);
       expect(leaf.schema.description, leaf.path).toContain("code points");
       expect(leaf.schema.description, leaf.path).not.toContain("invalid_request");
     }

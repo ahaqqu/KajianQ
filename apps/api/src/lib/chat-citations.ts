@@ -3,6 +3,7 @@ import {
   ChatSessionMessagesSchema,
   ChatTraceFrameSchema,
   type ChatCitation,
+  type ChatCitationOccurrence,
   type ChatCitationsFrame,
   type ChatSessionMessage,
   type ChatSessionMessages,
@@ -31,21 +32,17 @@ import {
 import * as v from "valibot";
 
 /**
- * The structured citation payload — the invariant this module owns: **a citation may
- * never reach the UI without a matching chunk in the persisted answer trace.** The
- * frame is derived server-side from the trace's `retrieval` chunk refs (joined to the
- * store's chunk rows for display data) and the answer's inline citation spans, using
- * the exact label grammar and normalization the deterministic citation gate
- * (`@app/kajianq-domain`) enforces on the answer itself.
- *
- * The derivation is a pure intersection: emitted citations = the answer's inline citation
- * spans that some trace-retrieved chunk grounds, **one row per span occurrence**. A label
- * the answer writes twice is two rows, because each chip opens the passage its own
- * sentence names. **"Grounds" is the gate's own decision**, decided by `groundingLabelsFor`:
- * matching an exact label alone would drop every range.
+ * The structured citation payload — the invariant this module owns: **a citation
+ * may never reach the UI without a matching chunk in the persisted answer trace.**
+ * The frame derives server-side from the trace's retrieval chunk refs, the chunk
+ * display rows and the answer's citation spans, using the deterministic gate's own
+ * grammar (`@app/kajianq-domain`).
+ * The derivation is a pure intersection: one occurrence per grounded span. The
+ * frame ships the passage payload once per carrier and the occurrence list in span
+ * order, so the client pairs by the server's ordinal, never by re-counting text.
+ * **"Grounds" is the gate's own decision** (`groundingLabelsFor`), not a raw match.
  */
 
-/** The chunk's citation labels, normalized exactly as the gate normalizes. */
 function toCitation(
   label: string,
   chunk: DocChildById,
@@ -61,16 +58,12 @@ function toCitation(
     arabic: chunk.textAr,
     ...(translation !== undefined ? { translation } : {}),
     ...(typeof grade === "string" && grade !== "" ? { grade } : {}),
-    // The passage's transmission rows, projected from the run's own record. When
-    // they are present a renderer shows THEM and not the flattened grade; the flat
-    // field stays for a trace persisted before per-chain evidence existed. An
-    // unread passage carries the explicit marker instead: it has rows nobody read,
-    // so the flat field would be a verdict the evidence never supported.
+    // The run's own transmission rows, or the explicit marker for a passage the
+    // read left unconsulted; never the flat grade in their place.
     ...(evidence !== undefined && evidence.unread !== true ? { chains: evidence.chains } : {}),
     ...(evidence?.unread === true ? { chainsUnread: true } : {}),
-    // Provenance honesty: the wire claim reads the chunk's own machine flag, the
-    // same predicate the assembler's label reads. The flag is absent unless a producer
-    // sets it; absence is false, so a human translation is never called machine-made.
+    // The wire claim reads the chunk's own machine flag: absent unless a producer
+    // sets it, so a human translation is never called machine-made.
     machineTranslated,
     ...(chunk.parentTitle !== null && chunk.parentTitle !== ""
       ? { source: chunk.parentTitle }
@@ -88,14 +81,12 @@ type CitationsInput = {
 };
 
 /**
- * Pure core: derive the citations frame and the Trace panel's cited sources in
- * one pass from a persisted trace, the answer text, and the trace chunks'
- * display rows (text_ar is the canonical evidence layer — a chunk without it
- * backs no citation sheet). **The list is the pure intersection, with no refusal
- * case**: a `refusal` event sets the flag and NOTHING else.
- *
- * Both outputs come from the same grounded rows (`citedSourcesOf`), so the chip
- * list and the panel's source list cannot disagree about what the answer cited.
+ * Pure core: derive the citations frame and the Trace panel's cited sources in one
+ * pass from a persisted trace, the answer text, and the chunk display rows (a chunk
+ * without text_ar backs no citation sheet). **The list is the pure intersection,
+ * with no refusal case**: a `refusal` event sets the flag and nothing else. Both
+ * outputs come from the same grounded rows, so the chip list and the panel's source
+ * list cannot disagree.
  */
 export function deriveCitationsWithSources(input: CitationsInput): {
   frame: ChatCitationsFrame;
@@ -109,24 +100,35 @@ export function deriveCitationsWithSources(input: CitationsInput): {
     answerText,
     chunksById,
   });
+  // One payload per passage (first occurrence wins), one occurrence entry per
+  // grounded span; a range and its head share a payload but keep two occurrences.
+  const occurrences: ChatCitationOccurrence[] = rows.map(({ label, chunk, ordinal }) => ({
+    label,
+    carrier: chunk.id,
+    ordinal,
+  }));
+  const passages = new Map<string, ChatCitation>();
+  for (const row of rows) {
+    if (passages.has(row.chunk.id)) continue;
+    passages.set(
+      row.chunk.id,
+      toCitation(row.label, row.chunk, citationEvidenceFor(row.chunk.id, evidence, names)),
+    );
+  }
   return {
     frame: {
       messageId,
-      citations: rows.map((row) =>
-        toCitation(row.label, row.chunk, citationEvidenceFor(row.chunk.id, evidence, names)),
-      ),
-      // The refusal flag is the trace's own decision, projected verbatim: a hybrid
-      // answer carries it AND its chips. `traceRefused` (chat-trace.ts) is its reader.
+      citations: [...passages.values()],
+      occurrences,
+      // The trace's own decision, projected verbatim: a hybrid keeps its chips.
       refusal: traceRefused(trace),
-      // The frame's flag and the postprocess's check are the SAME predicate, so "the
-      // warning is on the answer" cannot mean two things on the two sides of the wire.
+      // The same predicate the postprocess applies to the answer text.
       dhaifWarning: hasWeakWarning(answerText),
     },
     sources,
   };
 }
 
-/** The citations frame alone, for a reader with no use for the source rows. */
 export function deriveCitationsFrame(input: CitationsInput): ChatCitationsFrame {
   return deriveCitationsWithSources(input).frame;
 }

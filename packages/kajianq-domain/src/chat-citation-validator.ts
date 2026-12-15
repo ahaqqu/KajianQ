@@ -85,8 +85,11 @@ export { groundingLabelsFor };
  * the answer's citation spans left to right — within one span, the addresses its
  * declaration names in declared order — never retrieval order or a grammar's
  * traversal; a mixed Quran/hadith answer is pinned to the order its draft wrote
- * it in. The review event persists the array as it is, so a reader may rely on
- * position, not only on membership.
+ * it in. Each array holds one entry per distinct label, at its first appearance:
+ * a draft that writes `QS. 2:255` twice yields one `grounded` entry, not two, so
+ * "position" means position among distinct labels, and an occurrence is not the
+ * unit of this list. The review event persists the array as it is, so a reader
+ * may rely on position, not only on membership.
  *
  * Matching is on the normalized form, so a model that reflows whitespace or
  * appends a grade parenthetical is not falsely accused; and a retrieved label

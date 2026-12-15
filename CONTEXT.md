@@ -146,8 +146,8 @@ A citation name the work registry declares for a kitab: its full title, its auth
 _Avoid_: work alias (implies a synonym the registry did not declare), author match (that is one form, not the rule)
 
 **Citation Carrier**:
-The trace-retrieved chunk id one citation row is backed by, and that row's identity: one address printed by two works is two rows with the same label, so a chip — and a feedback flag on it — names its row by the carrier, never by the label alone (ADR-0040). The carrier is always one of the answer trace's own retrieval refs.
-_Avoid_: source id (that names the work), label id (a label is shared, a carrier is not)
+The trace-retrieved chunk id of the passage a citation points at — the passage's identity, not the citation's own. A citation row is one grounded span occurrence, named by the pair (label, carrier): one address printed by two works is two labels on different carriers, while a range and its head are two labels on one carrier, and one passage cited twenty times is twenty rows on one carrier. A chip, and a feedback flag on it, therefore names its row by the pair, never by the label or the carrier alone (ADR-0040). The carrier is always one of the answer trace's own retrieval refs.
+_Avoid_: source id (that names the work), label id (a label is shared by works), row id (a carrier is shared by a passage's occurrences)
 
 **Short Title**:
 A work's curated citation name shorter than its full title (for example `Ihya`), declared in the registry beside the title and author. It is not derived by trimming the title or the author's name: only a declared short title is a citation work form (ADR-0074).

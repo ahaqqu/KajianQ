@@ -51,7 +51,7 @@ const inlineText = (inlines: readonly AnswerInline[]): string =>
 
 /** What `body` actually draws: every block's text, as the card renders it. */
 const bodyText = (body: string): string =>
-  renderBodyBlocks(body, [])
+  renderBodyBlocks(body)
     .flatMap((block) =>
       block.kind === "para" ? [inlineText(block.inlines)] : block.items.map(inlineText),
     )

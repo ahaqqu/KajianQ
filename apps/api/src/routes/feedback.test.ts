@@ -4,6 +4,7 @@ import { parseFeedbackRequest } from "../lib/feedback";
 import { BODY_MAX_BYTES } from "../lib/body";
 import {
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
+  FEEDBACK_CARRIER_MAX_LENGTH,
   FEEDBACK_FREE_TEXT_MAX_LENGTH,
   STORABLE_TEXT_PATTERN,
   type Trace,
@@ -71,6 +72,7 @@ async function seedAnswer(
     grade?: string;
     chains?: { grade: string; grader: string }[];
     machineTranslated?: boolean;
+    answerText?: string;
   } = {},
 ): Promise<string> {
   const sessionId = await runStoreEffect<string>(store.createChatSession({ userId }));
@@ -147,9 +149,10 @@ async function seedAnswer(
       sessionId,
       role: "assistant",
       content:
-        chunkCount > 1
+        opts.answerText ??
+        (chunkCount > 1
           ? "Allah Mahahidup [QS. 2:255]. Dia Maha Tunggal [QS. 2:256]."
-          : "Allah Mahahidup [QS. 2:255].",
+          : "Allah Mahahidup [QS. 2:255]."),
       answerTraceId: trace.id,
     }),
   );
@@ -282,36 +285,37 @@ describe("POST /v1/feedback", () => {
     }
   });
 
-  it("answers 400 invalid_request to an anchor string one code point over the shared ceiling", async () => {
+  it("answers 400 invalid_request to an anchor string one code point over its ceiling", async () => {
     const { store, userId, token } = await wiredStore();
     const messageId = await seedAnswer(store, userId);
     // Astral characters make the code-point rule observable: 200 of them are
     // 400 UTF-16 units, so a unit-based cap would refuse the ceiling itself.
-    // The same one-code-point margin runs on every anchored string: the four
-    // variant ids, the citation carrier, the chain anchor's id, and the chain
-    // row's grade and grader.
+    // The shared ceiling runs on every id, grade and grader; the carrier carries
+    // its own tighter ceiling because a chunk id is a UUID.
     const atCeiling = "😀".repeat(FEEDBACK_ANCHOR_STRING_MAX_LENGTH);
     const overCeiling = `${atCeiling}😀`;
+    const carrierAtCeiling = "😀".repeat(FEEDBACK_CARRIER_MAX_LENGTH);
+    const carrierOverCeiling = `${carrierAtCeiling}😀`;
     const chain = {
       type: "chain",
       category: "questionable_grade",
       id: atCeiling,
-      carrier: atCeiling,
+      carrier: carrierAtCeiling,
       chainIndex: 0,
       grade: atCeiling,
       grader: atCeiling,
     };
     for (const anchor of [
       { type: "chunk", category: "irrelevant_chunk", id: overCeiling },
-      { type: "citation", category: "wrong_citation", id: overCeiling, carrier: atCeiling },
+      { type: "citation", category: "wrong_citation", id: overCeiling, carrier: carrierAtCeiling },
       {
         type: "translation",
         category: "bad_machine_translation",
         id: overCeiling,
-        carrier: atCeiling,
+        carrier: carrierAtCeiling,
       },
-      { type: "grade", category: "questionable_grade", id: overCeiling, carrier: atCeiling },
-      { ...chain, carrier: overCeiling },
+      { type: "grade", category: "questionable_grade", id: overCeiling, carrier: carrierAtCeiling },
+      { ...chain, carrier: carrierOverCeiling },
       { ...chain, id: overCeiling },
       { ...chain, grade: overCeiling },
       { ...chain, grader: overCeiling },
@@ -322,15 +326,17 @@ describe("POST /v1/feedback", () => {
     }
     expect(store.allFeedback()).toHaveLength(0);
 
-    // The ceiling itself passes the schema and reaches anchor validation,
-    // which refuses an ungrounded chunk with its documented 422 — never a body
+    // Each ceiling itself passes the schema and reaches anchor validation,
+    // which refuses an ungrounded anchor with its documented 422 — never a body
     // refusal and never the transport 413.
-    const atBoundary = await post(token, {
-      messageId,
-      anchor: { type: "chunk", category: "irrelevant_chunk", id: atCeiling },
-    });
-    expect(atBoundary.status).toBe(422);
-    expect(await atBoundary.json()).toEqual({ error: "invalid_anchor" });
+    for (const anchor of [
+      { type: "chunk", category: "irrelevant_chunk", id: atCeiling },
+      { type: "citation", category: "wrong_citation", id: atCeiling, carrier: carrierAtCeiling },
+    ]) {
+      const atBoundary = await post(token, { messageId, anchor });
+      expect(atBoundary.status, anchor.type).toBe(422);
+      expect(await atBoundary.json()).toEqual({ error: "invalid_anchor" });
+    }
   });
 
   it("counts free text in code points and answers 400, not 413, one over", async () => {
@@ -568,6 +574,15 @@ describe("POST /v1/feedback", () => {
       { type: "citation", category: "wrong_citation", id: "QS. 2:999", carrier },
       // A cited label paired with a carrier the answer does not cite.
       { type: "citation", category: "wrong_citation", id: "QS. 2:255", carrier: "chunk-absent" },
+      // Both sides exist but name different rows: QS. 2:255 is cited on carrier
+      // A, never on carrier B. A frame-membership check that validated the label
+      // and carrier separately would wrongly accept this pair.
+      {
+        type: "citation",
+        category: "wrong_citation",
+        id: "QS. 2:255",
+        carrier: carriersOf(store)[1]!,
+      },
     ]) {
       const res = await post(token, { messageId, anchor });
       expect(res.status).toBe(422);
@@ -583,22 +598,30 @@ describe("POST /v1/feedback", () => {
     const { store, userId, token } = await wiredStore();
     const { messageId, carriers } = await seedTwoWorkAnswer(store, userId);
     const [first, second] = carriers;
-    for (const carrier of [first, second]) {
-      const res = await post(token, {
+    const postFlag = (carrier: string) =>
+      post(token, {
         messageId,
         anchor: { type: "citation", category: "wrong_citation", id: SHARED_LABEL, carrier },
       });
-      expect(res.status).toBe(200);
-      expect((await res.json()).anchor).toEqual({
-        type: "citation",
-        category: "wrong_citation",
-        id: SHARED_LABEL,
-        carrier,
-      });
-    }
-    // Each report is its own row, keyed by the passage the reader saw: a
-    // label-only key folds them into one record and the second report overwrites
-    // the first.
+    // Re-flagging the same (label, carrier) row updates that row in place: one
+    // record, the same id, the second free text — the citation-family upsert.
+    const firstRes = await postFlag(first);
+    expect(firstRes.status).toBe(200);
+    const firstBody = (await firstRes.json()) as { id: string };
+    const again = await postFlag(first);
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { id: string }).id).toBe(firstBody.id);
+    expect(store.allFeedback()).toHaveLength(1);
+    // A different carrier under the same label is a different row: the pair is
+    // the identity, so the second work's report must not overwrite the first.
+    const secondRes = await postFlag(second);
+    expect(secondRes.status).toBe(200);
+    expect((await secondRes.json()).anchor).toEqual({
+      type: "citation",
+      category: "wrong_citation",
+      id: SHARED_LABEL,
+      carrier: second,
+    });
     expect(store.allFeedback().map((row) => [row.anchorType, row.anchorId])).toEqual([
       ["citation", `${SHARED_LABEL}#carrier:${first}`],
       ["citation", `${SHARED_LABEL}#carrier:${second}`],
@@ -614,6 +637,35 @@ describe("POST /v1/feedback", () => {
       expect(await res.json()).toEqual({ error: "invalid_anchor" });
     }
     expect(store.allFeedback()).toHaveLength(2);
+  });
+
+  it("stores both flags when the answer cites a grounded range and its head on one carrier", async () => {
+    // A range and its head are two citation rows backed by the same passage: the
+    // pair lookup accepts both, and each stores under its own label. A lookup by
+    // carrier alone finds one row and refuses the other row's own label.
+    const { store, userId, token } = await wiredStore();
+    const messageId = await seedAnswer(store, userId, {
+      chunkCount: 2,
+      answerText: "Dalilnya [QS. 2:255-256] dan juga [QS. 2:255] tentang hal ini.",
+    });
+    const carrier = carriersOf(store)[0]!;
+    for (const id of ["QS. 2:255-256", "QS. 2:255"]) {
+      const res = await post(token, {
+        messageId,
+        anchor: { type: "citation", category: "wrong_citation", id, carrier },
+      });
+      expect(res.status, id).toBe(200);
+      expect((await res.json()).anchor).toEqual({
+        type: "citation",
+        category: "wrong_citation",
+        id,
+        carrier,
+      });
+    }
+    expect(store.allFeedback().map((row) => row.anchorId)).toEqual([
+      `QS. 2:255-256#carrier:${carrier}`,
+      `QS. 2:255#carrier:${carrier}`,
+    ]);
   });
 
   it("is rate limited per-IP with the shared /v1 budget (429)", async () => {
