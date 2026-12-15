@@ -22,9 +22,17 @@ const citation = (label: string): ChatCitation => ({
 /** The display fields the frame ships for a chunk; the frame derives its identity. */
 const payload: GroundedPassage["citation"] = { arabic: "النص", machineTranslated: false };
 
-/** One retrieved passage: the chunk the ingester writes and the payload shipped for it. */
+/**
+ * One retrieved passage: the chunk the retriever returns — the ingester's printed
+ * citation plus the Arabic layer retrieval attaches at `metadata.textAr` — and the
+ * payload shipped for it.
+ */
 const passage = (label: string): GroundedPassage => ({
-  chunk: { id: `chunk-${label}`, text: label, metadata: { citation: label } },
+  chunk: {
+    id: `chunk-${label}`,
+    text: label,
+    metadata: { citation: label, textAr: `نص ${label}` },
+  },
   citation: payload,
 });
 
