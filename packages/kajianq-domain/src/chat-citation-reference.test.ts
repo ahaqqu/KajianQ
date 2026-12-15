@@ -180,9 +180,39 @@ describe("citationReferencesIn", () => {
       [`Bandingkan ${hadith} (Sahih, no 736).`, `${hadith} (Sahih, no 736)`, "list"],
       [`Bandingkan ${hadith} (Sahih, #736).`, `${hadith} (Sahih, #736)`, "list"],
       [`Bandingkan ${hadith} (Sahih, no. 1).`, `${hadith} (Sahih, no. 1)`, "list"],
+      [`Bandingkan ${hadith} “(Sahih, no. 736)”.`, `${hadith} “(Sahih, no. 736)”`, "list"],
+      [`Bandingkan ${hadith} {736}.`, `${hadith} {736}`, "list"],
+      [`Bandingkan ${hadith} <736>.`, `${hadith} <736>`, "list"],
+      [`Bandingkan ${hadith} （736）.`, `${hadith} （736）`, "list"],
+      [`Bandingkan ${hadith} “Sahih; no. 736”.`, `${hadith} “Sahih; no. 736”`, "list"],
+      [`Bandingkan ${hadith} {Sahih, no. 736}.`, `${hadith} {Sahih, no. 736}`, "list"],
+      [`Bandingkan ${hadith} “{no. 736}”.`, `${hadith} “{no. 736}”`, "list"],
+      [`Bandingkan ${hadith} （[736]）.`, `${hadith} （[736]）`, "list"],
+      [`Bandingkan ${hadith}; (Sahih) 736.`, `${hadith}; (Sahih) 736`, "list"],
+      [`Bandingkan ${hadith}, [no. 736].`, `${hadith}, [no. 736]`, "list"],
     ] as const;
     for (const [text, label, reason] of rows) {
       expect(citationLabelScan(text)).toEqual({ references: [], dropped: [{ label, reason }] });
+    }
+  });
+
+  it("declines a separator before a decoration and the next address", () => {
+    // A decoration may sit between the joiner and the address it introduces; the
+    // walk reads through it, so the head still belongs to a compound form.
+    const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    for (const separator of ["; ", ", ", " & ", " + ", " ~ ", " dan ", " atau "]) {
+      for (const decoration of ["(Sahih)", "[Sahih]", "{Sahih}", "“Sahih”", "（Sahih）"]) {
+        expect(citationLabelScan(`Bandingkan ${hadith}${separator}${decoration} 736.`)).toEqual({
+          references: [],
+          dropped: [{ label: `${hadith}${separator}${decoration} 736`, reason: "list" }],
+        });
+      }
+    }
+    for (const joiner of [" — ", " / "]) {
+      expect(citationLabelScan(`Bandingkan ${hadith}${joiner}(Sahih) 736.`)).toEqual({
+        references: [],
+        dropped: [{ label: `${hadith}${joiner}(Sahih) 736`, reason: "range" }],
+      });
     }
   });
 
@@ -301,7 +331,16 @@ describe("citationReferencesIn", () => {
 
   it("declines an unclosed or mismatched bracket tail", () => {
     const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
-    for (const tail of [" (Sahih", " (Sahih]", " [Sahih"]) {
+    for (const tail of [
+      " (Sahih",
+      " (Sahih]",
+      " [Sahih",
+      " {Sahih",
+      " {Sahih]",
+      " （Sahih",
+      " “Sahih",
+      " <Sahih",
+    ]) {
       expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
         references: [],
         dropped: [{ label: `${hadith}${tail}`, reason: "list" }],
@@ -512,6 +551,34 @@ describe("citationReferencesIn", () => {
       `Menurut ${ayah} (ayat kursi)/256, …`,
       `Menurut **${ayah}**; 256, …`,
       `Menurut [${ayah}]; 256, …`,
+    ]) {
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(255)]).grounded).toEqual([ayah]);
+      expect(validateCitations(text, [retrievedAyah(256)]).ungrounded).toEqual([ayah]);
+    }
+    for (const text of [
+      `Menurut ${hadith} “(Sahih, no. 736)”, …`,
+      `Menurut ${hadith} {736}, …`,
+      `Menurut ${hadith} <736>, …`,
+      `Menurut ${hadith} （736）, …`,
+      `Menurut ${hadith} “{no. 736}”, …`,
+      `Menurut ${hadith}; (Sahih) 736, …`,
+      `Menurut ${hadith}, [no. 736], …`,
+    ]) {
+      expect(citationLabelScan(text).references).toEqual([]);
+      expect(citationSpansIn(text).map((span) => span.label)).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("735")]).grounded).toEqual([hadith]);
+      expect(validateCitations(text, [retrievedHadith("736")]).ungrounded).toEqual([hadith]);
+    }
+    for (const text of [
+      `Menurut ${ayah} “(Sahih, no. 736)”, …`,
+      `Menurut ${ayah} {736}, …`,
+      `Menurut ${ayah} <736>, …`,
+      `Menurut ${ayah} （736）, …`,
+      `Menurut ${ayah} “{no. 736}”, …`,
+      `Menurut ${ayah}; (ayat kursi) 2:256, …`,
+      `Menurut ${ayah}, [2:256], …`,
     ]) {
       expect(citationLabelScan(text).references).toEqual([]);
       expect(citationSpansIn(text).map((span) => span.label)).toEqual([ayah]);
