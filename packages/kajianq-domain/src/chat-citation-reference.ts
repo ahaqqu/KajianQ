@@ -143,7 +143,8 @@ function compoundAfter(
         tail += decoration[0].length;
       }
     }
-    const address = pending !== null && unsafe === null ? ADDRESS.exec(rest) : null;
+    const address: RegExpExecArray | null =
+      pending !== null && unsafe === null ? ADDRESS.exec(rest) : null;
     let match: { end: number; reason: "range" | "list" } | null = null;
     if (unsafe !== null) match = { end: cursor + tail, reason: unsafe };
     else if (address !== null)
