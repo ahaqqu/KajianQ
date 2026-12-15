@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
 import {
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
+  FEEDBACK_CARRIER_MAX_LENGTH,
   FeedbackAnchorSchema,
   FeedbackFlagShape,
   FeedbackRequestSchema,
@@ -38,13 +39,19 @@ describe("FeedbackRequestSchema", () => {
   it("accepts each anchored flag shape with its paired category", () => {
     const pairs = [
       { type: "chunk", category: "irrelevant_chunk", id: "chunk-1" },
-      { type: "citation", category: "wrong_citation", id: "QS. 2:255" },
-      { type: "translation", category: "bad_machine_translation", id: "QS. 2:255" },
-      { type: "grade", category: "questionable_grade", id: "HR. Malik no. 18" },
+      { type: "citation", category: "wrong_citation", id: "QS. 2:255", carrier: "chunk-1" },
+      {
+        type: "translation",
+        category: "bad_machine_translation",
+        id: "QS. 2:255",
+        carrier: "chunk-1",
+      },
+      { type: "grade", category: "questionable_grade", id: "HR. Malik no. 18", carrier: "chunk-3" },
       {
         type: "chain",
         category: "questionable_grade",
         id: "HR. Malik no. 18",
+        carrier: "chunk-3",
         chainIndex: 1,
         grade: "grade-a",
         grader: "grader-a",
@@ -130,11 +137,37 @@ describe("FeedbackRequestSchema", () => {
   });
 
   it("requires a chain anchor to name its row position", () => {
-    const baseChain = { type: "chain", category: "questionable_grade", id: "QS. 2:255" };
+    const baseChain = {
+      type: "chain",
+      category: "questionable_grade",
+      id: "QS. 2:255",
+      carrier: "chunk-1",
+    };
     expect(v.is(FeedbackAnchorSchema, baseChain)).toBe(false);
     expect(v.is(FeedbackAnchorSchema, { ...baseChain, chainIndex: -1 })).toBe(false);
     expect(v.is(FeedbackAnchorSchema, { ...baseChain, chainIndex: 1.5 })).toBe(false);
     expect(v.is(FeedbackAnchorSchema, { ...baseChain, chainIndex: 0 })).toBe(true);
+  });
+
+  it("requires every citation-family anchor to name the carrier of its row", () => {
+    // A label does not name a row: one address printed by two works is two rows
+    // with the same label, so a flag that carries only the label cannot say which
+    // passage the reader reported and is refused at the contract.
+    const shapes = [
+      { type: "citation", category: "wrong_citation", id: "QS. 2:255" },
+      { type: "translation", category: "bad_machine_translation", id: "QS. 2:255" },
+      { type: "grade", category: "questionable_grade", id: "QS. 2:255" },
+      { type: "chain", category: "questionable_grade", id: "QS. 2:255", chainIndex: 0 },
+    ] as const;
+    for (const anchor of shapes) {
+      expect(v.is(FeedbackAnchorSchema, anchor), anchor.type).toBe(false);
+      expect(v.is(FeedbackAnchorSchema, { ...anchor, carrier: "" }), anchor.type).toBe(false);
+      expect(v.is(FeedbackAnchorSchema, { ...anchor, carrier: "chunk-1" }), anchor.type).toBe(true);
+    }
+    // The chunk anchor needs no carrier: its id IS the chunk.
+    expect(
+      v.is(FeedbackAnchorSchema, { type: "chunk", category: "irrelevant_chunk", id: "c1" }),
+    ).toBe(true);
   });
 
   it("rejects unknown anchor types and unknown categories", () => {
@@ -158,32 +191,39 @@ describe("FeedbackRequestSchema", () => {
     ).toBe(false);
   });
 
-  it("bounds every anchor string at the shared ceiling", () => {
-    // One pipe serves every variant's `id` and the chain row's own grade and
-    // grader, so the last accepted and first refused values are the same here
-    // and in the published schema.
+  it("bounds every anchor string at its published ceiling", () => {
+    // The shared pipe serves every variant's `id` and the chain row's own grade
+    // and grader; the carrier has its own tighter pipe. The last accepted and
+    // first refused values are the same here and in the published schema.
     const atCeiling = "a".repeat(FEEDBACK_ANCHOR_STRING_MAX_LENGTH);
     const overCeiling = `${atCeiling}a`;
+    const carrierAtCeiling = "a".repeat(FEEDBACK_CARRIER_MAX_LENGTH);
+    const carrierOverCeiling = `${carrierAtCeiling}a`;
     const variants = [
       { type: "chunk", category: "irrelevant_chunk" },
-      { type: "citation", category: "wrong_citation" },
-      { type: "translation", category: "bad_machine_translation" },
-      { type: "grade", category: "questionable_grade" },
+      { type: "citation", category: "wrong_citation", carrier: carrierAtCeiling },
+      { type: "translation", category: "bad_machine_translation", carrier: carrierAtCeiling },
+      { type: "grade", category: "questionable_grade", carrier: carrierAtCeiling },
     ] as const;
     for (const variant of variants) {
       expect(v.is(FeedbackAnchorSchema, { ...variant, id: atCeiling }), variant.type).toBe(true);
       expect(v.is(FeedbackAnchorSchema, { ...variant, id: overCeiling }), variant.type).toBe(false);
     }
+    const citation = { type: "citation", category: "wrong_citation", id: "QS. 2:255" } as const;
+    expect(v.is(FeedbackAnchorSchema, { ...citation, carrier: carrierAtCeiling })).toBe(true);
+    expect(v.is(FeedbackAnchorSchema, { ...citation, carrier: carrierOverCeiling })).toBe(false);
     const chain = {
       type: "chain",
       category: "questionable_grade",
       id: atCeiling,
+      carrier: carrierAtCeiling,
       chainIndex: 0,
       grade: atCeiling,
       grader: atCeiling,
     } as const;
     expect(v.is(FeedbackAnchorSchema, chain)).toBe(true);
     expect(v.is(FeedbackAnchorSchema, { ...chain, id: overCeiling })).toBe(false);
+    expect(v.is(FeedbackAnchorSchema, { ...chain, carrier: carrierOverCeiling })).toBe(false);
     expect(v.is(FeedbackAnchorSchema, { ...chain, grade: overCeiling })).toBe(false);
     expect(v.is(FeedbackAnchorSchema, { ...chain, grader: overCeiling })).toBe(false);
   });

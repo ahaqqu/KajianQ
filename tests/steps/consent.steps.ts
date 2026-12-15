@@ -41,7 +41,7 @@ When("I choose to keep the conversation", async ({ page }) => {
 const ONE_ANSWER = [
   'event: meta\ndata: {"sessionId":"sess-consent","messageId":"m-consent","traceId":"tr-consent"}\n\n',
   "event: delta\ndata: Ayat al-Kursi adalah ayat 255 surah al-Baqarah.\n\n",
-  'event: citations\ndata: {"messageId":"m-consent","refusal":false,"dhaifWarning":false,"citations":[]}\n\n',
+  'event: citations\ndata: {"messageId":"m-consent","refusal":false,"dhaifWarning":false,"citations":[],"occurrences":[]}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
 

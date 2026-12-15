@@ -23,9 +23,9 @@ Feature: Feedback — anonymous thumbs and trace-anchored flags
     Then the flag carries the chunk reference and the reason category
     And the flag button confirms the report
 
-  Scenario: Flagging the failing element from the citation sheet anchors the label
+  Scenario: Flagging the failing element from the citation sheet anchors the row
     When I ask about ayat kursi with feedback capture
     And the answer renders with a citation chip
     And tapping the chip shows the Arabic original
     And I flag the citation as wrong
-    Then the flag carries the citation label and the reason category
+    Then the flag carries the citation label, its carrier and the reason category

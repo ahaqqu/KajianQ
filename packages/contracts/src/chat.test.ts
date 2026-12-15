@@ -4,6 +4,7 @@ import * as v from "valibot";
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   STORABLE_TEXT_PATTERN,
+  ChatCitationOccurrenceSchema,
   ChatCitationSchema,
   ChatCitationsFrameSchema,
   ChatMetaSchema,
@@ -488,26 +489,54 @@ describe("ChatCitationSchema", () => {
   });
 });
 
+describe("ChatCitationOccurrenceSchema", () => {
+  it("accepts a label, carrier and span range", () => {
+    const parsed = v.parse(ChatCitationOccurrenceSchema, {
+      label: "QS. 2:255",
+      carrier: "chunk-1",
+      start: 10,
+      end: 19,
+    });
+    expect(parsed).toEqual({ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 });
+  });
+
+  it("rejects an empty label or carrier, and a negative or fractional range", () => {
+    const base = { label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 };
+    for (const shape of [
+      { ...base, label: "" },
+      { ...base, carrier: "" },
+      { ...base, start: -1 },
+      { ...base, end: 4.5 },
+    ]) {
+      expect(v.safeParse(ChatCitationOccurrenceSchema, shape).success).toBe(false);
+    }
+  });
+});
+
 describe("ChatCitationsFrameSchema", () => {
   it("accepts the SSE frame with resolved citations", () => {
     const parsed = v.parse(ChatCitationsFrameSchema, {
       messageId: "m1",
       citations: [CITATION],
+      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
       refusal: false,
       dhaifWarning: false,
     });
     expect(parsed.citations).toHaveLength(1);
+    expect(parsed.occurrences).toHaveLength(1);
   });
 
   it("accepts a refusal frame with an empty citation list", () => {
     const parsed = v.parse(ChatCitationsFrameSchema, {
       messageId: "m2",
       citations: [],
+      occurrences: [],
       refusal: true,
       dhaifWarning: false,
     });
     expect(parsed.refusal).toBe(true);
     expect(parsed.citations).toEqual([]);
+    expect(parsed.occurrences).toEqual([]);
   });
 
   it("accepts a refusal frame that keeps its citations (a hybrid answer, #436)", () => {
@@ -516,6 +545,7 @@ describe("ChatCitationsFrameSchema", () => {
     const parsed = v.parse(ChatCitationsFrameSchema, {
       messageId: "m3",
       citations: [CITATION],
+      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
       refusal: true,
       dhaifWarning: true,
     });
@@ -528,10 +558,22 @@ describe("ChatCitationsFrameSchema", () => {
     const { refusal: _refusal, ...noFlag } = {
       messageId: "m1",
       citations: [],
+      occurrences: [],
       refusal: false,
       dhaifWarning: false,
     };
     expect(v.safeParse(ChatCitationsFrameSchema, noFlag).success).toBe(false);
+  });
+
+  it("rejects a frame whose occurrence list is missing (the client must not re-count)", () => {
+    expect(
+      v.safeParse(ChatCitationsFrameSchema, {
+        messageId: "m1",
+        citations: [CITATION],
+        refusal: false,
+        dhaifWarning: false,
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -549,6 +591,7 @@ describe("ChatSessionMessagesSchema", () => {
           citations: {
             messageId: "m1",
             citations: [CITATION],
+            occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
             refusal: false,
             dhaifWarning: false,
           },

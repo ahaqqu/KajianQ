@@ -23,7 +23,7 @@ function renderCard(content: string, dhaifWarning: boolean, locale: Locale = "id
     id: "m-1",
     role: "assistant",
     content,
-    citations: { messageId: "m-1", citations: [], refusal: false, dhaifWarning },
+    citations: { messageId: "m-1", citations: [], occurrences: [], refusal: false, dhaifWarning },
     createdAt: 0,
   };
   render(
@@ -328,23 +328,39 @@ describe("AnswerCard renders the interleaved copy + disclaimer paragraph once ea
 /**
  * Two citations of one address under two named works share their label and
  * differ only in the passage that backs them. The chip for each occurrence must
- * open ITS row — the frame's carrier is the citation's identity, so the second
- * chip cannot open the first work's passage.
+ * open ITS row — the occurrence pair (label, carrier) is its identity, so the
+ * second chip cannot open the first work's passage.
  */
 describe("AnswerCard citation chips open their own frame row", () => {
   const LABEL = "Jilid 1, Hal. 32";
 
+  function row(carrier: string, source: string, arabic: string): ChatCitation {
+    return { label: LABEL, carrier, arabic, machineTranslated: false, source };
+  }
+
   function twoRows(): ChatCitation[] {
-    return [
-      { label: LABEL, carrier: "k1", arabic: "الأول", machineTranslated: false, source: "Al-Umm" },
-      {
-        label: LABEL,
-        carrier: "k2",
-        arabic: "الثاني",
-        machineTranslated: false,
-        source: "Al-Mudawwana",
-      },
-    ];
+    return [row("k1", "Al-Umm", "الأول"), row("k2", "Al-Mudawwana", "الثاني")];
+  }
+
+  /** The frame for a citation list, one occurrence per row at its literal label in `content`. */
+  function frame(messageId: string, citations: ChatCitation[], content: string) {
+    const seen = new Map<string, number>();
+    return {
+      messageId,
+      citations,
+      occurrences: citations.map((citation) => {
+        const start = content.indexOf(citation.label, seen.get(citation.label) ?? 0);
+        seen.set(citation.label, start + 1);
+        return {
+          label: citation.label,
+          carrier: citation.carrier,
+          start,
+          end: start + citation.label.length,
+        };
+      }),
+      refusal: false,
+      dhaifWarning: false,
+    };
   }
 
   it("opens each work's own passage when two rows share one label", () => {
@@ -353,7 +369,11 @@ describe("AnswerCard citation chips open their own frame row", () => {
       id: "m-2",
       role: "assistant",
       content: `Menurut Al-Umm [${LABEL}], dan menurut Al-Mudawwana [${LABEL}].`,
-      citations: { messageId: "m-2", citations: twoRows(), refusal: false, dhaifWarning: false },
+      citations: frame(
+        "m-2",
+        twoRows(),
+        `Menurut Al-Umm [${LABEL}], dan menurut Al-Mudawwana [${LABEL}].`,
+      ),
       createdAt: 0,
     };
     render(
@@ -374,12 +394,169 @@ describe("AnswerCard citation chips open their own frame row", () => {
     expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana"]);
   });
 
+  it("pairs A, B, A with its own rows: the repeat opens the first work again", () => {
+    // The frame emits one row per cited occurrence, in text order, so the third
+    // chip's row is the first work's again. A frame that folded the repeat would
+    // carry [k1, k2] and the third chip would open the second work.
+    const message: ChatSessionMessage = {
+      id: "m-4",
+      role: "assistant",
+      content: `Menurut Al-Umm [${LABEL}], lalu Al-Mudawwana [${LABEL}], dan Al-Umm [${LABEL}] lagi.`,
+      citations: frame(
+        "m-4",
+        [
+          row("k1", "Al-Umm", "الأول"),
+          row("k2", "Al-Mudawwana", "الثاني"),
+          row("k1", "Al-Umm", "الأول"),
+        ],
+        `Menurut Al-Umm [${LABEL}], lalu Al-Mudawwana [${LABEL}], dan Al-Umm [${LABEL}] lagi.`,
+      ),
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(3);
+    for (const chip of chips) fireEvent.click(chip);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k1", "k2", "k1"]);
+    expect(opened.map((citation) => citation.source)).toEqual(["Al-Umm", "Al-Mudawwana", "Al-Umm"]);
+  });
+
+  it("leaves a refused earlier repeat as text and opens the later repeat's own row", () => {
+    // Only the second occurrence grounded (the first names a work the retrieval
+    // does not carry). The frame carries no entry for the first span, so it
+    // stays plain text; the second opens k2 from its own range.
+    const content = `Menurut Al-Umm [${LABEL}], dan menurut Ibnu Hazm [${LABEL}] hal itu batal.`;
+    const start = content.lastIndexOf(LABEL);
+    const message: ChatSessionMessage = {
+      id: "m-5",
+      role: "assistant",
+      content,
+      citations: {
+        messageId: "m-5",
+        citations: [row("k2", "Al-Mudawwana", "الثاني")],
+        occurrences: [{ label: LABEL, carrier: "k2", start, end: start + LABEL.length }],
+        refusal: false,
+        dhaifWarning: false,
+      },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(1);
+    fireEvent.click(chips[0]!);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k2"]);
+    // The refused span keeps its brackets as ordinary text.
+    expect(screen.getByTestId("message-assistant").textContent).toContain(`[${LABEL}]`);
+  });
+
+  it("places a later grounded chip when the earlier spelling is folded", () => {
+    // The gate normalizes case, so the first span is invisible to a literal
+    // search; the frame still records the second span's range. Location pairing
+    // renders that chip, while the refused folded span stays as written.
+    const content = `… jilid 1, hal. 32, … dan menurut Al-Umm, … ${LABEL}, …`;
+    const start = content.lastIndexOf(LABEL);
+    const message: ChatSessionMessage = {
+      id: "m-6",
+      role: "assistant",
+      content,
+      citations: {
+        messageId: "m-6",
+        citations: [row("k1", "Al-Umm", "الأول")],
+        occurrences: [{ label: LABEL, carrier: "k1", start, end: start + LABEL.length }],
+        refusal: false,
+        dhaifWarning: false,
+      },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(1);
+    fireEvent.click(chips[0]!);
+    expect(opened[0]?.carrier).toBe("k1");
+    expect(screen.getByTestId("message-assistant").textContent).toContain("jilid 1, hal. 32");
+  });
+
+  it("opens the second work at a folded spelling instead of the first work", () => {
+    // The second address is written in a folded spelling the literal search
+    // cannot see. Both entries carry their own range, so the second chip opens
+    // k2 rather than falling back to the first work.
+    const folded = "jilid 1, hal. 32";
+    const content = `Menurut Al-Umm [${LABEL}], dan Al-Mudawwana [${folded}].`;
+    const first = content.indexOf(LABEL);
+    const second = content.indexOf(folded);
+    const message: ChatSessionMessage = {
+      id: "m-7",
+      role: "assistant",
+      content,
+      citations: {
+        messageId: "m-7",
+        citations: twoRows(),
+        occurrences: [
+          { label: LABEL, carrier: "k1", start: first, end: first + LABEL.length },
+          { label: LABEL, carrier: "k2", start: second, end: second + folded.length },
+        ],
+        refusal: false,
+        dhaifWarning: false,
+      },
+      createdAt: 0,
+    };
+    const opened: ChatCitation[] = [];
+    render(
+      createElement(
+        LocaleCtx.Provider,
+        { value: "id" },
+        createElement(AnswerCard, {
+          message,
+          onOpenCitation: (citation: ChatCitation) => opened.push(citation),
+        }),
+      ),
+    );
+    const chips = screen.getAllByTestId("citation-chip");
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[1]!);
+    expect(opened.map((citation) => citation.carrier)).toEqual(["k2"]);
+  });
+
   it("keeps the pairing across paragraphs, not only within one block", () => {
     const message: ChatSessionMessage = {
       id: "m-3",
       role: "assistant",
       content: `Menurut Al-Umm [${LABEL}].\n\nDan menurut Al-Mudawwana [${LABEL}].`,
-      citations: { messageId: "m-3", citations: twoRows(), refusal: false, dhaifWarning: false },
+      citations: frame(
+        "m-3",
+        twoRows(),
+        `Menurut Al-Umm [${LABEL}].\n\nDan menurut Al-Mudawwana [${LABEL}].`,
+      ),
       createdAt: 0,
     };
     const opened: ChatCitation[] = [];

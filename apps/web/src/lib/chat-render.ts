@@ -1,13 +1,13 @@
-import type { ChatCitation } from "@app/contracts";
+import type { ChatCitation, ChatCitationOccurrence } from "@app/contracts";
 import { LIST_LINE, STYLED_SPAN } from "./chat-markup";
 
 /**
- * Rendering rules for an assistant answer. The citation payload comes
- * from the server's structured frame — this module never decides what IS a
- * citation (no grammar parsing): it only LOCATES the frame's labels in the
- * answer text so they render as chips. The rule-peel half — the dhaif warning,
- * the ulama disclaimer and the ADR-0073 MT label, matched from the product's
- * canonical copy — lives in `chat-peel.ts`.
+ * Rendering rules for an assistant answer. The citation payload comes from the
+ * server's structured frame — this module never decides what IS a citation (no
+ * grammar parsing): it only places each occurrence's chip at the range the
+ * server recorded. The rule-peel half — the dhaif warning, the ulama disclaimer
+ * and the ADR-0073 MT label, matched from the product's canonical copy — lives
+ * in `chat-peel.ts`.
  *
  * Inline markdown: the model still spontaneously wraps spans in
  * `**bold**` / `*emphasis*` and emits lists, and the card must render them as
@@ -41,72 +41,55 @@ export type AnswerBlock =
   | { kind: "list"; ordered: boolean; items: AnswerInline[][] };
 
 /**
- * The citation rows still to be handed out, keyed by label. One address cited
- * under two works is two frame rows with the same label and different carriers,
- * so a location is paired with the NEXT row of its label in frame order — the
- * frame emits rows in text order (`citedSourcesOf` walks the answer's spans), so
- * the first occurrence of a label opens the first row and the second its own.
+ * The citation data the server decided: the passage payload (one per carrier)
+ * and the occurrence list (one per grounded span, in text order, with the span's
+ * range in the answer). This module never decides which occurrence is grounded
+ * and never searches for the normalized label literally: the server's range is
+ * the authority, so a folded spelling or stripped markdown cannot shift a chip.
  */
-type CitationPairing = {
-  readonly rowsByLabel: ReadonlyMap<string, readonly ChatCitation[]>;
-  readonly taken: Map<string, number>;
+export type CitationFrame = {
+  readonly citations: readonly ChatCitation[];
+  readonly occurrences: readonly ChatCitationOccurrence[];
 };
 
-function pairingFor(citations: readonly ChatCitation[]): CitationPairing {
-  const rowsByLabel = new Map<string, ChatCitation[]>();
-  for (const citation of citations) {
-    const rows = rowsByLabel.get(citation.label) ?? [];
-    rows.push(citation);
-    rowsByLabel.set(citation.label, rows);
-  }
-  return { rowsByLabel, taken: new Map() };
-}
+const EMPTY_FRAME: CitationFrame = { citations: [], occurrences: [] };
 
-function nextCitation(pairing: CitationPairing, label: string): ChatCitation {
-  const rows = pairing.rowsByLabel.get(label) ?? [];
-  const taken = pairing.taken.get(label) ?? 0;
-  pairing.taken.set(label, taken + 1);
-  // The frame de-duplicates identical (label, carrier) rows, so a text that
-  // repeats one citation has fewer rows than occurrences: the repeat reuses the
-  // last row rather than leaving the chip without a passage.
-  return rows[Math.min(taken, rows.length - 1)]!;
+/** The passage a carrier names, or null when the frame does not carry it. */
+function passageFor(frame: CitationFrame, carrier: string): ChatCitation | null {
+  return frame.citations.find((citation) => citation.carrier === carrier) ?? null;
 }
 
 /**
- * Locate the frame's labels in a plain-text run: a chip replaces the whole
- * bracketed span `[label]` when present, else the bare label. A frame label
- * that does not occur in the text produces nothing — the text stays
- * verbatim, and no chip is invented. Each located chip carries the frame row it
- * belongs to, so two rows sharing a label open their own passages.
+ * Place the occurrence entries whose ranges fall inside this text run. The run
+ * starts at `baseOffset` in the answer body, so the server's offsets become the
+ * run's local indices without re-reading the text. A range that crosses a
+ * markdown or block boundary is not rendered here; every range lies inside one
+ * run for the shapes the server emits. A refused occurrence has no entry, so
+ * its span stays text and a later grounded repeat is untouched.
  */
-function locateCitations(text: string, pairing: CitationPairing): AnswerInline[] {
-  const matches: { start: number; end: number; label: string }[] = [];
-  for (const label of pairing.rowsByLabel.keys()) {
-    for (const form of [`[${label}]`, label]) {
-      let from = 0;
-      for (;;) {
-        const at = text.indexOf(form, from);
-        if (at === -1) break;
-        matches.push({ start: at, end: at + form.length, label });
-        from = at + form.length;
-      }
-      if (matches.some((m) => m.label === label)) break;
-    }
-  }
-  matches.sort((a, b) => a.start - b.start || b.end - a.end);
+function locateCitations(text: string, frame: CitationFrame, baseOffset: number): AnswerInline[] {
   const inlines: AnswerInline[] = [];
   let cursor = 0;
-  for (const match of matches) {
-    if (match.start < cursor) continue; // overlapping — first (leftmost) wins
-    if (match.start > cursor) {
-      inlines.push({ kind: "text", text: text.slice(cursor, match.start) });
+  for (const occurrence of frame.occurrences) {
+    if (occurrence.start < baseOffset || occurrence.end > baseOffset + text.length) continue;
+    let start = occurrence.start - baseOffset;
+    let end = occurrence.end - baseOffset;
+    if (start < cursor) continue; // overlapping — first (leftmost) wins
+    const passage = passageFor(frame, occurrence.carrier);
+    if (passage === null) continue;
+    // The grammar's span starts at the address; the chip replaces the brackets
+    // the answer wrote around it too.
+    if (start > 0 && text[start - 1] === "[" && text[end] === "]") {
+      start -= 1;
+      end += 1;
     }
+    if (start > cursor) inlines.push({ kind: "text", text: text.slice(cursor, start) });
     inlines.push({
       kind: "citation",
-      label: match.label,
-      citation: nextCitation(pairing, match.label),
+      label: occurrence.label,
+      citation: { ...passage, label: occurrence.label },
     });
-    cursor = match.end;
+    cursor = end;
   }
   if (cursor < text.length) inlines.push({ kind: "text", text: text.slice(cursor) });
   return inlines;
@@ -115,22 +98,22 @@ function locateCitations(text: string, pairing: CitationPairing): AnswerInline[]
 /**
  * Split a plain-text run into inline nodes: styled spans (`***bold italic***`,
  * `**bold**`, `*emphasis*`, `_emphasis_`) wrap the citation-aware parse of
- * their content — so `**[QS. 2:255]**` renders the chip inside bold — and
- * the gaps between them go through citation location directly. An unclosed
- * marker finds no span and stays verbatim text. The pairing is consumed in
- * DOCUMENT order (prefix, span content, suffix), so a chip inside a styled span
- * still takes its own occurrence's row.
+ * their content — so `**QS. 2:255**` renders the chip inside bold — and
+ * the gaps between them go through citation placement directly. An unclosed
+ * marker finds no span and stays verbatim text. `baseOffset` is the run's start
+ * in the answer body, so a nested run keeps the server's span offsets aligned.
  */
 export function parseInline(
   text: string,
-  citations: readonly ChatCitation[],
-  pairing: CitationPairing = pairingFor(citations),
+  frame: CitationFrame = EMPTY_FRAME,
+  baseOffset = 0,
 ): AnswerInline[] {
   const match = STYLED_SPAN.exec(text);
-  if (match === null) return locateCitations(text, pairing);
-  const prefix = parseInline(text.slice(0, match.index), citations, pairing);
+  if (match === null) return locateCitations(text, frame, baseOffset);
+  const prefix = parseInline(text.slice(0, match.index), frame, baseOffset);
   const inner = (match[1] ?? match[2] ?? match[3] ?? match[4])!;
-  const children = parseInline(inner, citations, pairing);
+  const innerOffset = baseOffset + match.index + match[0].indexOf(inner);
+  const children = parseInline(inner, frame, innerOffset);
   const bold = match[1] !== undefined || match[2] !== undefined;
   return [
     ...prefix,
@@ -140,7 +123,11 @@ export function parseInline(
           children: match[1] !== undefined ? [{ kind: "em", children }] : children,
         }
       : { kind: "em", children },
-    ...parseInline(text.slice(match.index + match[0].length), citations, pairing),
+    ...parseInline(
+      text.slice(match.index + match[0].length),
+      frame,
+      baseOffset + match.index + match[0].length,
+    ),
   ];
 }
 
@@ -150,19 +137,20 @@ export function parseInline(
  * line run stays one paragraph (joined by `\n` — the card renders it
  * pre-wrap, so single newlines inside e.g. quoted Arabic keep their visual
  * breaks). An indented continuation line under a list item is not modeled:
- * it becomes its own paragraph. One pairing spans the whole body, so rows are
- * consumed in the order the chips appear across paragraphs and list items.
+ * it becomes its own paragraph. The body's offsets are tracked as it is split,
+ * so every paragraph and list item hands `parseInline` the start of its own
+ * substring and the server's occurrence ranges stay aligned.
  */
-export function renderBodyBlocks(body: string, citations: readonly ChatCitation[]): AnswerBlock[] {
-  const pairing = pairingFor(citations);
+export function renderBodyBlocks(body: string, frame: CitationFrame = EMPTY_FRAME): AnswerBlock[] {
   const blocks: AnswerBlock[] = [];
   let paraLines: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let paraStart = 0;
+  let list: { ordered: boolean; items: { text: string; offset: number }[] } | null = null;
   const flushPara = () => {
     if (paraLines.length > 0) {
       blocks.push({
         kind: "para",
-        inlines: parseInline(paraLines.join("\n"), citations, pairing),
+        inlines: parseInline(paraLines.join("\n"), frame, paraStart),
       });
       paraLines = [];
     }
@@ -172,11 +160,12 @@ export function renderBodyBlocks(body: string, citations: readonly ChatCitation[
       blocks.push({
         kind: "list",
         ordered: list.ordered,
-        items: list.items.map((item) => parseInline(item, citations, pairing)),
+        items: list.items.map((item) => parseInline(item.text, frame, item.offset)),
       });
       list = null;
     }
   };
+  let offset = 0;
   for (const line of body.split("\n")) {
     const listItem = LIST_LINE.exec(line);
     if (listItem !== null) {
@@ -186,7 +175,8 @@ export function renderBodyBlocks(body: string, citations: readonly ChatCitation[
         flushList();
         list = { ordered, items: [] };
       }
-      list.items.push(listItem[3]!);
+      const text = listItem[3]!;
+      list.items.push({ text, offset: offset + (listItem[0].length - text.length) });
     } else if (line.trim() === "") {
       // A blank line separates blocks: it never renders as a leading or
       // trailing blank row inside a paragraph.
@@ -194,8 +184,10 @@ export function renderBodyBlocks(body: string, citations: readonly ChatCitation[
       flushPara();
     } else {
       flushList();
+      if (paraLines.length === 0) paraStart = offset;
       paraLines.push(line);
     }
+    offset += line.length + 1;
   }
   flushList();
   flushPara();

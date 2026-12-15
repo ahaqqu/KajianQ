@@ -50,23 +50,33 @@ export const FeedbackCategorySchema = v.picklist([
 export type FeedbackCategory = v.InferOutput<typeof FeedbackCategorySchema>;
 
 /**
- * The ceiling for every string a flag anchors with: the anchor `id` (a trace
- * chunk id or a citation label) and a chain row's own `grade` and `grader`.
+ * The ceiling for the string a flag anchors with beyond the carrier: the anchor
+ * `id` (a trace chunk id or a citation label), and a chain row's own `grade` and
+ * `grader`.
  *
  * The bound is the transport's, not the element's. The write route refuses a
  * request body over its byte ceiling with `413 payload_too_large`, so a
  * contract that left these strings unbounded would publish a body the route
  * must refuse: a schema-valid report answered 413. The ceiling is generous
- * beside the values a trace actually grounds — a chunk id is a UUID, the
- * corpus's citation labels are a few dozen characters, a grade is one word and
- * a grader a name — while keeping the worst-case schema-valid body below the
- * byte ceiling. The bound counts code points, the same unit JSON Schema's
- * `maxLength` counts, so the published contract and the parse are one rule.
+ * beside the values a trace actually grounds — the corpus's citation labels are
+ * a few dozen characters, a grade is one word and a grader a name — while keeping
+ * the worst-case schema-valid body below the byte ceiling. The bound counts code
+ * points, the same unit JSON Schema's `maxLength` counts, so the published
+ * contract and the parse are one rule.
  */
 export const FEEDBACK_ANCHOR_STRING_MAX_LENGTH = 200;
 
 /**
- * The one pipe every anchored string shares, so a request variant, the
+ * The tighter ceiling for a citation's `carrier`. The carrier is a chunk id
+ * (`crypto.randomUUID()` in production, 36 characters), so it needs no room for
+ * prose; capping it here keeps the widest schema-valid feedback body inside the
+ * 64 KiB request ceiling without widening the ceiling that `/v1/chat` shares.
+ * Counted in code points, like every anchored string.
+ */
+export const FEEDBACK_CARRIER_MAX_LENGTH = 100;
+
+/**
+ * The pipe every anchored string shares, so a request variant, the
  * response echo and the published `maxLength` cannot drift apart.
  *
  * The description is true of the value in both roles: it states the bound and
@@ -82,7 +92,24 @@ export const FeedbackAnchorStringSchema = v.pipe(
   ),
   v.metadata({ maxLength: FEEDBACK_ANCHOR_STRING_MAX_LENGTH }),
   v.description(
-    `A trace-anchored string — an anchor id (a trace chunk id or a citation label) or a chain row's own grade or grader — at most ${FEEDBACK_ANCHOR_STRING_MAX_LENGTH} code points on the raw string with no trim. JSON Schema maxLength counts the same code points, so the published bound and this check are one rule. The bound is what keeps the widest schema-valid feedback body within the route's request-body byte ceiling.`,
+    `A trace-anchored string — an anchor id (a trace chunk id or a citation label), or a chain row's own grade or grader — at most ${FEEDBACK_ANCHOR_STRING_MAX_LENGTH} code points on the raw string with no trim. JSON Schema maxLength counts the same code points, so the published bound and this check are one rule. The bound is what keeps the widest schema-valid feedback body within the route's request-body byte ceiling.`,
+  ),
+);
+
+/**
+ * The carrier's own pipe: the same unit and published-bound rule as
+ * `FeedbackAnchorStringSchema`, at the tighter `FEEDBACK_CARRIER_MAX_LENGTH`.
+ */
+export const FeedbackCarrierSchema = v.pipe(
+  v.string(),
+  v.minLength(1),
+  v.check(
+    (value) => isWithinCodePointCap(value, FEEDBACK_CARRIER_MAX_LENGTH),
+    `A carrier is at most ${FEEDBACK_CARRIER_MAX_LENGTH} code points.`,
+  ),
+  v.metadata({ maxLength: FEEDBACK_CARRIER_MAX_LENGTH }),
+  v.description(
+    `The citation row's carrier: the chunk id of the passage the row is backed by, at most ${FEEDBACK_CARRIER_MAX_LENGTH} code points on the raw string with no trim. A producer chunk id is a UUID; the bound keeps the widest schema-valid feedback body within the route's request-body byte ceiling.`,
   ),
 );
 
@@ -91,13 +118,18 @@ export const FeedbackAnchorStringSchema = v.pipe(
  * the client saw it in a server-derived frame:
  *   - `chunk` → the trace chunk id (the Trace panel's rows);
  *   - `citation` / `translation` / `grade` → the citation label (the chip and
- *     its passage sheet). The server re-derives the citations frame from the
- *     persisted trace and rejects a label it does not ground.
- *   - `chain` → the citation label plus the row's position in that citation's
- *     rendered `chains` list, and that row's own grade and grader when it has
- *     them. The server re-derives the row and rejects an anchor whose position,
- *     grade or grader does not match it; a chain anchor never names the
- *     passage's flattened grade.
+ *     its passage sheet) plus that occurrence's `carrier`, the chunk id of the
+ *     passage it belongs to. The pair names the row: the label alone cannot,
+ *     because one address printed by two works is two carriers; the carrier
+ *     alone cannot, because one passage backs as many occurrences as the answer
+ *     writes. The server re-derives the citations frame from the persisted trace
+ *     and refuses a pair the frame does not emit — including a cited label
+ *     paired with a different cited row's carrier.
+ *   - `chain` → the citation label and carrier as above, plus the row's
+ *     position in that passage's rendered `chains` list, and that row's own
+ *     grade and grader when it has them. The server re-derives the row and
+ *     rejects an anchor whose position, grade or grader does not match it; a
+ *     chain anchor never names the passage's flattened grade.
  */
 export const FeedbackAnchorSchema = v.variant("type", [
   v.object({
@@ -109,21 +141,25 @@ export const FeedbackAnchorSchema = v.variant("type", [
     type: v.literal("citation"),
     category: v.literal("wrong_citation"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackCarrierSchema,
   }),
   v.object({
     type: v.literal("translation"),
     category: v.literal("bad_machine_translation"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackCarrierSchema,
   }),
   v.object({
     type: v.literal("grade"),
     category: v.literal("questionable_grade"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackCarrierSchema,
   }),
   v.object({
     type: v.literal("chain"),
     category: v.literal("questionable_grade"),
     id: FeedbackAnchorStringSchema,
+    carrier: FeedbackCarrierSchema,
     chainIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
     grade: v.optional(FeedbackAnchorStringSchema),
     grader: v.optional(FeedbackAnchorStringSchema),
@@ -141,7 +177,7 @@ export type FeedbackAnchor = v.InferOutput<typeof FeedbackAnchorSchema>;
 const FeedbackRequestAnchorSchema = v.pipe(
   FeedbackAnchorSchema,
   v.description(
-    "The trace-anchored element to flag. An anchor string over the published cap on `id`, `grade` or `grader` is 400 invalid_request before auth or the store.",
+    "The trace-anchored element to flag. An anchored string over its published cap (`id`, `grade`, `grader` at the shared ceiling; `carrier` at its own) is 400 invalid_request before auth or the store.",
   ),
 );
 
@@ -235,6 +271,8 @@ export const FeedbackResponseSchema = v.object({
       type: FeedbackAnchorTypeSchema,
       category: FeedbackCategorySchema,
       id: FeedbackAnchorStringSchema,
+      /** The citation row's carrier, echoed for the flags that name one. */
+      carrier: v.optional(FeedbackCarrierSchema),
       /** A chain anchor's row position and that row's own verdict, when graded. */
       chainIndex: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
       grade: v.optional(FeedbackAnchorStringSchema),

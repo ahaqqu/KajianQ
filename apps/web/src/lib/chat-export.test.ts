@@ -26,6 +26,7 @@ const TRANSCRIPT: ChatSessionMessages = {
             source: "Al-Baqarah 255",
           },
         ],
+        occurrences: [{ label: "QS. 2:255", carrier: "chunk-quran", start: 0, end: 8 }],
       },
     },
   ],
@@ -49,6 +50,53 @@ describe("conversationMarkdown", () => {
     const md = conversationMarkdown({ ...TRANSCRIPT, truncated: true }, "id", "  ");
     expect(md.startsWith("# Percakapan tanpa judul")).toBe(true);
     expect(md).toContain("Awal percakapan ini tidak disertakan.");
+  });
+
+  it("lists a passage once however many times the answer cites it", () => {
+    // The frame carries one row per cited occurrence so each chip opens its own
+    // passage; the downloaded copy is a list of passages, so a repeat is not a
+    // second entry while another work's row stays its own.
+    const quran = TRANSCRIPT.messages[1]!.citations!.citations[0]!;
+    const kitab = (carrier: string, source: string) => ({
+      label: "Jilid 1, Hal. 32",
+      carrier,
+      arabic: "باب الوضوء",
+      machineTranslated: false,
+      source,
+    });
+    const md = conversationMarkdown(
+      {
+        ...TRANSCRIPT,
+        messages: [
+          TRANSCRIPT.messages[0]!,
+          {
+            ...TRANSCRIPT.messages[1]!,
+            citations: {
+              ...TRANSCRIPT.messages[1]!.citations!,
+              citations: [
+                quran,
+                kitab("chunk-kitab", "Al-Umm"),
+                kitab("chunk-kitab-2", "Al-Mudawwana"),
+              ],
+              occurrences: [
+                { label: "QS. 2:255", carrier: "chunk-quran", start: 0, end: 8 },
+                { label: "Jilid 1, Hal. 32", carrier: "chunk-kitab", start: 0, end: 16 },
+                { label: "Jilid 1, Hal. 32", carrier: "chunk-kitab-2", start: 0, end: 16 },
+                { label: "Jilid 1, Hal. 32", carrier: "chunk-kitab", start: 0, end: 16 },
+              ],
+            },
+          },
+        ],
+      },
+      "id",
+      "Apa itu ayat kursi?",
+    );
+    const sources = md.split("\n").filter((line) => line.startsWith("- "));
+    expect(sources).toEqual([
+      "- QS. 2:255 — Al-Baqarah 255",
+      "- Jilid 1, Hal. 32 — Al-Umm",
+      "- Jilid 1, Hal. 32 — Al-Mudawwana",
+    ]);
   });
 
   it("writes no source list for an answer that cites nothing", () => {
@@ -99,6 +147,9 @@ describe("conversationMarkdown", () => {
                 ],
               },
             ],
+            occurrences: [
+              { label: "HR. Bukhari no. 1", carrier: "chunk-hadith", start: 0, end: 17 },
+            ],
           },
         },
       ],
@@ -130,6 +181,9 @@ describe("conversationMarkdown", () => {
                 machineTranslated: false,
                 chainsUnread: true,
               },
+            ],
+            occurrences: [
+              { label: "HR. Bukhari no. 1", carrier: "chunk-hadith", start: 0, end: 17 },
             ],
           },
         },

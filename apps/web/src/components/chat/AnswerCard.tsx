@@ -28,8 +28,10 @@ export function AnswerCard({
   const locale: Locale = useLocale();
 
   const split = splitAnswerBlocks(message.content);
-  const citations = message.citations?.citations ?? [];
-  const blocks = renderBodyBlocks(split.body, citations);
+  const blocks = renderBodyBlocks(
+    split.body,
+    message.citations ?? { citations: [], occurrences: [] },
+  );
   // The card shows the answer's own warning line when the deterministic
   // rule appended it. `split.warning` is the product's canonical copy only,
   // so a model paragraph that merely opens with a marker stays prose in

@@ -154,15 +154,32 @@ export function citationEvidenceFor(
   return evidence?.notConsulted.includes(childId) === true ? { unread: true } : undefined;
 }
 
-/** One cited span the gate grounded, and the chunk that grounds it. */
-export type CitedRow = { label: string; chunk: DocChildById };
+/** One cited span occurrence the gate grounded, and the chunk that grounds it. */
+export type CitedRow = {
+  label: string;
+  chunk: DocChildById;
+  start: number;
+  end: number;
+};
 
 /**
  * The answer's cited-and-grounded spans, each with the chunk that grounds it:
- * the citation sheet's rows and, one per chunk, the Trace panel's cited
- * sources. The grounding decision is the gate's (`groundingLabelsFor`), so the
- * panel and the gate cannot disagree; the chunk ids are the trace's own
- * retrieval refs, so a chunk the run never retrieved can never appear.
+ * the citation sheet's rows and, one per chunk, the Trace panel's cited sources.
+ * The grounding decision is the gate's (`groundingLabelsFor`), so the panel and
+ * the gate cannot disagree; the chunk ids are the trace's own retrieval refs, so
+ * a chunk the run never retrieved can never appear.
+ *
+ * **One row per cited span occurrence, in text order** — not one per distinct
+ * label or per distinct (label, carrier) pair. A citation's identity is the
+ * occurrence: the same label written three times around another is three chips,
+ * and each has to open the passage its own sentence names (`A, B, A` over two
+ * works prints `[k1, k2, k1]`). Folding repeats would leave a later chip with no
+ * row of its own to open.
+ *
+ * `start` and `end` are the span's half-open range in the answer text. The
+ * citations frame carries them so the client can render each chip at the place
+ * the gate read, rather than searching for the normalized label literally; a
+ * refused span has no row, and a grounded repeat carries its own range.
  *
  * A span keeps the form the answer wrote (`QS. 3:1-2`) while the chunk that
  * backs it is the first label the gate grounded (the range's head; for a kitab
@@ -200,11 +217,7 @@ export function citedSourcesOf(input: {
       .map((label) => grounded.get(label))
       .find((candidate): candidate is DocChildById => candidate !== undefined);
     if (chunk === undefined) continue;
-    // Two citations written as the same address can name different works when
-    // that address is two works' page; the carrier is part of the row's identity,
-    // so each named work keeps its own row and source.
-    if (rows.some((row) => row.label === span.label && row.chunk.id === chunk.id)) continue;
-    rows.push({ label: span.label, chunk });
+    rows.push({ label: span.label, chunk, start: span.start, end: span.end });
   }
   return { rows, sources: sourcesOf(rows) };
 }

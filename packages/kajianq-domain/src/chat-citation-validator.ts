@@ -81,10 +81,15 @@ export { groundingLabelsFor };
  * drops, so the scan reads through it and the label it wraps is judged like the
  * bare shape.
  *
- * **The list's order is unspecified.** It follows the scan in text order (the
- * order the answer wrote its citations), not retrieval order or a grammar's
- * traversal, and no consumer may depend on it: compare it as a set. The review
- * event persists the array as it is; the contract is membership, not position.
+ * **The list is in text order, and that order is the contract.** Entries follow
+ * the answer's citation spans left to right — within one span, the addresses its
+ * declaration names in declared order — never retrieval order or a grammar's
+ * traversal; a mixed Quran/hadith answer is pinned to the order its draft wrote
+ * it in. Each array holds one entry per distinct label, at its first appearance:
+ * a draft that writes `QS. 2:255` twice yields one `grounded` entry, not two, so
+ * "position" means position among distinct labels, and an occurrence is not the
+ * unit of this list. The review event persists the array as it is, so a reader
+ * may rely on position, not only on membership.
  *
  * Matching is on the normalized form, so a model that reflows whitespace or
  * appends a grade parenthetical is not falsely accused; and a retrieved label

@@ -39,20 +39,37 @@ function roleLabel(message: ChatSessionMessage, locale: Locale): string {
 
 /**
  * An answer's cited sources, each one "label — translation (evidence)" as the
- * sheet shows it. The evidence is the citation's own shape: every stored chain
- * row with its grade, its grader and its Arabic sanad, the explicit unread
- * marker when the read never covered the passage, or — only for a citation with
- * no evidence at all — the passage's flattened grade.
+ * sheet shows it. The frame carries the passage payload once per carrier and the
+ * occurrence list per grounded span, so the copy lists each cited row once: one
+ * address two works print stays two entries, a range and its head stay two, while
+ * an answer that cites one row three times lists it once. The evidence is the
+ * citation's own shape: every stored chain row with its grade, its grader and its
+ * Arabic sanad, the explicit unread marker when the read never covered the
+ * passage, or — only for a citation with no evidence at all — the passage's
+ * flattened grade.
  */
 function sourcesOf(message: ChatSessionMessage, locale: Locale): string[] {
-  const citations = message.citations?.citations ?? [];
-  return citations.map((citation) => {
+  const frame = message.citations;
+  if (frame === undefined) return [];
+  const passages = new Map(frame.citations.map((citation) => [citation.carrier, citation]));
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  for (const occurrence of frame.occurrences) {
+    // The row's identity is its label plus the passage backing it, so a repeat of
+    // one row is one entry while a range and its head keep their own.
+    const row = `${occurrence.label}\u0000${occurrence.carrier}`;
+    if (seen.has(row)) continue;
+    const passage = passages.get(occurrence.carrier);
+    if (passage === undefined) continue;
+    seen.add(row);
+    const citation: ChatCitation = { ...passage, label: occurrence.label };
     const parts = [citation.label];
     const text = citation.source ?? citation.translation;
     if (text !== undefined && text.trim() !== "") parts.push(text.trim());
     parts.push(...evidenceOf(citation, locale));
-    return parts.join(" — ");
-  });
+    sources.push(parts.join(" — "));
+  }
+  return sources;
 }
 
 function evidenceOf(citation: ChatCitation, locale: Locale): string[] {

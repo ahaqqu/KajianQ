@@ -1503,6 +1503,19 @@ describe("validateCitations — the work a kitab citation names", () => {
       grounded: [],
       ungrounded: ["QS. 2:256", "HR. Bukhari no. 99999"],
     });
+    // One entry per distinct label, at first appearance: the repeat is not a
+    // second position, so a consumer that needs occurrences must not read this
+    // list as one.
+    expect(validateCitations("QS. 2:255 dan QS. 2:255.", [quran, hadith])).toEqual({
+      grounded: ["QS. 2:255"],
+      ungrounded: [],
+    });
+    expect(
+      validateCitations("QS. 2:256, QS. 2:256, dan HR. Bukhari no. 99999.", [quran, hadith]),
+    ).toEqual({
+      grounded: [],
+      ungrounded: ["QS. 2:256", "HR. Bukhari no. 99999"],
+    });
   });
 
   it("leaves a hadith-shaped label exactly as it was: the label is already its address", () => {
