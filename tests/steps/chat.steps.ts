@@ -21,7 +21,7 @@ const ANSWER_FIXTURE = [
   // Multi-line payloads ride one `data:` line per raw line (the route's
   // sseFrame escaping) — a literal blank line would terminate the frame.
   `event: delta\ndata: [QS. 2:255].\ndata: \ndata: ${DISCLAIMER}\n\n`,
-  'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label": "QS. 2:255", "carrier": "chunk-1", "ordinal": 0}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":40,"end":49}]}\n\n',
   // The route selected quran + hadith and then gave the source dimension up, so
   // its row names the route's SELECTION, not a restriction the search dropped.
   'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"skip","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
@@ -36,7 +36,7 @@ const FOLLOW_UP_ANSWER_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-follow-up","traceId":"tr-follow-up"}\n\n',
   "event: delta\ndata: Dalilnya adalah ayat kursi, ",
   "event: delta\ndata: [QS. 2:255].\n\n",
-  'event: citations\ndata: {"messageId":"m-follow-up","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label": "QS. 2:255", "carrier": "chunk-1", "ordinal": 0}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-follow-up","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":29,"end":38}]}\n\n',
   'event: trace\ndata: {"messageId":"m-follow-up","sources":[{"id":"chunk-1","source":"Al-Baqarah"}],"technical":{"intent":"factual","subQueries":["Apa dalilnya?","dalil ayat kursi"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}]}}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
@@ -52,7 +52,7 @@ const MD_ANSWER =
 const MD_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-md","traceId":"tr-md"}\n\n',
   `event: delta\ndata: ${MD_ANSWER.replaceAll("\n", "\ndata: ")}\n\n`,
-  'event: citations\ndata: {"messageId":"m-md","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label": "QS. 2:255", "carrier": "chunk-1", "ordinal": 0}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-md","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":80,"end":89}]}\n\n',
   `event: done\ndata: {}\n\n`,
 ].join("");
 
@@ -65,7 +65,7 @@ const dhaifFixture = (slug: string, answer: string): string =>
   [
     `event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-${slug}","traceId":"tr-${slug}"}\n\n`,
     `event: delta\ndata: ${answer.replaceAll("\n", "\ndata: ")}\n\n`,
-    `event: citations\ndata: {"messageId":"m-${slug}","refusal":false,"dhaifWarning":true,"citations":[{"carrier":"chunk-1","label":"HR. Malik no. 18","arabic":"حدثنا مالك","machineTranslated":false,"grade":"dhaif","source":"Al-Muwatta"}],"occurrences":[{"label": "HR. Malik no. 18", "carrier": "chunk-1", "ordinal": 0}]}\n\n`,
+    `event: citations\ndata: {"messageId":"m-${slug}","refusal":false,"dhaifWarning":true,"citations":[{"carrier":"chunk-1","label":"HR. Malik no. 18","arabic":"حدثنا مالك","machineTranslated":false,"grade":"dhaif","source":"Al-Muwatta"}],"occurrences":[{"label":"HR. Malik no. 18","carrier":"chunk-1","start":30,"end":46}]}\n\n`,
     "event: done\ndata: {}\n\n",
   ].join("");
 
@@ -80,7 +80,7 @@ const CHAIN_ANSWER = "Hadits ini diriwayatkan [HR. Bukhari no. 1].";
 const CHAIN_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-chain","traceId":"tr-chain"}\n\n',
   `event: delta\ndata: ${CHAIN_ANSWER}\n\n`,
-  'event: citations\ndata: {"messageId":"m-chain","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"HR. Bukhari no. 1","arabic":"حدثنا","machineTranslated":false,"grade":"sahih","source":"HR. Bukhari","chains":[{"narrators":[{"id":"n1","nameAr":"نافع"},{"id":"n2","nameAr":"ابن عمر"}],"grade":"sahih","grader":"al-bukhari"},{"narrators":[{"id":"n1","nameAr":"نافع"}],"grade":"dhaif","grader":"al-daraqutni"}]}],"occurrences":[{"label": "HR. Bukhari no. 1", "carrier": "chunk-1", "ordinal": 0}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-chain","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"HR. Bukhari no. 1","arabic":"حدثنا","machineTranslated":false,"grade":"sahih","source":"HR. Bukhari","chains":[{"narrators":[{"id":"n1","nameAr":"نافع"},{"id":"n2","nameAr":"ابن عمر"}],"grade":"sahih","grader":"al-bukhari"},{"narrators":[{"id":"n1","nameAr":"نافع"}],"grade":"dhaif","grader":"al-daraqutni"}]}],"occurrences":[{"label":"HR. Bukhari no. 1","carrier":"chunk-1","start":25,"end":42}]}\n\n',
   'event: trace\ndata: {"messageId":"m-chain","sources":[{"id":"chunk-h1","source":"HR. Bukhari"}],"technical":{"intent":"factual","subQueries":["q"],"chunks":[{"id":"chunk-h1","source":"HR. Bukhari","score":0.03}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"chains":[{"childId":"chunk-h1","chains":[{"narrators":[{"id":"n1","nameAr":"نافع"},{"id":"n2","nameAr":"ابن عمر"}],"grade":"sahih","grader":"al-bukhari"},{"narrators":[{"id":"n1","nameAr":"نافع"}],"grade":"dhaif","grader":"al-daraqutni"}]}]}}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
@@ -188,7 +188,7 @@ const HYBRID_FIXTURE = [
   'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-hybrid","traceId":"tr-hybrid"}\n\n',
   "event: delta\ndata: Allah Mahahidup sebagaimana firman-Nya ",
   `event: delta\ndata: [QS. 2:255].\ndata: \ndata: Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.\ndata: \ndata: ${DISCLAIMER}\n\n`,
-  'event: citations\ndata: {"messageId":"m-hybrid","refusal":true,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label": "QS. 2:255", "carrier": "chunk-1", "ordinal": 0}]}\n\n',
+  'event: citations\ndata: {"messageId":"m-hybrid","refusal":true,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":40,"end":49}]}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
 
@@ -217,7 +217,7 @@ const TRANSCRIPT_FIXTURE = {
             source: "Al-Baqarah",
           },
         ],
-        occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 }],
+        occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 17, end: 26 }],
       },
       trace: {
         messageId: "m1",
@@ -266,7 +266,7 @@ const TURNED_TRANSCRIPT_FIXTURE = {
             source: "Al-Baqarah",
           },
         ],
-        occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 }],
+        occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 40, end: 49 }],
       },
     },
   ],

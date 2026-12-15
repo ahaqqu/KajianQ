@@ -63,20 +63,22 @@ export type ChatCitation = v.InferOutput<typeof ChatCitationSchema>;
 
 /**
  * One grounded citation occurrence: the span's own label, the passage it opens,
- * and its zero-based position among the answer's spans that write that label.
+ * and the half-open `[start, end)` range it occupies in the answer text.
  *
- * `ordinal` counts every span the gate read, INCLUDING spans it refused, and is
- * the client's pairing key: a located text occurrence at that position opens
- * this entry's carrier, while a position with no entry stays plain text. A
- * refused occurrence therefore takes no entry — it cannot consume a later
- * grounded occurrence's passage — and a repeat the gate grounded keeps its own
- * place. The label alone cannot carry this: one label may be written around
- * another (`A, B, A`) or grounded only on a later repeat.
+ * The range is the pairing key. A client renders the chip at that location
+ * instead of searching for the label literally: the server normalizes spelling
+ * (case, whitespace, fullwidth digits) and drops markdown formatting, so the
+ * bytes it carries as `label` need not occur in the text. Location pairing also
+ * makes a refused occurrence structurally unable to consume a later grounded
+ * occurrence's passage: a refused span has no entry at all, and a grounded
+ * repeat carries its own range. `label` remains the chip's text and the
+ * feedback row's label half.
  */
 export const ChatCitationOccurrenceSchema = v.object({
   label: v.pipe(v.string(), v.minLength(1)),
   carrier: v.pipe(v.string(), v.minLength(1)),
-  ordinal: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  start: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  end: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 
 export type ChatCitationOccurrence = v.InferOutput<typeof ChatCitationOccurrenceSchema>;
@@ -89,9 +91,10 @@ export type ChatCitationOccurrence = v.InferOutput<typeof ChatCitationOccurrence
  * `citations` is the passage payload, one entry per distinct carrier, so a
  * passage cited many times is shipped once. `occurrences` is the carrier list in
  * span order: one entry per cited-and-grounded occurrence, each carrying its own
- * label and carrier. The two lists are the cited-and-grounded intersection, with
- * occurrence identity as data rather than a client-side count of filtered rows;
- * a client pairs occurrence N of a label with the entry whose `ordinal` is N.
+ * label, carrier and `[start, end)` range. The two lists are the
+ * cited-and-grounded intersection, with occurrence identity as data: a client
+ * renders each entry's chip at its own range rather than re-counting rendered
+ * text, so spelling normalization and formatting stripping cannot shift it.
  *
  * `refusal` independently reports that the run's trace recorded a `refusal`
  * event — the answer is a Refusal or a Content-free decline — and never empties

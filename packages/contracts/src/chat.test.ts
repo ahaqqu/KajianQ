@@ -490,22 +490,23 @@ describe("ChatCitationSchema", () => {
 });
 
 describe("ChatCitationOccurrenceSchema", () => {
-  it("accepts a label, carrier and ordinal", () => {
+  it("accepts a label, carrier and span range", () => {
     const parsed = v.parse(ChatCitationOccurrenceSchema, {
       label: "QS. 2:255",
       carrier: "chunk-1",
-      ordinal: 2,
+      start: 10,
+      end: 19,
     });
-    expect(parsed).toEqual({ label: "QS. 2:255", carrier: "chunk-1", ordinal: 2 });
+    expect(parsed).toEqual({ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 });
   });
 
-  it("rejects an empty label or carrier, and a negative or fractional ordinal", () => {
-    const base = { label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 };
+  it("rejects an empty label or carrier, and a negative or fractional range", () => {
+    const base = { label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 };
     for (const shape of [
       { ...base, label: "" },
       { ...base, carrier: "" },
-      { ...base, ordinal: -1 },
-      { ...base, ordinal: 1.5 },
+      { ...base, start: -1 },
+      { ...base, end: 4.5 },
     ]) {
       expect(v.safeParse(ChatCitationOccurrenceSchema, shape).success).toBe(false);
     }
@@ -517,7 +518,7 @@ describe("ChatCitationsFrameSchema", () => {
     const parsed = v.parse(ChatCitationsFrameSchema, {
       messageId: "m1",
       citations: [CITATION],
-      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 }],
+      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
       refusal: false,
       dhaifWarning: false,
     });
@@ -544,7 +545,7 @@ describe("ChatCitationsFrameSchema", () => {
     const parsed = v.parse(ChatCitationsFrameSchema, {
       messageId: "m3",
       citations: [CITATION],
-      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 }],
+      occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
       refusal: true,
       dhaifWarning: true,
     });
@@ -590,7 +591,7 @@ describe("ChatSessionMessagesSchema", () => {
           citations: {
             messageId: "m1",
             citations: [CITATION],
-            occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", ordinal: 0 }],
+            occurrences: [{ label: "QS. 2:255", carrier: "chunk-1", start: 10, end: 19 }],
             refusal: false,
             dhaifWarning: false,
           },

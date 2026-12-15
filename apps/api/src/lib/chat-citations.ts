@@ -39,7 +39,7 @@ import * as v from "valibot";
  * grammar (`@app/kajianq-domain`).
  * The derivation is a pure intersection: one occurrence per grounded span. The
  * frame ships the passage payload once per carrier and the occurrence list in span
- * order, so the client pairs by the server's ordinal, never by re-counting text.
+ * order with each span's range, so the client renders there, never by label text.
  * **"Grounds" is the gate's own decision** (`groundingLabelsFor`), not a raw match.
  */
 
@@ -100,12 +100,12 @@ export function deriveCitationsWithSources(input: CitationsInput): {
     answerText,
     chunksById,
   });
-  // One payload per passage (first occurrence wins), one occurrence entry per
-  // grounded span; a range and its head share a payload but keep two occurrences.
-  const occurrences: ChatCitationOccurrence[] = rows.map(({ label, chunk, ordinal }) => ({
+  // One payload per passage (first wins); a range and its head keep two ranges.
+  const occurrences: ChatCitationOccurrence[] = rows.map(({ label, chunk, start, end }) => ({
     label,
     carrier: chunk.id,
-    ordinal,
+    start,
+    end,
   }));
   const passages = new Map<string, ChatCitation>();
   for (const row of rows) {

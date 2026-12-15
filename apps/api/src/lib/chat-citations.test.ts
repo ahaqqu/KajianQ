@@ -244,8 +244,8 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     // One carrier, so one payload; the range and its head are two occurrences.
     expect(frame.citations.map((c) => c.label)).toEqual(["QS. 1:1-2"]);
     expect(frame.occurrences).toEqual([
-      { label: "QS. 1:1-2", carrier: "c1", ordinal: 0 },
-      { label: "QS. 1:1", carrier: "c1", ordinal: 0 },
+      { label: "QS. 1:1-2", carrier: "c1", start: 0, end: 9 },
+      { label: "QS. 1:1", carrier: "c1", start: 15, end: 22 },
     ]);
     expect(sources).toEqual([{ id: "c1", label: "QS. 1:1-2", source: "Sumber Tampilan" }]);
   });
@@ -357,16 +357,16 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
       ["QS. 3:1-2", "c1"],
     ]);
     expect(frame.occurrences).toEqual([
-      { label: "QS. 3:1-2", carrier: "c1", ordinal: 0 },
-      { label: "QS. 3:1", carrier: "c1", ordinal: 0 },
+      { label: "QS. 3:1-2", carrier: "c1", start: 9, end: 18 },
+      { label: "QS. 3:1", carrier: "c1", start: 28, end: 35 },
     ]);
   });
 
-  it("keeps a refused earlier repeat out of the occurrence list, with the later ordinal intact", () => {
+  it("keeps a refused earlier repeat out of the occurrence list, with the later span intact", () => {
     // The first occurrence names a work the retrieval does not carry, so the gate
-    // refuses it; the second grounds k1. The occurrence list has no entry for
-    // ordinal 0 — the client leaves that span as text — and the grounded repeat
-    // carries ordinal 1, so it cannot be stolen by the refused one.
+    // refuses it; the second grounds k1. The occurrence list has no entry for the
+    // first span — the client leaves it as text — and the grounded repeat carries
+    // its own range, so it cannot be stolen by the refused one.
     const alUmm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 32, bab: "الوضوء" });
     const mudawwana = formatKitabCitation({
       workId: "mudawwana",
@@ -378,7 +378,9 @@ describe("deriveCitationsWithSources — the panel's cited sources", () => {
     const answer = `Menurut ${mudawwana}, dan menurut ${alUmm}, tiga hal membatalkan wudu.`;
     const { frame } = withSources(traceWithChunks(["k1"]), answer, chunks);
     expect(frame.citations.map((citation) => citation.carrier)).toEqual(["k1"]);
-    expect(frame.occurrences).toEqual([{ label: "Jilid 1, Hal. 32", carrier: "k1", ordinal: 1 }]);
+    expect(frame.occurrences).toEqual([
+      { label: "Jilid 1, Hal. 32", carrier: "k1", start: 99, end: 115 },
+    ]);
   });
 });
 

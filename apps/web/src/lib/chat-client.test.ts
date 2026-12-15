@@ -11,7 +11,7 @@ import { clearStoredSessionId, loadStoredSessionId, saveStoredToken } from "./ch
 
 const META = 'event: meta\ndata: {"sessionId":"s-9","messageId":"m-1","traceId":"t-1"}\n\n';
 const CITATIONS =
-  'event: citations\ndata: {"messageId":"m-1","citations":[{"label":"QS. 2:255","carrier":"chunk-1","arabic":"ا","machineTranslated":false}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","ordinal":0}],"refusal":false,"dhaifWarning":true}\n\n';
+  'event: citations\ndata: {"messageId":"m-1","citations":[{"label":"QS. 2:255","carrier":"chunk-1","arabic":"ا","machineTranslated":false}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":0,"end":8}],"refusal":false,"dhaifWarning":true}\n\n';
 
 /** SSE Response built from raw frame strings. */
 function sseResponse(frames: string[], status = 200): Response {

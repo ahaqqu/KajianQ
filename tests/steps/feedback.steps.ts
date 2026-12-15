@@ -33,7 +33,7 @@ const ANSWER_FIXTURE = [
   `event: meta\ndata: {"sessionId":"sess-e2e","messageId":"${STREAM_MESSAGE_ID}","traceId":"tr-live"}\n\n`,
   "event: delta\ndata: Allah Mahahidup sebagaimana firman-Nya ",
   `event: delta\ndata: [QS. 2:255].\ndata: \ndata: ${DISCLAIMER}\n\n`,
-  `event: citations\ndata: {"messageId":"${STREAM_MESSAGE_ID}","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label": "QS. 2:255", "carrier": "chunk-1", "ordinal": 0}]}\n\n`,
+  `event: citations\ndata: {"messageId":"${STREAM_MESSAGE_ID}","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":40,"end":49}]}\n\n`,
   `event: trace\ndata: {"messageId":"${STREAM_MESSAGE_ID}","sources":[{"id":"chunk-1","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":[],"filters":{}},"subQueries":["apa itu ayat kursi"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}]}}\n\n`,
   "event: done\ndata: {}\n\n",
 ].join("");
@@ -142,8 +142,9 @@ Then("the flag button confirms the report", async ({ page }) => {
 Then("the flag carries the citation label, its carrier and the reason category", async () => {
   expect(feedbackBodies).toHaveLength(1);
   const anchor = (feedbackBodies[0] ?? {})["anchor"] as Record<string, unknown>;
-  // The carrier is the row's identity: the sheet is open on the citation the
-  // chip handed it, so the report names that passage, never a label match.
+  // The label and carrier together name the row: the sheet is open on the
+  // occurrence the chip handed it, so the report names that occurrence, never a
+  // label-only match.
   expect(anchor).toEqual({
     type: "citation",
     category: "wrong_citation",

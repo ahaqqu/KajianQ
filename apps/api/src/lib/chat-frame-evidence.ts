@@ -155,7 +155,12 @@ export function citationEvidenceFor(
 }
 
 /** One cited span occurrence the gate grounded, and the chunk that grounds it. */
-export type CitedRow = { label: string; chunk: DocChildById; ordinal: number };
+export type CitedRow = {
+  label: string;
+  chunk: DocChildById;
+  start: number;
+  end: number;
+};
 
 /**
  * The answer's cited-and-grounded spans, each with the chunk that grounds it:
@@ -171,10 +176,10 @@ export type CitedRow = { label: string; chunk: DocChildById; ordinal: number };
  * works prints `[k1, k2, k1]`). Folding repeats would leave a later chip with no
  * row of its own to open.
  *
- * `ordinal` is the span's zero-based position among the answer's spans that
- * write the same label, counting spans the gate refused: the citations frame
- * carries it so a client can skip a refused occurrence rather than pair a later
- * grounded occurrence's passage with it.
+ * `start` and `end` are the span's half-open range in the answer text. The
+ * citations frame carries them so the client can render each chip at the place
+ * the gate read, rather than searching for the normalized label literally; a
+ * refused span has no row, and a grounded repeat carries its own range.
  *
  * A span keeps the form the answer wrote (`QS. 3:1-2`) while the chunk that
  * backs it is the first label the gate grounded (the range's head; for a kitab
@@ -202,10 +207,7 @@ export function citedSourcesOf(input: {
   }
   const known = new Set(grounded.keys());
   const rows: CitedRow[] = [];
-  const ordinals = new Map<string, number>();
   for (const span of citationSpansIn(input.answerText)) {
-    const ordinal = ordinals.get(span.label) ?? 0;
-    ordinals.set(span.label, ordinal + 1);
     const labels = groundingLabelsFor(span.label, known, input.answerText.slice(0, span.start));
     if (labels === null) continue;
     // The citation keeps the span as the answer wrote it, backed by the first
@@ -215,7 +217,7 @@ export function citedSourcesOf(input: {
       .map((label) => grounded.get(label))
       .find((candidate): candidate is DocChildById => candidate !== undefined);
     if (chunk === undefined) continue;
-    rows.push({ label: span.label, chunk, ordinal });
+    rows.push({ label: span.label, chunk, start: span.start, end: span.end });
   }
   return { rows, sources: sourcesOf(rows) };
 }

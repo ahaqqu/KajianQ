@@ -217,7 +217,14 @@ describe("MessageCard — a chained citation's grade flags name their rows", () 
       messageId: "m1",
       refusal: false,
       dhaifWarning: false,
-      occurrences: [{ label: "HR. Bukhari no. 1", carrier: BASE.carrier, ordinal: 0 }],
+      occurrences: [
+        {
+          label: "HR. Bukhari no. 1",
+          carrier: BASE.carrier,
+          start: "Hadits [".length,
+          end: "Hadits [HR. Bukhari no. 1".length,
+        },
+      ],
       citations: [
         {
           ...BASE,
@@ -265,7 +272,14 @@ function renderTranslatedCard(machineTranslated: boolean): void {
       messageId: "m1",
       refusal: false,
       dhaifWarning: false,
-      occurrences: [{ label: "QS. 2:255", carrier: BASE.carrier, ordinal: 0 }],
+      occurrences: [
+        {
+          label: "QS. 2:255",
+          carrier: BASE.carrier,
+          start: "Ayat [".length,
+          end: "Ayat [QS. 2:255".length,
+        },
+      ],
       citations: [
         {
           ...BASE,
