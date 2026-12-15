@@ -250,7 +250,7 @@ describe("citation-label lookup — retrieval seam", () => {
     });
   });
 
-  it("declines a slash range whichever side of the joiner carries the space", async () => {
+  it("declines a slash range whatever the spacing or digit class", async () => {
     const store = createMemoryRagStore();
     // The head is a stored row the fused top-k does not already hold, so a head
     // read would add it and spend a read; 736 and 737 are the near neighbours.
@@ -280,6 +280,9 @@ describe("citation-label lookup — retrieval seam", () => {
       ["Apa isi hadits pada HR. Bukhari no.735/ 736?", "HR. Bukhari no.735/ 736"],
       ["Apa isi hadits pada HR. Bukhari no. 735// 736?", "HR. Bukhari no. 735// 736"],
       ["Apa isi hadits pada HR. Bukhari no. 735/ 736/ 737?", "HR. Bukhari no. 735/ 736/ 737"],
+      ["Apa isi hadits pada HR. Bukhari no. ７３５/７３６?", "HR. Bukhari no. ７３５/７３６"],
+      ["Apa isi hadits pada HR. Bukhari no. ７３５/ ７３６?", "HR. Bukhari no. ７３５/ ７３６"],
+      ["Apa isi hadits pada HR. Bukhari no. ７３５ / ７３６?", "HR. Bukhari no. ７３５ / ７３６"],
     ] as const;
     for (const [sourceText, label] of rows) {
       const { retrieve, events, reads } = harness(store);

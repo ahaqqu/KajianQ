@@ -85,26 +85,25 @@ export type CitationLabelScan = {
   dropped: DroppedCitationLabel[];
 };
 
-/** A dash inside a hadith number word: its first segment is the address, the rest a continuation. */
-const DASH_JOINED = /[-‐‑‒–—―−]/u;
-
 /** A dash-joined number anywhere in a label (the Quran range keeps its whole
  * form in one span, so the dash is not at a fixed position). */
 const RANGE_SHAPED = /[-‐‑‒–—―−]\s*\p{Nd}/u;
 
 /** A range continuation: `— 4700`, `- 3`, and the dash a hadith number word
  * keeps (`5010—5011`). */
-const RANGE_CONTINUATION = /^\s*[-‐‑‒–—―−]\s*\p{Nd}+(?:\s*[-‐‑‒–—―−]\s*\p{Nd}+)*/u;
+const RANGE_CONTINUATION =
+  /^\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*[-‐‑‒–—―−]\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
 
 /** A list continuation: `, 192, 193`, ` dan 192`, ` s.d. 193`. */
-const LIST_CONTINUATION = /^\s*(?:,\s*\p{Nd}+(?:\s*,\s*\p{Nd}+)*|(?:dan|s\.d\.)\s+\p{Nd}+)/iu;
+const LIST_CONTINUATION =
+  /^\s*(?:,\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*,\s*\p{Nd}[\p{L}\p{Nd}]*)*|(?:dan|s\.d\.)\s+\p{Nd}[\p{L}\p{Nd}]*)/iu;
 
 /** A slash joining the address to another number: the hadith number word stops
  * before it and the grammar's trailing tail takes it from there. A glued joiner
  * carries the second number (`no. 735/736`), the tail stops after one whitespace
  * follows (`no. 735/ 736`), and a spaced joiner stays outside. Read from the
  * number's own end, all three are one continuation. */
-const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}+(?:\s*\/+\s*\p{Nd}+)*/u;
+const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*(?:\s*\/+\s*\p{Nd}[\p{L}\p{Nd}]*)*/u;
 
 /** One joiner that makes a written form name more than one address: the spelling
  * it matches at the address's own end, the reason the trace names, and the
@@ -151,17 +150,15 @@ function compoundAfter(
   return reason === null ? null : { end: cursor, reason };
 }
 
-/** Where the address's own number word ends in the written text, so a joiner the
- * trailing tail absorbed (`no. 735/736`) is read from the number, not the
- * match's end. A span with no number word (a Quran address) ends at its own end. */
+/** Where the written address's number word ends, whatever digit class it uses:
+ * a joiner the trailing tail absorbed starts only after it. A span with no
+ * number word ends at its own end. */
 function addressEnd(
   sourceText: string,
   span: { readonly start: number; readonly end: number },
-  hadithNo: string,
 ): number {
-  const head = hadithNo.split(DASH_JOINED)[0] ?? hadithNo;
-  const at = sourceText.indexOf(head, span.start);
-  return at === -1 || at + head.length > span.end ? span.end : at + head.length;
+  const word = /\p{Nd}[\p{L}\p{Nd}]*/u.exec(sourceText.slice(span.start, span.end));
+  return word === null ? span.end : span.start + word.index + word[0].length;
 }
 
 /** Why a citation-shaped span no parser resolved. A hadith-shaped label whose
@@ -194,11 +191,7 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
   for (const span of questionCitationSpans(sourceText)) {
     const hadith = parseHadithCitation(span.label);
     if (hadith !== null) {
-      const compound = compoundAfter(
-        sourceText,
-        addressEnd(sourceText, span, hadith.hadithNo),
-        hadith.sourceType,
-      );
+      const compound = compoundAfter(sourceText, addressEnd(sourceText, span), hadith.sourceType);
       if (compound !== null) {
         dropped.push({
           label: writtenSpan(sourceText, span.start, compound.end),

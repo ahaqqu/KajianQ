@@ -86,8 +86,9 @@ describe("citationReferencesIn", () => {
   });
 
   it("decides every range spelling the same way: no head read, one declined record", () => {
-    // Neither the spacing around the joiner nor the punctuation after the form
-    // changes the decision: whichever way the question writes the range, the
+    // Neither the spacing around the joiner, the digit class of the written
+    // address, the letters after its last number, nor the punctuation after the
+    // form changes the decision: whichever way the question writes the range, the
     // scan declines the whole written form and records it without the trailing
     // punctuation, ending at the last number the address names.
     const rows = [
@@ -98,9 +99,15 @@ describe("citationReferencesIn", () => {
       ["Jelaskan HR. Bukhari no. 735/ 736.", "HR. Bukhari no. 735/ 736", "range"],
       ["Jelaskan HR. Bukhari no.735/ 736.", "HR. Bukhari no.735/ 736", "range"],
       ["Jelaskan HR. Bukhari no. 735// 736.", "HR. Bukhari no. 735// 736", "range"],
+      ["Jelaskan HR. Bukhari no. 735 /736.", "HR. Bukhari no. 735 /736", "range"],
+      ["Jelaskan HR. Bukhari no. 735//736.", "HR. Bukhari no. 735//736", "range"],
       ["Jelaskan HR. Bukhari no. 735/ 736/ 737.", "HR. Bukhari no. 735/ 736/ 737", "range"],
       ["Jelaskan HR. Bukhari no. 735/736?", "HR. Bukhari no. 735/736", "range"],
       ["Jelaskan HR. Bukhari no. 735 / 736?", "HR. Bukhari no. 735 / 736", "range"],
+      ["Jelaskan HR. Bukhari no. 735/736a.", "HR. Bukhari no. 735/736a", "range"],
+      ["Jelaskan HR. Bukhari no. ７３５/７３６.", "HR. Bukhari no. ７３５/７３６", "range"],
+      ["Jelaskan HR. Bukhari no. ７３５/ ７３６.", "HR. Bukhari no. ７３５/ ７３６", "range"],
+      ["Jelaskan HR. Bukhari no. ７３５ / ７３６.", "HR. Bukhari no. ７３５ / ７３６", "range"],
     ] as const;
     for (const [text, label, reason] of rows) {
       expect(citationLabelScan(text)).toEqual({ references: [], dropped: [{ label, reason }] });
