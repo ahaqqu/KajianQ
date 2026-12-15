@@ -58,6 +58,49 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
     });
   });
 
+  it("drops a passage whose chunk carries no display text", () => {
+    // The server's frame drops an empty-text chunk before it reads a label, so
+    // the address this chunk's printed label embeds claims nothing.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const empty: GroundedPassage = { chunk: { ...chunkOf(printed), text: " " }, citation: payload };
+    expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [empty])).toEqual({
+      citations: [],
+      occurrences: [],
+    });
+  });
+
+  it("drops a chunk whose Arabic layer is empty even when its own text is not", () => {
+    // The retrieval chunk's text is the stored translation on the translation
+    // track; the server's frame drops the chunk on its empty Arabic, so the
+    // helper reads the attached layer.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const translationOnly: GroundedPassage = {
+      chunk: {
+        id: `chunk-${printed}`,
+        text: "the translation",
+        metadata: { citation: printed, textAr: "  " },
+      },
+      citation: payload,
+    };
+    expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [translationOnly])).toEqual({
+      citations: [],
+      occurrences: [],
+    });
+  });
+
+  it("does not count an empty-text chunk's claim when a live chunk grounds the address", () => {
+    // The empty chunk is no claimant, so the address is one work's — the shape
+    // the server grounds to the live chunk instead of refusing as ambiguous.
+    const umm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const ihya = formatKitabCitation({ workId: "ihya", volume: 1, page: 42 });
+    const emptyIhya: GroundedPassage = { chunk: { ...chunkOf(ihya), text: "" }, citation: payload };
+    const frame = citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [passage(umm), emptyIhya]);
+    expect(frame.occurrences).toEqual([
+      { label: "Jilid 1, Hal. 42", carrier: `chunk-${umm}`, start: 9, end: 25 },
+    ]);
+    expect(frame.citations).toEqual([citation("Jilid 1, Hal. 42", `chunk-${umm}`)]);
+  });
+
   it("resolves one address under two works per occurrence from the preceding prose", () => {
     const umm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
     const ihya = formatKitabCitation({ workId: "ihya", volume: 1, page: 42 });
@@ -87,5 +130,33 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
       citations: [],
       occurrences: [],
     });
+  });
+
+  it("rejects a payload carrying the frame's own label and carrier, and derives its own", () => {
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const full: ChatCitation = citation("EVIL", "EVIL");
+    // @ts-expect-error — `label` and `carrier` are closed on the payload type.
+    const withIdentity: GroundedPassage = { chunk: chunkOf(printed), citation: full };
+    expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [withIdentity])).toEqual({
+      citations: [citation("Jilid 1, Hal. 42", `chunk-${printed}`)],
+      occurrences: [{ label: "Jilid 1, Hal. 42", carrier: `chunk-${printed}`, start: 9, end: 25 }],
+    });
+  });
+
+  it("writes its own label and carrier over one a cast payload carries", () => {
+    // The type closure is compile-time only; a payload that reached the helper
+    // through a cast still cannot name the frame's identity.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const injected: GroundedPassage = {
+      chunk: chunkOf(printed),
+      citation: {
+        ...payload,
+        label: "EVIL",
+        carrier: "EVIL",
+      } as unknown as GroundedPassage["citation"],
+    };
+    expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [injected]).occurrences).toEqual([
+      { label: "Jilid 1, Hal. 42", carrier: `chunk-${printed}`, start: 9, end: 25 },
+    ]);
   });
 });
