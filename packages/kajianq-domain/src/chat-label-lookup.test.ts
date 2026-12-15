@@ -450,27 +450,31 @@ describe("citation-label lookup — retrieval seam", () => {
     }
   });
 
-  it("reads the one address a count follows instead of recording a list", async () => {
+  it("records a separator followed by a number as a list, even a count", async () => {
     const store = createMemoryRagStore();
     const id = await seedAyah(store, { surah: 2, ayah: 255, ordinal: 0, vector: FAR });
     await seedAyah(store, { surah: 2, ayah: 256, ordinal: 1, vector: NEAR });
     await seedAyah(store, { surah: 2, ayah: 257, ordinal: 2, vector: NEAR });
-    const { retrieve, events, reads } = harness(store);
+    for (const [sourceText, label] of [
+      ["Apa makna QS. 2:255 ~ 2 menit?", "QS. 2:255 ~ 2"],
+      ["Apa makna QS. 2:255; 2:256 ayat?", "QS. 2:255; 2:256"],
+    ] as const) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["makna ayat"]));
 
-    const chunks = await retrieve(routed("Apa makna QS. 2:255 ~ 2 menit?", ["makna ayat"]));
-
-    expect(chunks.some((chunk) => chunk.id === id && chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(
-      true,
-    );
-    expect(reads).toEqual([DEFAULT_LABEL_LOOKUP_CAP + 1]);
-    expect(lookupEvent(events)?.detail).toEqual({
-      labels: ["QS. 2:255"],
-      missing: [],
-      dropped: [],
-      returned: 1,
-      cap: DEFAULT_LABEL_LOOKUP_CAP,
-      truncated: false,
-    });
+      expect(
+        chunks.some((chunk) => chunk.id === id && chunk.origin === CITATION_LOOKUP_ORIGIN),
+      ).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason: "list" }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
   });
 
   it("records a spaced range or comma list as seen and unresolved, never its head", async () => {
