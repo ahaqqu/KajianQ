@@ -24,11 +24,11 @@ import {
  * the behavioural peel row, and a client-side one reddens the equality row while
  * the peel row still peels the client's own string.
  *
- * It lives under `tests/` because neither app may import the other's copy:
- * `apps/web` has no `@app/kajianq-domain` dependency (apps/web/package.json),
- * and the domain pack pulls `effect` + `@app/infra` for server-side code that
- * has no business in the web bundle graph. Both sides are importable here, so
- * the guard asserts the real values instead of a third hand-copied literal.
+ * It lives under `tests/` because neither app's production code may import the
+ * other's copy: the domain pack pulls `effect` + `@app/infra` for server-side
+ * code that has no business in the web bundle graph, and the web app's runtime
+ * dependencies stay its contracts and UI stack. Both sides are importable here,
+ * so the guard asserts the real values instead of a third hand-copied literal.
  */
 const WARNINGS = { id: dhaifWarning("id"), en: dhaifWarning("en") };
 const CHAIN_WARNINGS = { id: dhaifChainWarning("id"), en: dhaifChainWarning("en") };

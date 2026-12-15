@@ -73,9 +73,9 @@ export function stripCitationFormatting(text: string): string {
 /**
  * {@link stripCitationFormatting}, carrying the **offset policy** a scan of the
  * stripped text needs: `offsets[i]` is the index in `text` of the character at
- * `i` in the returned string, plus a final sentinel at `text.length`, so each
- * match maps back to where the draft wrote it and dropped characters inside the
- * match stay inside the mapped span. The separator the between-digits rule
+ * `i` in the returned string. A span maps its first and last character through
+ * it, so a dropped character inside the span stays inside it and a dropped run
+ * after the last one stays outside. The separator the between-digits rule
  * inserts maps to the first marker it replaced, so a span ends where the draft
  * stopped naming one address.
  */
@@ -101,7 +101,6 @@ export function stripCitationFormattingWithOffsets(text: string): {
     stripped += character;
     offsets.push(index);
   }
-  offsets.push(text.length);
   return { text: stripped, offsets };
 }
 

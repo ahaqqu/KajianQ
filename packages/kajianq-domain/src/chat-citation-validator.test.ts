@@ -1129,11 +1129,11 @@ describe("validateCitations — grounded direction", () => {
   });
 
   it("reduces the glued grade span the draft grammar really produces (B2)", () => {
-    // The token stops at whitespace but absorbs `(`, so
-    // `HR. Bukhari no. 573(Sahih) …` yields a span carrying grade text; the
-    // spaced forms are the ones that cannot occur.
+    // The token stops at whitespace but absorbs `(`, so the match runs through
+    // `(Sahih`; the span still ends at the address, and the spaced forms are the
+    // ones that cannot occur.
     expect(citationSpansIn("HR. Bukhari no. 573(Sahih) menjelaskan")).toEqual([
-      { start: 0, end: 25, label: "HR. Bukhari no. 573" },
+      { start: 0, end: 19, label: "HR. Bukhari no. 573" },
     ]);
     expect(citationSpansIn("HR. Bukhari no. 573 (Sahih) menjelaskan")[0]?.label).toBe(
       "HR. Bukhari no. 573",
@@ -2081,6 +2081,121 @@ describe("the hadith marker's CJK punctuation (fullwidth and ideographic stops)"
     expect(citationCandidatesIn("参阅“HR，Muslim no. 224”。")).toEqual([]);
     expect(citationCandidatesIn("参阅“HR：Muslim no. 224”。")).toEqual([]);
     expect(citationCandidatesIn("参阅“HR；Muslim no. 224”。")).toEqual([]);
+  });
+});
+
+/**
+ * The span is the address the draft wrote — not the markdown around it and not
+ * the tail the grammar's token absorbed beside it. A consumer places a chip at
+ * `[start, end)`, so a range that overruns the address crosses the text run the
+ * card builds for the wrapper and the chip is dropped; the gate must not move
+ * when the span tightens, because it decides on the label and the span's start.
+ */
+describe("citationSpansIn — a span ends at the address's own last character", () => {
+  const ADDRESS = "QS. 2:255";
+  const WRAPPED: readonly { name: string; text: string }[] = [
+    { name: "bare", text: ADDRESS },
+    { name: "bold", text: `**${ADDRESS}**` },
+    { name: "italic", text: `*${ADDRESS}*` },
+    { name: "bold italic", text: `***${ADDRESS}***` },
+    { name: "list item", text: `- **${ADDRESS}**` },
+    { name: "brackets", text: `[${ADDRESS}]` },
+    { name: "punctuation outside the marker", text: `**${ADDRESS}**.` },
+    { name: "punctuation inside the marker", text: `**${ADDRESS}.**` },
+  ];
+
+  it("maps the three wrappings to the address's own offsets", () => {
+    expect(citationSpansIn("**QS. 2:255**")).toEqual([{ start: 2, end: 11, label: "QS. 2:255" }]);
+    expect(citationSpansIn("*QS. 2:255*")).toEqual([{ start: 1, end: 10, label: "QS. 2:255" }]);
+    expect(citationSpansIn("QS. 2:255")).toEqual([{ start: 0, end: 9, label: "QS. 2:255" }]);
+  });
+
+  it("stops at the address under every wrapper the answer writes", () => {
+    for (const { name, text } of WRAPPED) {
+      const spans = citationSpansIn(text);
+      expect(spans, name).toHaveLength(1);
+      expect(text.slice(spans[0]!.start, spans[0]!.end), name).toBe(ADDRESS);
+      expect(spans[0]!.label, name).toBe(ADDRESS);
+    }
+  });
+
+  it("stops at the address word when the token absorbs a non-address tail", () => {
+    const shapes: readonly { name: string; text: string; written: string; label: string }[] = [
+      {
+        name: "closing bold run, then a colon",
+        text: "**HR. Bukhari no. 2056**:",
+        written: "HR. Bukhari no. 2056",
+        label: "HR. Bukhari no. 2056",
+      },
+      {
+        name: "folded spelling, closing bold run, then a colon",
+        text: "**hr. bukhari no. 2056**:",
+        written: "hr. bukhari no. 2056",
+        label: "HR. Bukhari no. 2056",
+      },
+      {
+        name: "closing bold run, then a comma",
+        text: "**HR. Bukhari no. 2056**,",
+        written: "HR. Bukhari no. 2056",
+        label: "HR. Bukhari no. 2056",
+      },
+      {
+        name: "glued grade the token absorbs",
+        text: "HR. Bukhari no. 573(Sahih)",
+        written: "HR. Bukhari no. 573",
+        label: "HR. Bukhari no. 573",
+      },
+      {
+        name: "footnote the token absorbs",
+        text: "HR. Bukhari no. 573:1",
+        written: "HR. Bukhari no. 573",
+        label: "HR. Bukhari no. 573",
+      },
+      {
+        name: "fullwidth digits, closing bold run, then a colon",
+        text: "**HR. Bukhari no. ２２４**:",
+        written: "HR. Bukhari no. ２２４",
+        label: "HR. Bukhari no. 224",
+      },
+    ];
+    for (const { name, text, written, label } of shapes) {
+      const span = citationSpansIn(text)[0]!;
+      expect(text.slice(span.start, span.end), name).toBe(written);
+      expect(span.label, name).toBe(label);
+    }
+  });
+
+  it("leaves every wrapper's grounding verdict unchanged", () => {
+    for (const { name, text } of WRAPPED) {
+      expect(validateCitations(text, [chunk(ADDRESS)]), name).toEqual({
+        grounded: [ADDRESS],
+        ungrounded: [],
+      });
+      const fabricated = text.replace(ADDRESS, "QS. 9:99");
+      expect(validateCitations(fabricated, [chunk(ADDRESS)]), name).toEqual({
+        grounded: [],
+        ungrounded: ["QS. 9:99"],
+      });
+    }
+  });
+
+  it("leaves the absorbed-tail verdicts unchanged", () => {
+    expect(validateCitations("**HR. Bukhari no. 2056**:", [chunk("HR. Bukhari no. 2056")])).toEqual(
+      { grounded: ["HR. Bukhari no. 2056"], ungrounded: [] },
+    );
+    expect(validateCitations("HR. Bukhari no. 573(Sahih)", [chunk("HR. Bukhari no. 573")])).toEqual(
+      { grounded: ["HR. Bukhari no. 573"], ungrounded: [] },
+    );
+    expect(validateCitations("HR. Bukhari no. 573:1", [chunk("HR. Bukhari no. 573")])).toEqual({
+      grounded: ["HR. Bukhari no. 573"],
+      ungrounded: [],
+    });
+    expect(
+      validateCitations("**HR. Bukhari no. ２２４**:", [chunk("HR. Bukhari no. 224")]),
+    ).toEqual({
+      grounded: ["HR. Bukhari no. 224"],
+      ungrounded: [],
+    });
   });
 });
 

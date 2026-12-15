@@ -37,11 +37,10 @@ import { parseQuranCitation } from "./quran-source";
  * reason ({@link DroppedCitationLabel}). The same rule covers a **continuation**
  * the grammar left outside its match — `no. 191, 192`, `no. 4697 — 4700`,
  * `no. 191 dan 192`, `no. 191 s.d. 193`, `no. 735 / 736` — and a joiner the
- * grammar's trailing tail absorbed into its span (`no. 735/736`, `no. 735/ 736`).
- * The hadith number word reads only the head and stops at the joiner; the tail
- * takes it and what follows until whitespace, so a written span carries the
- * whole second number or ends inside the joiner. The parser walks from the head
- * number's own end and refuses the whole form instead of reading the head.
+ * grammar's trailing tail absorbs after the address (`no. 735/736`,
+ * `no. 735/ 736`): a citation span ends at the head number, and the parser walks
+ * on from that address's own end, so it refuses the whole form instead of
+ * reading the head.
  */
 
 /** How many references one question may name before the lookup stops reading:
@@ -150,17 +149,6 @@ function compoundAfter(
   return reason === null ? null : { end: cursor, reason };
 }
 
-/** Where the written address's number word ends, whatever digit class it uses:
- * a joiner the trailing tail absorbed starts only after it. A span with no
- * number word ends at its own end. */
-function addressEnd(
-  sourceText: string,
-  span: { readonly start: number; readonly end: number },
-): number {
-  const word = /\p{Nd}[\p{L}\p{Nd}]*/u.exec(sourceText.slice(span.start, span.end));
-  return word === null ? span.end : span.start + word.index + word[0].length;
-}
-
 /** Why a citation-shaped span no parser resolved. A hadith-shaped label whose
  * collection the registry lacks is `collection`; a dash-joined number is a
  * `range`; everything else (an un-ingested work, a named-surah spelling, a tail
@@ -191,7 +179,7 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
   for (const span of questionCitationSpans(sourceText)) {
     const hadith = parseHadithCitation(span.label);
     if (hadith !== null) {
-      const compound = compoundAfter(sourceText, addressEnd(sourceText, span), hadith.sourceType);
+      const compound = compoundAfter(sourceText, span.end, hadith.sourceType);
       if (compound !== null) {
         dropped.push({
           label: writtenSpan(sourceText, span.start, compound.end),

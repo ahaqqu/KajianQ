@@ -34,6 +34,8 @@ export interface CitationGrammar {
    * citation attempt, still refused, with the lexical tail strip owning it.
    */
   readonly addressOf: (match: RegExpExecArray) => string | null;
+  /** Where the address ends inside the match, exclusive; absent means the match's own end. */
+  readonly addressEndOf?: (match: RegExpExecArray) => number;
   /**
    * Every address this grammar's match **names**, or `undefined` when the
    * grammar has no list-valued form — in which case a match names exactly the
@@ -191,6 +193,7 @@ const HADITH_GRAMMAR: CitationGrammar = {
   pattern: () =>
     /\bHR(?:[.．。]|\s)\s*([^\s,.]{1,24}(?:\s+[^\s,.]{1,24}){0,3})(\s+no\.\s*(?=[^\s,;.)[\]])(\d[\p{L}\p{Nd}]*)?(?:(?!\bHR(?:[.．。]|\s))[^\s,;.)[\]])*)/dgiu,
   addressOf: (match) => hadithAddressOf(match),
+  addressEndOf: (match) => match.index + (hadithAddressOf(match)?.length ?? match[0].length),
   collectionOf: (match) => hadithCollectionSlot(match),
 };
 
@@ -198,9 +201,7 @@ const HADITH_GRAMMAR: CitationGrammar = {
  * {@link CitationGrammar.collectionOf} for the hadith grammar: the name is the
  * pattern's own first capture group, and its bounds are the ones the engine
  * recorded for that group — `match.indices`, which the pattern's `d` flag is what
- * publishes, in the same coordinates as the text the scan read. Nothing here counts characters, so the bounds cannot drift when the
- * pattern gains a group: they are the group's own coordinates, not a
- * reconstruction of them.
+ * publishes, in the same coordinates as the text the scan read.
  *
  * A pattern without `d` publishes no indices at all. That state is **loud under
  * test, never silent in a request**: the slot is absent, the fold declines to
@@ -286,8 +287,7 @@ export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
     // `QS. Al-Baqarah:255—256`, which is unverifiable and refuses anyway).
     addressesOf: (match) => quranRangeAddresses(match[1], match[2]),
   },
-  // Hadith — declared above with its collection slot, which {@link
-  // rewriteHadithCollections} reads.
+  // Hadith — declared above with its address and collection slot.
   HADITH_GRAMMAR,
   // Kitab (SPECS §2.1): `Al-Umm, Imam Syafi'i, Jilid 1, Hal. 102, Bab …`.
   // The match IS the address; the work and author precede it, so a printed
