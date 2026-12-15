@@ -9,6 +9,8 @@ import { CALLER_PRIORITY_ORIGIN } from "./chat-caller-priority";
 import { DEFAULT_REFUSALS } from "./chat-refusal";
 import { dhaifWarning } from "./chat-postprocess";
 import type { KajianQFilters } from "./filters";
+import { formatHadithCitation, type HadithCollection } from "./hadith-source";
+import { ayahMetadata, formatQuranCitation, type QuranAyah } from "./quran-source";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
 import { createStubChatProviders } from "./test-utils/stub-chat-providers";
 
@@ -36,10 +38,15 @@ type MemoryStore = ReturnType<typeof createMemoryRagStore>;
 
 const DISPLAY: Record<string, string> = { bukhari: "Bukhari", malik: "Malik" };
 
+/**
+ * A parent + child row as the hadith ingest writes them: the identity metadata
+ * and rendered citation come from `formatHadithCitation`; the structured citation
+ * object mirrors the ingest's own literal shape.
+ */
 async function seedHadith(
   store: MemoryStore,
   opts: {
-    collection: string;
+    collection: HadithCollection;
     book: number;
     hadithNo: string;
     ordinal: number;
@@ -71,8 +78,49 @@ async function seedHadith(
         hadithNo: opts.hadithNo,
         book: opts.book,
         ...(opts.grade !== undefined ? { grade: opts.grade } : {}),
-        citation: `HR. ${DISPLAY[opts.collection] ?? opts.collection} no. ${opts.hadithNo}`,
+        citation: formatHadithCitation({
+          collection: opts.collection,
+          hadithNo: opts.hadithNo,
+        }),
       },
+    }),
+  );
+}
+
+/**
+ * A parent + child row as the Quran ingest writes them: the identity metadata and
+ * rendered citation come from the producers (`ayahMetadata` → `formatQuranCitation`);
+ * the structured citation object mirrors the ingest's own literal shape, so the
+ * row the lookup reads is keyed the way ingestion keys it.
+ */
+async function seedAyah(
+  store: MemoryStore,
+  opts: { surah: number; ayah: number; ordinal: number; vector: readonly number[] },
+): Promise<string> {
+  const parentId = await Effect.runPromise(
+    store.insertDocParent({
+      sourceKey: `quran/tanzil-uthmani/surah/${opts.surah}`,
+      title: `QS. ${opts.surah}`,
+      metadata: { sourceType: "quran" },
+    }),
+  );
+  const ayah: QuranAyah = {
+    surah: opts.surah,
+    ayah: opts.ayah,
+    textAr: `arabic ${opts.ayah}`,
+    textId: `indonesian ${opts.ayah}`,
+  };
+  return Effect.runPromise(
+    store.insertDocChild({
+      parentId,
+      textRaw: ayah.textAr,
+      textAr: ayah.textAr,
+      textId: ayah.textId,
+      citation: { sourceType: "quran", surah: ayah.surah, ayah: ayah.ayah },
+      embeddingPrimary: opts.vector,
+      embeddingFallback: opts.vector,
+      ordinal: opts.ordinal,
+      metadata: ayahMetadata(ayah),
     }),
   );
 }
@@ -294,6 +342,137 @@ describe("citation-label lookup — retrieval seam", () => {
         labels: [],
         missing: [],
         dropped: [{ label, reason: "range" }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
+  it("declines a slash-joined Quran range whatever the spacing, recording the written span", async () => {
+    const store = createMemoryRagStore();
+    // 255 is the far row, so a head read would add it to the context and spend a
+    // store read; 256 and 257 fill the fused top-k either way.
+    await seedAyah(store, { surah: 2, ayah: 255, ordinal: 0, vector: FAR });
+    await seedAyah(store, { surah: 2, ayah: 256, ordinal: 1, vector: NEAR });
+    await seedAyah(store, { surah: 2, ayah: 257, ordinal: 2, vector: NEAR });
+    const head = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
+    const rows = [
+      [`Apa makna ${head}/256?`, `${head}/256`],
+      [`Apa makna ${head} / 256?`, `${head} / 256`],
+      [`Apa makna ${head}/ 256?`, `${head}/ 256`],
+      [`Apa makna ${head} /256?`, `${head} /256`],
+      [`Apa makna ${head}//256?`, `${head}//256`],
+      [`Apa makna ${head}/256/257?`, `${head}/256/257`],
+    ] as const;
+    for (const [sourceText, label] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["makna ayat"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason: "range" }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
+  it("declines every list separator as seen and unresolved, never its head", async () => {
+    const { store } = await bukhariBook();
+    const head = formatHadithCitation({ collection: "bukhari", hadithNo: "4697" });
+    const rows = [
+      [`Bandingkan ${head}, 4698?`, `${head}, 4698`],
+      [`Bandingkan ${head},4698?`, `${head},4698`],
+      [`Bandingkan ${head}; 4698?`, `${head}; 4698`],
+      [`Bandingkan ${head};4698?`, `${head};4698`],
+      [`Bandingkan ${head} & 4698?`, `${head} & 4698`],
+      [`Bandingkan ${head}&4698?`, `${head}&4698`],
+      [`Bandingkan ${head} + 4698?`, `${head} + 4698`],
+      [`Bandingkan ${head}+4698?`, `${head}+4698`],
+      [`Bandingkan ${head} ~ 4698?`, `${head} ~ 4698`],
+      [`Bandingkan ${head}~4698?`, `${head}~4698`],
+      [`Bandingkan ${head} atau 4698?`, `${head} atau 4698`],
+      [`Bandingkan ${head} dan 4698?`, `${head} dan 4698`],
+      [`Bandingkan ${head} s.d. 4698?`, `${head} s.d. 4698`],
+      [`Bandingkan ${head} s/d 4698?`, `${head} s/d 4698`],
+      [`Bandingkan ${head} s/d. 4698?`, `${head} s/d. 4698`],
+    ] as const;
+    for (const [sourceText, label] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["bandingkan hadits"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason: "list" }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
+  it("declines a list after a graded label or a bracket and formatting tail", async () => {
+    const { store } = await bukhariBook();
+    const head = formatHadithCitation({
+      collection: "bukhari",
+      hadithNo: "4697",
+      grade: "sahih",
+    });
+    const rows = [
+      [`Bandingkan ${head}; 4698?`, `${head}; 4698`, "list"],
+      [`Bandingkan ${head} & 4698?`, `${head} & 4698`, "list"],
+      [`Bandingkan ${head}/4698?`, `${head}/4698`, "range"],
+      [`Bandingkan **${head}**; 4698?`, `HR. Bukhari no. 4697 (Sahih)**; 4698`, "list"],
+      [`Bandingkan [${head}]; 4698?`, `HR. Bukhari no. 4697 (Sahih)]; 4698`, "list"],
+      [`Bandingkan ${head} (Sahih (no. 4698))?`, `${head} (Sahih (no. 4698))`, "list"],
+      [`Bandingkan ${head} (Sahih, nomor 4698)?`, `${head} (Sahih, nomor 4698)`, "list"],
+      [`Bandingkan ${head} [4698]?`, `${head} [4698]`, "list"],
+    ] as const;
+    for (const [sourceText, label, reason] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["bandingkan hadits"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
+  it("records a separator followed by a number as a list, even a count", async () => {
+    const store = createMemoryRagStore();
+    const id = await seedAyah(store, { surah: 2, ayah: 255, ordinal: 0, vector: FAR });
+    await seedAyah(store, { surah: 2, ayah: 256, ordinal: 1, vector: NEAR });
+    await seedAyah(store, { surah: 2, ayah: 257, ordinal: 2, vector: NEAR });
+    for (const [sourceText, label] of [
+      ["Apa makna QS. 2:255 ~ 2 menit?", "QS. 2:255 ~ 2"],
+      ["Apa makna QS. 2:255; 2:256 ayat?", "QS. 2:255; 2:256"],
+    ] as const) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["makna ayat"]));
+
+      expect(
+        chunks.some((chunk) => chunk.id === id && chunk.origin === CITATION_LOOKUP_ORIGIN),
+      ).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason: "list" }],
         returned: 0,
         cap: DEFAULT_LABEL_LOOKUP_CAP,
         truncated: false,
