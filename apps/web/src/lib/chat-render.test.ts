@@ -19,10 +19,13 @@ const citation = (label: string): ChatCitation => ({
   machineTranslated: false,
 });
 
-/** One retrieved passage: its chunk's known label and the payload shipped for it. */
+/** The display fields the frame ships for a chunk; the frame derives its identity. */
+const payload: GroundedPassage["citation"] = { arabic: "النص", machineTranslated: false };
+
+/** One retrieved passage: the chunk the ingester writes and the payload shipped for it. */
 const passage = (label: string): GroundedPassage => ({
-  knownLabel: label,
-  citation: citation(label),
+  chunk: { id: `chunk-${label}`, text: label, metadata: { citation: label } },
+  citation: payload,
 });
 
 /** The server's frame for these grounded passages, derived from the producer's own rule. */

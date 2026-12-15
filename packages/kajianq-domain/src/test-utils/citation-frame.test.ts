@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ChatCitation } from "@app/contracts";
+import type { Chunk } from "@app/rag-core";
+import { formatKitabCitation } from "../kitab-source";
+import type { GroundedPassage } from "./citation-frame";
 import { citationFrameOf } from "./citation-frame";
 
 const citation = (label: string, carrier = `chunk-${label}`): ChatCitation => ({
@@ -9,35 +12,57 @@ const citation = (label: string, carrier = `chunk-${label}`): ChatCitation => ({
   machineTranslated: false,
 });
 
+/** A retrieved chunk as the ingester writes it: the printed citation in its metadata. */
+const chunkOf = (label: string): Chunk => ({
+  id: `chunk-${label}`,
+  text: `matn of ${label}`,
+  metadata: { citation: label },
+});
+
+/** The display fields the frame ships for a chunk; the frame derives its identity. */
+const payload: GroundedPassage["citation"] = { arabic: "النص", machineTranslated: false };
+
+/** One retrieved passage: the chunk and the payload shipped for it. */
+const passage = (label: string): GroundedPassage => ({ chunk: chunkOf(label), citation: payload });
+
 /**
  * The helper's contract is the producer's: every frame is derived through
- * `citationSpansIn` and `groundingLabelsFor`, so these cases pin the shapes the
- * server ships and a display test must be able to build.
+ * `citationSpansIn` and `groundingLabelsFor` from the labels each chunk makes
+ * known, so these cases pin the shapes the server ships and a display test must
+ * be able to build.
  */
 describe("citationFrameOf — the frame the server's own rule derives", () => {
   it("grounds a kitab span through the work its preceding prose names", () => {
-    // The chunk's known label is the printed label, not the address the answer
-    // writes after it. Label equality ships no occurrence; the gate's work
+    // The chunk carries the printed label the ingester writes; the address the
+    // answer writes after it is the chunk's second known label, derived through
+    // the producer. Label equality ships no occurrence; the gate's work
     // resolution ships the carrier, and the payload keeps the occurrence's span
     // label.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
     const answer = "Menurut Al-Umm, Imam Syafi'i, Jilid 1, Hal. 42, wudu batal.";
-    const known = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 42";
-    expect(citationFrameOf(answer, [{ knownLabel: known, citation: citation(known) }])).toEqual({
-      citations: [citation("Jilid 1, Hal. 42", `chunk-${known}`)],
-      occurrences: [{ label: "Jilid 1, Hal. 42", carrier: `chunk-${known}`, start: 30, end: 46 }],
+    expect(citationFrameOf(answer, [passage(printed)])).toEqual({
+      citations: [citation("Jilid 1, Hal. 42", `chunk-${printed}`)],
+      occurrences: [{ label: "Jilid 1, Hal. 42", carrier: `chunk-${printed}`, start: 30, end: 46 }],
+    });
+  });
+
+  it("grounds a bare kitab address its printed label makes known", () => {
+    // The answer names no work, so the address alone has to ground; the chunk
+    // makes it known through the printed label that embeds it, and the frame
+    // ships the chunk at the address's own range.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const answer = "Dalilnya Jilid 1, Hal. 42 jelas.";
+    expect(citationFrameOf(answer, [passage(printed)])).toEqual({
+      citations: [citation("Jilid 1, Hal. 42", `chunk-${printed}`)],
+      occurrences: [{ label: "Jilid 1, Hal. 42", carrier: `chunk-${printed}`, start: 9, end: 25 }],
     });
   });
 
   it("resolves one address under two works per occurrence from the preceding prose", () => {
-    const answer =
-      "Menurut Al-Umm, Imam Syafi'i, Jilid 1, Hal. 42, wudu batal. " +
-      "Menurut Ihya, Jilid 1, Hal. 42, air musta'mal.";
-    const umm = "Al-Umm, Imam Syafi'i, Jilid 1, Hal. 42";
-    const ihya = "Ihya, Jilid 1, Hal. 42";
-    const frame = citationFrameOf(answer, [
-      { knownLabel: umm, citation: citation(umm) },
-      { knownLabel: ihya, citation: citation(ihya) },
-    ]);
+    const umm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const ihya = formatKitabCitation({ workId: "ihya", volume: 1, page: 42 });
+    const answer = `Menurut ${umm}, wudu batal. Menurut ${ihya}, air musta'mal.`;
+    const frame = citationFrameOf(answer, [passage(umm), passage(ihya)]);
     expect(frame.occurrences.map(({ carrier, label }) => ({ carrier, label }))).toEqual([
       { carrier: `chunk-${umm}`, label: "Jilid 1, Hal. 42" },
       { carrier: `chunk-${ihya}`, label: "Jilid 1, Hal. 42" },
@@ -49,10 +74,7 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
   });
 
   it("grounds a written range on the addresses it declares and keeps its label", () => {
-    const frame = citationFrameOf("Lihat QS. 3:1-2.", [
-      { knownLabel: "QS. 3:1", citation: citation("QS. 3:1") },
-      { knownLabel: "QS. 3:2", citation: citation("QS. 3:2") },
-    ]);
+    const frame = citationFrameOf("Lihat QS. 3:1-2.", [passage("QS. 3:1"), passage("QS. 3:2")]);
     expect(frame.occurrences).toEqual([
       { label: "QS. 3:1-2", carrier: "chunk-QS. 3:1", start: 6, end: 15 },
     ]);
@@ -61,11 +83,9 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
 
   it("ships neither an occurrence nor a payload for a span nothing grounds", () => {
     const answer = "Dalilnya QS. 9:99 jelas.";
-    expect(
-      citationFrameOf(answer, [
-        { knownLabel: "QS. 2:255", citation: citation("QS. 2:255") },
-        { knownLabel: "Jilid 1, Hal. 34", citation: citation("Jilid 1, Hal. 34") },
-      ]),
-    ).toEqual({ citations: [], occurrences: [] });
+    expect(citationFrameOf(answer, [passage("QS. 2:255"), passage("Jilid 1, Hal. 34")])).toEqual({
+      citations: [],
+      occurrences: [],
+    });
   });
 });
