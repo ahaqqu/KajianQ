@@ -169,6 +169,17 @@ describe("citationReferencesIn", () => {
       [`Bandingkan ${hadith}; 736 (Sahih; 737).`, `${hadith}; 736 (Sahih; 737)`, "list"],
       [`Bandingkan ${hadith}:1; 736.`, `${hadith}:1; 736`, "list"],
       [`Bandingkan ${hadith}¹; 736.`, `${hadith}¹; 736`, "list"],
+      [`Bandingkan ${hadith} (Sahih (Bukhari)); 736.`, `${hadith} (Sahih (Bukhari)); 736`, "list"],
+      [`Bandingkan ${hadith} (Sahih (no. 736)).`, `${hadith} (Sahih (no. 736))`, "list"],
+      [`Bandingkan ${hadith} [Sahih [Bukhari]]; 736.`, `${hadith} [Sahih [Bukhari]]; 736`, "list"],
+      [`Bandingkan ${hadith} (Sahih [no. 736]).`, `${hadith} (Sahih [no. 736])`, "list"],
+      [`Bandingkan ${ayah} (ayat (kursi)); 2:256.`, `${ayah} (ayat (kursi)); 2:256`, "list"],
+      [`Bandingkan ${ayah} (2:256).`, `${ayah} (2:256)`, "list"],
+      [`Bandingkan ${ayah} [2:256].`, `${ayah} [2:256]`, "list"],
+      [`Bandingkan ${hadith} (Sahih, nomor 736).`, `${hadith} (Sahih, nomor 736)`, "list"],
+      [`Bandingkan ${hadith} (Sahih, no 736).`, `${hadith} (Sahih, no 736)`, "list"],
+      [`Bandingkan ${hadith} (Sahih, #736).`, `${hadith} (Sahih, #736)`, "list"],
+      [`Bandingkan ${hadith} (Sahih, no. 1).`, `${hadith} (Sahih, no. 1)`, "list"],
     ] as const;
     for (const [text, label, reason] of rows) {
       expect(citationLabelScan(text)).toEqual({ references: [], dropped: [{ label, reason }] });
@@ -251,17 +262,49 @@ describe("citationReferencesIn", () => {
     }
   });
 
-  it("leaves a grade, footnote or bracket tail as decoration when no joiner follows", () => {
+  it("leaves safe grade, bracket or footnote decoration when no joiner follows", () => {
     const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
     const reference = {
       label: hadith,
       sourceType: "hadith",
       match: { collection: "bukhari", hadithNo: "735" },
     };
-    for (const tail of [" (Sahih, Muslim)", " [Sahih]", " [1]", ":1", "¹"]) {
+    for (const tail of [
+      " (Sahih, Muslim)",
+      " (Sahih (Bukhari))",
+      " [Sahih]",
+      " [Sahih [Bukhari]]",
+      ":1",
+      "¹",
+    ]) {
       expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
         references: [reference],
         dropped: [],
+      });
+    }
+    const ayah = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 255 });
+    expect(citationLabelScan(`${ayah} (ayat (kursi))`)).toEqual({
+      references: [{ label: ayah, sourceType: "quran", match: { surah: 2, ayah: 255 } }],
+      dropped: [],
+    });
+  });
+
+  it("declines a bracketed numeral as a possible second address", () => {
+    const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    for (const tail of [" [1]", " [12]", " [736]", " [no. 736]"]) {
+      expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
+        references: [],
+        dropped: [{ label: `${hadith}${tail}`, reason: "list" }],
+      });
+    }
+  });
+
+  it("declines an unclosed or mismatched bracket tail", () => {
+    const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    for (const tail of [" (Sahih", " (Sahih]", " [Sahih"]) {
+      expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
+        references: [],
+        dropped: [{ label: `${hadith}${tail}`, reason: "list" }],
       });
     }
   });
@@ -309,7 +352,19 @@ describe("citationReferencesIn", () => {
       ],
       dropped: [],
     });
-    expect(citationLabelScan("HR. Bukhari no. 573(Muslim 735)").references).toHaveLength(2);
+  });
+
+  it("declines a parenthetical tail that contains another citation", () => {
+    expect(citationLabelScan("HR. Bukhari no. 573(Muslim 735)")).toEqual({
+      references: [
+        {
+          label: "HR. Muslim no. 735",
+          sourceType: "hadith",
+          match: { collection: "muslim", hadithNo: "735" },
+        },
+      ],
+      dropped: [{ label: "HR. Bukhari no. 573(Muslim 735)", reason: "list" }],
+    });
   });
 
   it("walks a compound to its last joiner, naming a range wherever one appears", () => {

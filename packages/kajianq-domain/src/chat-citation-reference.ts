@@ -36,8 +36,7 @@ import { parseQuranCitation } from "./quran-source";
  * grammar left outside its match — `no. 191, 192`, `no. 4697 — 4700`, `no. 191
  * dan 192`, `no. 191 s.d. 193`, `no. 735 / 736` — and a joiner the grammar's
  * trailing tail absorbs (`no. 735/736`, `no. 735/ 736`): the walk starts at the
- * matched span's end, past any grade, footnote, bracket or formatting tail, so
- * it refuses the whole form instead of reading the head.
+ * matched span's end and refuses the whole form instead of reading the head.
  */
 
 /** How many references one question may name before the lookup stops reading:
@@ -57,9 +56,8 @@ export type CitationReference = {
 };
 
 /** Why a citation-shaped span maps to no single stored address: `range` (a dash
- * keeps the written form compound — inside or after the span — or a slash joins
- * it to another number), `list` (a separator continues it: `,`, `;`, `&`, `+`, `~`
- * glued or spaced, or `dan`, `atau`, `s.d.`, `s/d`, `s/d.` (any case), then an
+ * keeps it compound — inside or after the span — or a slash joins another number),
+ * `list` (a separator or a bracket tail's citation signal continues it to an
  * address-shaped number), `collection` (not in the corpus registry), `budget`
  * (stopped by the reference budget), or `unparsed` (no parser reduces it to one). */
 export type DroppedLabelReason = "range" | "list" | "collection" | "budget" | "unparsed";
@@ -103,66 +101,68 @@ const LIST_CONTINUATION =
  * the walk). The walk uses `span.end`. */
 const SLASH_CONTINUATION = /^\s*\/+\s*\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*/u;
 
-/** Decoration between an address and a joiner: a grade parenthetical, a
- * footnote or closing bracket/quote/brace, grammar-absorbed markers (`:1`, `¹`)
- * and markdown emphasis. A wrapped tail that carries a citation marker or a
- * separator plus an address is not decoration: the walk records it as compound. */
-const ADDRESS_TAIL =
-  /^\s*(?:\(([^()]*)\)|\[([^[\]]*)\]|:+\s*(?:\p{Nd}|\p{No})+|[\p{No}]+|\p{Cf}|[*_`]|[)\]}»”’"'])/u;
-const TAIL_COMPOUND =
-  /(?:[/,;&+~‐‑‒–—―−-]\s*\p{Nd}|\b(?:dan|atau|s\.d\.|s\/d\.?)\s+\p{Nd}|\b(?:no\.|HR[.．。]|Q\.?S\.?))/iu;
-const TAIL_RANGE = /[-‐‑‒–—―−/]\s*\p{Nd}/u;
+/** A bracket group is compound when its content carries a citation signal — a
+ * number, `#`, `no`/`nomor`/`HR`/`QS` — at any depth. Bracketed numerals,
+ * unclosed and mismatched groups decline; `:1`/`¹` outside decorate. */
+const TAIL_SIGNAL = /([-‐‑‒–—―−/]\s*[\p{N}])|[\p{N}#]|\b(?:no|nomor|hr|qs)\b/iu;
+const DECORATION = /^(?:\s+|:+\s*[\p{Nd}\p{No}]+|[\p{No}\p{Cf}*_`)\]}»”’"']+)/u;
 
 /** One joiner that makes a written form name more than one address: the spelling
- * it matches, the reason, and the grammars that read it. A new compound spelling
- * is one row; a grammar that starts reading an existing one widens `sourceTypes`.
- * Every continuation number reads a number, word or full `surah:ayah` pair. */
-const COMPOUND_CONTINUATIONS: readonly {
-  readonly pattern: RegExp;
-  readonly reason: "range" | "list";
-  readonly sourceTypes: readonly CitationReference["sourceType"][];
-}[] = [
-  { pattern: RANGE_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
-  { pattern: LIST_CONTINUATION, reason: "list", sourceTypes: ["hadith", "quran"] },
+ * it matches and the reason. A new compound spelling is one row; every
+ * continuation number reads a number, word or full `surah:ayah` pair. */
+const COMPOUND_CONTINUATIONS: readonly [RegExp, "range" | "list"][] = [
+  [RANGE_CONTINUATION, "range"],
+  [LIST_CONTINUATION, "list"],
   // A slash followed by a citation, not a number (`no. 573/Muslim 735`), is not a range.
-  { pattern: SLASH_CONTINUATION, reason: "range", sourceTypes: ["hadith", "quran"] },
+  [SLASH_CONTINUATION, "range"],
 ];
 
 /** The end and kind of every compound continuation a written address spells,
- * walked from the matched span's end, or `null` when it stands alone. The walk
- * skips a grade, footnote, bracket or formatting tail before each joiner, reads
- * a wrapped tail that carries an address as compound, and continues to the last. */
+ * walked from the matched span's end, or `null` alone. It skips decoration,
+ * treats a bracket group carrying a citation signal as compound, and continues. */
 function compoundAfter(
   sourceText: string,
   from: number,
-  sourceType: CitationReference["sourceType"],
 ): { end: number; reason: "range" | "list" } | null {
   let cursor = from;
   let reason: "range" | "list" | null = null;
   for (;;) {
     let tail = 0;
     let unsafe: "range" | "list" | null = null;
+    let rest = "";
     for (;;) {
-      const unit = ADDRESS_TAIL.exec(sourceText.slice(cursor + tail));
-      if (unit === null) break;
-      const content = unit[1] ?? unit[2];
-      if (content !== undefined && TAIL_COMPOUND.test(content))
-        unsafe = unsafe === "range" || TAIL_RANGE.test(content) ? "range" : "list";
-      tail += unit[0].length;
-    }
-    let match = unsafe === null ? null : { end: cursor + tail, reason: unsafe };
-    if (match === null) {
-      const rest = sourceText.slice(cursor + tail);
-      for (const continuation of COMPOUND_CONTINUATIONS) {
-        if (!continuation.sourceTypes.includes(sourceType)) continue;
-        const matched = continuation.pattern.exec(rest);
-        if (matched === null) continue;
-        match = { end: cursor + tail + matched[0].length, reason: continuation.reason };
-        break;
+      rest = sourceText.slice(cursor + tail);
+      if (rest[0] === "(" || rest[0] === "[") {
+        let end = cursor + tail + 1;
+        const stack = [rest[0] === "(" ? ")" : "]"];
+        for (; end < sourceText.length && stack.length > 0; end += 1) {
+          const char = sourceText[end];
+          if (char === "(" || char === "[") stack.push(char === "(" ? ")" : "]");
+          else if ((char === ")" || char === "]") && stack.pop() !== char) {
+            stack.length = 1;
+            break;
+          }
+        }
+        if (stack.length > 0) unsafe = unsafe ?? "list";
+        const signal = TAIL_SIGNAL.exec(rest.slice(0, end - cursor - tail));
+        if (signal !== null) unsafe = signal[1] !== undefined ? "range" : (unsafe ?? "list");
+        tail = end - cursor;
+      } else {
+        const decoration = DECORATION.exec(rest);
+        if (decoration === null) break;
+        tail += decoration[0].length;
       }
     }
+    let match = unsafe === null ? null : { end: cursor + tail, reason: unsafe };
+    if (match === null)
+      for (const [pattern, next] of COMPOUND_CONTINUATIONS) {
+        const matched = pattern.exec(rest);
+        if (matched === null) continue;
+        match = { end: cursor + tail + matched[0].length, reason: next };
+        break;
+      }
     if (match === null) break;
-    reason = reason === "range" || match.reason === "range" ? "range" : "list";
+    reason = match.reason === "range" ? "range" : (reason ?? "list");
     cursor = match.end;
   }
   return reason === null ? null : { end: cursor, reason };
@@ -197,7 +197,7 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
   for (const span of questionCitationSpans(sourceText)) {
     const hadith = parseHadithCitation(span.label);
     if (hadith !== null) {
-      const compound = compoundAfter(sourceText, span.end, hadith.sourceType);
+      const compound = compoundAfter(sourceText, span.end);
       if (compound !== null) {
         dropped.push({
           label: writtenSpan(sourceText, span.start, compound.end),
@@ -218,7 +218,7 @@ export function citationLabelScan(sourceText: string): CitationLabelScan {
     }
     const quran = parseQuranCitation(span.label);
     if (quran !== null) {
-      const compound = compoundAfter(sourceText, span.end, quran.sourceType);
+      const compound = compoundAfter(sourceText, span.end);
       if (compound !== null) {
         dropped.push({
           label: writtenSpan(sourceText, span.start, compound.end),

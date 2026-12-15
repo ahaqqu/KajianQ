@@ -432,6 +432,9 @@ describe("citation-label lookup — retrieval seam", () => {
       [`Bandingkan ${head}/4698?`, `${head}/4698`, "range"],
       [`Bandingkan **${head}**; 4698?`, `HR. Bukhari no. 4697 (Sahih)**; 4698`, "list"],
       [`Bandingkan [${head}]; 4698?`, `HR. Bukhari no. 4697 (Sahih)]; 4698`, "list"],
+      [`Bandingkan ${head} (Sahih (no. 4698))?`, `${head} (Sahih (no. 4698))`, "list"],
+      [`Bandingkan ${head} (Sahih, nomor 4698)?`, `${head} (Sahih, nomor 4698)`, "list"],
+      [`Bandingkan ${head} [4698]?`, `${head} [4698]`, "list"],
     ] as const;
     for (const [sourceText, label, reason] of rows) {
       const { retrieve, events, reads } = harness(store);
