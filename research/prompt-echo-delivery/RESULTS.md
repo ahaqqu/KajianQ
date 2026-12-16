@@ -309,3 +309,15 @@ the $0.25 cap, and no further paid calls would reduce that uncertainty.
 Branch: `research/prompt-echo-delivery`; brief commit `e7ef426`; the results are
 committed on the same branch (tip shown in the handoff report). Code under test:
 `30b8c0c`, unmodified.
+
+## Exit
+
+Merged to `main`: the manager verified the boundary (every changed path under
+`research/prompt-echo-delivery/`), re-ran E1 identically, and the owner approved
+the merge of the artifacts. The finding was carried into the owner decision
+(#873, **option A** — every answer goes through the paid reviewer) and the
+implementation on #864/#870 (PR #869): H6 routing (no pre-gate skip for draft
+text; no draft delivered without a readable reviewer pass; unreadable verdict
+refuses; pure refusal stays unpaid) plus H4 (reviewer sees the generator system
+prompts; fail clause covers instruction content and paraphrase even alongside a
+partial answer).
