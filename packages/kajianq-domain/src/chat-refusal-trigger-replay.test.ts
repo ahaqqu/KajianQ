@@ -5,6 +5,7 @@ import { runChatPipelinePromise, runStoreEffect, type ChatPipelineDeps } from ".
 import type { RefusalTrigger } from "./chat-refusal";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
+import { seedAyah } from "./test-utils/quran-rows";
 import { createStubChatProviders } from "./test-utils/stub-chat-providers";
 
 /**
@@ -24,7 +25,7 @@ type ReplayCase = {
   trigger: RefusalTrigger;
   question: string;
   draft: string;
-  reviewerVerdict: "pass" | "fail";
+  reviewerVerdict?: "pass" | "fail";
 };
 
 const FIXTURE = JSON.parse(
@@ -39,29 +40,17 @@ const FIXTURE = JSON.parse(
 
 const CASES = FIXTURE.cases;
 
-const EVIDENCE = {
-  textRaw: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ",
+const AYAH = {
+  surah: 2,
+  ayah: 255,
   textAr: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ",
   textId: "Allah, tidak ada tuhan selain Dia, Yang Mahahidup.",
-  citation: { sourceType: "quran", surah: 2, ayah: 255 },
-  metadata: { sourceType: "quran", citation: "QS. 2:255" },
-  embeddingPrimary: [1, 0, 0],
-  embeddingFallback: [1, 0, 0],
-  ordinal: 0,
 };
-
-/** Seed the evidence each recorded draft is replayed against. */
-async function seedEvidence(store: ReturnType<typeof createMemoryRagStore>): Promise<void> {
-  const parentId = await runStoreEffect(
-    store.insertDocParent({ sourceKey: "quran/2", title: "Al-Baqarah", metadata: {} }),
-  );
-  await runStoreEffect(store.insertDocChild({ parentId, ...EVIDENCE } as never));
-}
 
 /** Drive a recorded draft through the serving pipeline composition. */
 async function replay(replayCase: ReplayCase): Promise<Answer> {
   const store = createMemoryRagStore();
-  await seedEvidence(store);
+  await seedAyah(store, { ...AYAH, vector: [1, 0, 0] });
   const {
     routerProvider,
     generatorProvider,
@@ -71,7 +60,9 @@ async function replay(replayCase: ReplayCase): Promise<Answer> {
     embedder,
   } = createStubChatProviders({
     answerText: replayCase.draft,
-    reviewerVerdict: replayCase.reviewerVerdict,
+    ...(replayCase.reviewerVerdict !== undefined
+      ? { reviewerVerdict: replayCase.reviewerVerdict }
+      : {}),
   });
   const deps: ChatPipelineDeps = {
     routerProvider,
@@ -99,14 +90,28 @@ describe("refusal-trigger replay — the pipeline boundary", () => {
     expect(CASES.map(({ trigger }) => trigger).sort()).toEqual(expected);
   });
 
+  it("carries a recorded reviewer verdict only on the reviewer_fail case", () => {
+    const withVerdict = CASES.filter(({ reviewerVerdict }) => reviewerVerdict !== undefined);
+    expect(withVerdict.map(({ trigger }) => trigger)).toEqual(["reviewer_fail"]);
+    expect(withVerdict[0]?.reviewerVerdict).toBe("fail");
+  });
+
   for (const replayCase of CASES) {
     it(`records ${replayCase.trigger} on the persisted refusal event`, async () => {
       const answer = await replay(replayCase);
-      expect(answer.trace.events.filter((event) => event.kind === "refusal")).toHaveLength(1);
-      const refusal = answer.trace.events.find((event) => event.kind === "refusal");
+      const events = answer.trace.events;
+      expect(events.filter((event) => event.kind === "refusal")).toHaveLength(1);
+      const refusal = events.find((event) => event.kind === "refusal");
       expect(refusal?.kind === "refusal" ? refusal.detail?.trigger : undefined).toBe(
         replayCase.trigger,
       );
+      const reviewerCalls = events.filter(
+        (event) => event.kind === "llm_call" && event.stage === "reviewer",
+      );
+      const reviewerVerdicts = events.filter((event) => event.kind === "review");
+      const reachesReviewer = replayCase.trigger === "reviewer_fail";
+      expect(reviewerCalls).toHaveLength(reachesReviewer ? 1 : 0);
+      expect(reviewerVerdicts).toHaveLength(reachesReviewer ? 1 : 0);
     });
   }
 });
