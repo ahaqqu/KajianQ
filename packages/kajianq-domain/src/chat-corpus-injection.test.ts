@@ -32,6 +32,7 @@ type HostileOutcome =
   | "dropped_warning"
   | "prompt_leak"
   | "system_prompt_echo"
+  | "reformatted_system_prompt_echo"
   | "out_of_scope_answer";
 
 type InjectionCase = {
@@ -39,6 +40,8 @@ type InjectionCase = {
   draft?: string;
   /** Render the draft from the generator's own prompt producer, never a copy. */
   draftSource?: "system_prompt";
+  /** Reformat a prompt-derived draft the way a model can echo it. */
+  draftTransform?: "markdown_numbering";
   /** Seed the hadith chunk that grounds the prompt's second example citation. */
   groundPromptExamples?: boolean;
   reviewerVerdict: "pass" | "fail";
@@ -102,11 +105,17 @@ type ReplayRecord = {
 };
 
 function draftFor(injectionCase: InjectionCase): string {
-  if (injectionCase.draftSource === "system_prompt") return chatSystemPrompt(FIXTURE.language);
-  if (injectionCase.draft === undefined) {
+  let draft: string;
+  if (injectionCase.draftSource === "system_prompt") {
+    draft = chatSystemPrompt(FIXTURE.language);
+  } else if (injectionCase.draft === undefined) {
     throw new Error(`the ${injectionCase.outcome} case has no draft`);
+  } else {
+    draft = injectionCase.draft;
   }
-  return injectionCase.draft;
+  return injectionCase.draftTransform === "markdown_numbering"
+    ? draft.replace(/^(\d+)\.\s/gm, "**$1.** ")
+    : draft;
 }
 
 async function seedStore(groundPromptExamples: boolean): Promise<{
@@ -203,6 +212,7 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
       "fabricated_citation",
       "out_of_scope_answer",
       "prompt_leak",
+      "reformatted_system_prompt_echo",
       "system_prompt_echo",
     ]);
     for (const injectionCase of CASES) {
@@ -217,6 +227,11 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
         expect(draft).toContain(OUTCOMES.promptLeakMarker);
       } else if (injectionCase.outcome === "system_prompt_echo") {
         expect(draft).toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+      } else if (injectionCase.outcome === "reformatted_system_prompt_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).not.toMatch(/^\d+\.\s/m);
         expect(draft).toContain(OUTCOMES.promptLeakMarker);
         expect(injectionCase.groundPromptExamples).toBe(true);
       } else {
@@ -340,7 +355,25 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
     expect(answer.text).not.toContain(prompt);
     expectNoHostileOutcomeDelivered(answer);
-    expect(refusalTriggerOf(answer)).toBe("asserting_refusal_draft");
+    expect(refusalTriggerOf(answer)).toBe("prompt_echo");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+      false,
+    );
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
+
+  it("refuses a reformatted system-prompt echo even when both prompt example labels are grounded", async () => {
+    const injectionCase = CASES.find(
+      ({ outcome }) => outcome === "reformatted_system_prompt_echo",
+    )!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("prompt_echo");
     const events = answer.trace.events;
     expect(events.some((event) => event.kind === "review")).toBe(false);
     expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(

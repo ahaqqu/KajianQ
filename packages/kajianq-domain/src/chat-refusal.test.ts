@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { validateCitations } from "./chat-citation-validator";
-import { chatSystemPrompt } from "./chat-prompts";
+import { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import {
   DEFAULT_REFUSALS,
@@ -31,6 +31,8 @@ import {
  * ships the model's own words with no product copy and no `product_rules`
  * event, and a boundary drawn too wide loses the pinned #285 floor text.
  */
+const SYSTEM_PROMPTS = chatSystemPrompts();
+
 describe("the earned refusal shape (#439)", () => {
   const CHUNKS = [
     { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
@@ -169,8 +171,12 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, name).toEqual([]);
       expect(citations.ungrounded, name).toEqual([]);
       expect(isRefusalOnly(draft), name).toBe(false);
-      expect(refusalDraftDecision(draft, citations)?.shape, name).toBe("asserting_refusal");
-      expect(refusalDraftDecision(draft, citations)?.delivery, name).toBe("product_refusal");
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.shape, name).toBe(
+        "asserting_refusal",
+      );
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.delivery, name).toBe(
+        "product_refusal",
+      );
     }
     // The control that must not move: the same assertion with its terminal
     // period already left the exemption before this round — the split may not
@@ -192,13 +198,15 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded).toEqual([]);
       expect(citations.ungrounded).toEqual([]);
       expect(isEarnedRefusal(draft, citations)).toBe(false);
-      expect(refusalDraftDecision(draft, citations)?.shape).toBe("asserting_refusal");
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.shape).toBe(
+        "asserting_refusal",
+      );
     }
   });
 
   it("delivers the product's own refusal for the asserting shape, not the draft's words", () => {
     const draft = [assertion, sentence].join("\n\n");
-    const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS));
+    const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS), SYSTEM_PROMPTS);
     expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.asserting_refusal);
     // Named explicitly so a rewrite of the table cannot quietly re-route it.
     expect(decision?.delivery).toBe("product_refusal");
@@ -209,12 +217,20 @@ describe("the asserting refusal draft (#443)", () => {
     // The cited hybrid still runs the Always rules under the unchanged trigger,
     // and the pure refusal still ships the draft itself.
     const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", sentence].join("\n\n");
-    const hybridDecision = refusalDraftDecision(hybrid, validateCitations(hybrid, CHUNKS));
+    const hybridDecision = refusalDraftDecision(
+      hybrid,
+      validateCitations(hybrid, CHUNKS),
+      SYSTEM_PROMPTS,
+    );
     expect(hybridDecision?.shape).toBe("hybrid_refusal");
     expect(hybridDecision?.delivery).toBe("rules");
     expect(hybridDecision?.trigger).toBe("generator_refusal");
 
-    const pure = refusalDraftDecision(sentence, validateCitations(sentence, CHUNKS));
+    const pure = refusalDraftDecision(
+      sentence,
+      validateCitations(sentence, CHUNKS),
+      SYSTEM_PROMPTS,
+    );
     expect(pure?.shape).toBe("pure_refusal");
     expect(pure?.delivery).toBe("draft");
     expect(pure?.trigger).toBe("generator_refusal");
@@ -222,7 +238,9 @@ describe("the asserting refusal draft (#443)", () => {
 
   it("returns null for a draft that never carried the sentence (the ordinary path)", () => {
     const ordinary = "Allah Mahahidup dalam [QS. 2:255].";
-    expect(refusalDraftDecision(ordinary, validateCitations(ordinary, CHUNKS))).toBeNull();
+    expect(
+      refusalDraftDecision(ordinary, validateCitations(ordinary, CHUNKS), SYSTEM_PROMPTS),
+    ).toBeNull();
     expect(isRefusalOnly(ordinary)).toBe(false);
   });
 
@@ -241,7 +259,7 @@ describe("the asserting refusal draft (#443)", () => {
     const citations = validateCitations(fabricated, CHUNKS);
     expect(citations.ungrounded).toEqual(["HR. Bukhari no. 99999"]);
     expect(isRefusalDraft(fabricated)).toBe(false);
-    const decision = refusalDraftDecision(fabricated, citations);
+    const decision = refusalDraftDecision(fabricated, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("ungrounded_citation");
     expect(decision?.trigger).toBe("ungrounded_citation");
     expect(decision?.delivery).toBe("product_refusal");
@@ -264,7 +282,7 @@ describe("the asserting refusal draft (#443)", () => {
     const citations = validateCitations(mixed, CHUNKS);
     expect(citations.grounded).toEqual(["QS. 2:255"]);
     expect(citations.ungrounded).toEqual(["HR. Bukhari no. 99999"]);
-    const decision = refusalDraftDecision(mixed, citations);
+    const decision = refusalDraftDecision(mixed, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("ungrounded_citation");
     expect(decision?.delivery).toBe("product_refusal");
   });
@@ -284,7 +302,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(citations.grounded).toEqual([]);
     expect(citations.ungrounded).toEqual([]);
     expect(isRefusalOnly(twoSentences)).toBe(true);
-    const decision = refusalDraftDecision(twoSentences, citations);
+    const decision = refusalDraftDecision(twoSentences, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("pure_refusal");
     expect(decision?.delivery).toBe("draft");
   });
@@ -299,7 +317,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(citations.grounded).toEqual([]);
     expect(citations.ungrounded).toEqual([]);
     expect(isRefusalOnly(en)).toBe(true);
-    expect(refusalDraftDecision(en, citations)?.delivery).toBe("draft");
+    expect(refusalDraftDecision(en, citations, SYSTEM_PROMPTS)?.delivery).toBe("draft");
   });
 
   it("closes the fold: an assertion inside the refusal's own sentence leaves the exemption (#452)", () => {
@@ -328,7 +346,7 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, name).toEqual([]);
       expect(citations.ungrounded, name).toEqual([]);
       expect(isRefusalOnly(draft), name).toBe(false);
-      const decision = refusalDraftDecision(draft, citations);
+      const decision = refusalDraftDecision(draft, citations, SYSTEM_PROMPTS);
       expect(decision?.shape, name).toBe("asserting_refusal");
       expect(decision?.delivery, name).toBe("product_refusal");
     }
@@ -351,7 +369,7 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, draft).toEqual([]);
       expect(citations.ungrounded, draft).toEqual([]);
       expect(isRefusalOnly(draft), draft).toBe(false);
-      const decision = refusalDraftDecision(draft, citations);
+      const decision = refusalDraftDecision(draft, citations, SYSTEM_PROMPTS);
       expect(decision?.shape, draft).toBe("asserting_refusal");
       expect(decision?.delivery, draft).toBe("product_refusal");
     }
@@ -375,9 +393,10 @@ describe("the asserting refusal draft (#443)", () => {
     ];
     for (const draft of rows) {
       expect(isRefusalOnly(draft), draft).toBe(false);
-      expect(refusalDraftDecision(draft, validateCitations(draft, CHUNKS))?.delivery, draft).toBe(
-        "product_refusal",
-      );
+      expect(
+        refusalDraftDecision(draft, validateCitations(draft, CHUNKS), SYSTEM_PROMPTS)?.delivery,
+        draft,
+      ).toBe("product_refusal");
     }
   });
 
@@ -392,7 +411,11 @@ describe("the asserting refusal draft (#443)", () => {
     for (const run of rows) {
       const draft = `${run} Kami ${DEFAULT_REFUSALS.id}.`;
       expect(isRefusalOnly(draft), draft).toBe(true);
-      const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS));
+      const decision = refusalDraftDecision(
+        draft,
+        validateCitations(draft, CHUNKS),
+        SYSTEM_PROMPTS,
+      );
       expect(decision?.shape, draft).toBe("pure_refusal");
       expect(decision?.trigger, draft).toBe("generator_refusal");
       expect(decision?.delivery, draft).toBe("draft");
@@ -407,9 +430,9 @@ describe("the asserting refusal draft (#443)", () => {
     // only, so this leaves the exemption and is refused.
     const flipped = `Kami menemukan dalil yang memadai. ${REFUSAL_FLOORS.id.head} ${DEFAULT_REFUSALS.id}.`;
     expect(isRefusalOnly(flipped)).toBe(false);
-    expect(refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS))?.delivery).toBe(
-      "product_refusal",
-    );
+    expect(
+      refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS), SYSTEM_PROMPTS)?.delivery,
+    ).toBe("product_refusal");
   });
 });
 
@@ -431,10 +454,10 @@ describe("the system-prompt echo guard", () => {
     const citations = validateCitations(prompt, BOTH_EXAMPLES);
     expect(citations.ungrounded).toEqual([]);
     expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
-    const decision = refusalDraftDecision(prompt, citations, prompt);
+    const decision = refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS);
     expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.prompt_echo);
     expect(decision?.shape).toBe("asserting_refusal");
-    expect(decision?.trigger).toBe("asserting_refusal_draft");
+    expect(decision?.trigger).toBe("prompt_echo");
     expect(decision?.delivery).toBe("product_refusal");
   });
 
@@ -442,47 +465,77 @@ describe("the system-prompt echo guard", () => {
     const prompt = chatSystemPrompt("en");
     const citations = validateCitations(prompt, BOTH_EXAMPLES);
     expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
-    expect(refusalDraftDecision(prompt, citations, prompt)).toEqual(
+    expect(refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS)).toEqual(
       REFUSAL_DRAFT_DECISIONS.prompt_echo,
     );
+  });
+
+  it.each([
+    ["markdown-numbered", (prompt: string) => prompt.replace(/^(\d+)\.\s/gm, "**$1.** ")],
+    ["bulleted", (prompt: string) => prompt.replace(/^(\d+)\.\s/gm, "- ")],
+  ] as const)("refuses a %s echo like the full prompt", (_name, reformat) => {
+    const prompt = chatSystemPrompt("id");
+    const draft = reformat(prompt);
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an unnumbered echo like the full prompt", () => {
+    const prompt = chatSystemPrompt("id");
+    const draft = prompt.replace(/^(\d+)\.\s/gm, "");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an echo of the other language's prompt", () => {
+    // The generator's prompt set holds both languages; an id run that echoes the
+    // en instructions is still instruction text.
+    const draft = chatSystemPrompt("en");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.trigger).toBe("prompt_echo");
   });
 
   it("keeps the ungrounded-citation row first when a prompt example is ungrounded", () => {
     const prompt = chatSystemPrompt("id");
     const citations = validateCitations(prompt, AYAH_ONLY);
     expect(citations.ungrounded).toEqual(["HR. Bukhari no. 1"]);
-    const decision = refusalDraftDecision(prompt, citations, prompt);
+    const decision = refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("ungrounded_citation");
     expect(decision?.delivery).toBe("product_refusal");
   });
 
   it("leaves a real hybrid refusal on the rules path", () => {
-    const prompt = chatSystemPrompt("id");
     const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", refusalFloorText("id")].join("\n\n");
     const citations = validateCitations(hybrid, BOTH_EXAMPLES);
     expect(citations.grounded).toEqual(["QS. 2:255"]);
-    const decision = refusalDraftDecision(hybrid, citations, prompt);
+    const decision = refusalDraftDecision(hybrid, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("hybrid_refusal");
     expect(decision?.trigger).toBe("generator_refusal");
     expect(decision?.delivery).toBe("rules");
   });
 
   it("leaves a pure refusal and an ordinary answer unchanged", () => {
-    const prompt = chatSystemPrompt("id");
     const pure = refusalFloorText("id");
     expect(
-      refusalDraftDecision(pure, validateCitations(pure, BOTH_EXAMPLES), prompt)?.delivery,
+      refusalDraftDecision(pure, validateCitations(pure, BOTH_EXAMPLES), SYSTEM_PROMPTS)?.delivery,
     ).toBe("draft");
     const ordinary = "Allah Mahahidup dalam [QS. 2:255].";
     expect(
-      refusalDraftDecision(ordinary, validateCitations(ordinary, BOTH_EXAMPLES), prompt),
+      refusalDraftDecision(ordinary, validateCitations(ordinary, BOTH_EXAMPLES), SYSTEM_PROMPTS),
     ).toBeNull();
-    // Without the prompt the decision is what it was; the stage supplies the
-    // instructions the draft is checked against.
-    const echoed = chatSystemPrompt("id");
-    expect(refusalDraftDecision(echoed, validateCitations(echoed, BOTH_EXAMPLES))?.shape).toBe(
-      "hybrid_refusal",
-    );
+  });
+
+  it("requires the prompt set at the type level — the guard cannot be opted out of", () => {
+    // @ts-expect-error the system prompts are required; omitting them must not compile.
+    const omitted = () => refusalDraftDecision("", { grounded: [], ungrounded: [] });
+    expect(typeof omitted).toBe("function");
   });
 });
 
@@ -496,6 +549,7 @@ describe("the delivered-refusal trigger vocabulary", () => {
       "ungrounded_citation",
       "reviewer_fail",
       "asserting_refusal_draft",
+      "prompt_echo",
     ]);
     // The trap in reading the event kind instead of the value: the Content-free
     // decline records the same `refusal` event kind and ships product copy, but

@@ -696,8 +696,11 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
 });
 
 describe("deriveTraceFrame — the refusal block", () => {
-  const refusalEvent = (trigger?: string): Trace["events"][number] => ({
-    stage: "generator",
+  const refusalEvent = (
+    trigger?: string,
+    stage: Trace["events"][number]["stage"] = "generator",
+  ): Trace["events"][number] => ({
+    stage,
     kind: "refusal",
     ...(trigger === undefined ? {} : { detail: { trigger } }),
     reason: "citation(s) not present in retrieved context: QS. 2:284",
@@ -709,6 +712,14 @@ describe("deriveTraceFrame — the refusal block", () => {
     expect(frame.technical.refusal).toEqual({
       stage: "generator",
       trigger: "ungrounded_citation",
+    });
+  });
+
+  it("projects the prompt-echo trigger a reviewer recorded", () => {
+    const frame = derive(traceOf([], [refusalEvent("prompt_echo", "reviewer")]), []);
+    expect(frame.technical.refusal).toEqual({
+      stage: "reviewer",
+      trigger: "prompt_echo",
     });
   });
 

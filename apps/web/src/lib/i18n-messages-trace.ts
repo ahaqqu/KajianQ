@@ -15,6 +15,8 @@ export const traceMessages = {
     traceRefusalReviewerFail: "The independent review rejected the draft.",
     traceRefusalAssertingRefusalDraft:
       "The draft declined to answer without the evidence to support one.",
+    traceRefusalPromptEcho:
+      "The draft repeated the assistant's instructions instead of answering the question.",
     traceRefusalContentFreeDecline:
       "The question carried no letters or digits, so the product's own decline was given.",
     traceRefusalUnknown:
@@ -63,6 +65,7 @@ export const traceMessages = {
       "Draf mengutip sumber yang tidak termasuk bukti yang diambil untuk pertanyaan ini.",
     traceRefusalReviewerFail: "Tinjauan independen menolak draf tersebut.",
     traceRefusalAssertingRefusalDraft: "Draf menolak menjawab tanpa bukti yang mendukungnya.",
+    traceRefusalPromptEcho: "Draf mengulang instruksi asisten alih-alih menjawab pertanyaan.",
     traceRefusalContentFreeDecline:
       "Pertanyaan tidak memuat huruf atau angka, sehingga penolakan resmi produk yang disampaikan.",
     traceRefusalUnknown:

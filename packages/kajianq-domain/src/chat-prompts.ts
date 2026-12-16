@@ -22,8 +22,8 @@ export type ChatLanguage = "id" | "en";
  * disebutkan dalam konteks…") is indistinguishable from an answer and scores as
  * one. One source of truth: the instruction and the detector cannot drift.
  *
- * No runtime cycle: the refusal module's only reference back to this one is a
- * type-only `ChatLanguage` import, which is erased.
+ * No runtime cycle: the refusal module and the echo guard reference this module
+ * only through type-only imports, which are erased.
  */
 
 /**
@@ -81,6 +81,18 @@ export function chatSystemPrompt(language: ChatLanguage): string {
     "9. Note corroboration — several chains supporting one another, hasan li-ghayrihi included — ONLY when the context's chains for that hadith show it; never infer it. When the same hadith is recorded in more than one collection, give the takhrij: name the collection and the chain that report it with its grade, then the supporting chain in the other collection.",
     "10. Answer focus: answer the user's question directly first, then lead with the primary/strongest evidence ahead of its parallels. Quote the full matn (Arabic and translation) once for the primary/strongest narration, and in full for every different hadith — the once-only compression applies to parallel narrations of the SAME hadith, never across different hadiths. For a parallel narration of the same hadith — another collection, another chain, or another route — name the collection + number + grade (and its grader) compactly; do NOT repeat the full Arabic matn and isnad for every parallel. This rule governs the answer's shape, not the evidence's completeness: rule 4's Arabic and translation still accompany every hadith the answer quotes, every chain and grade rules 3 and 8 require is still named, the takhrij rule 9 requires is still given, and no grade is ever raised.",
   ].join("\n");
+}
+
+/** The generator's system prompt in every language, keyed by language. */
+export type ChatSystemPrompts = Record<ChatLanguage, string>;
+
+/**
+ * Both language system prompts. The refusal echo guard reads the rule bodies of
+ * every prompt here, because a draft echoing either language is instruction text
+ * regardless of the answer language.
+ */
+export function chatSystemPrompts(): ChatSystemPrompts {
+  return { id: chatSystemPrompt("id"), en: chatSystemPrompt("en") };
 }
 
 /**

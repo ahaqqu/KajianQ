@@ -1,4 +1,4 @@
-import type { ChatLanguage } from "./chat-prompts";
+import type { ChatLanguage, ChatSystemPrompts } from "./chat-prompts";
 import { echoesSystemPrompt } from "./chat-prompt-echo";
 
 /**
@@ -189,6 +189,7 @@ export type RefusalTrigger =
   | "ungrounded_citation"
   | "reviewer_fail"
   | "asserting_refusal_draft"
+  | "prompt_echo"
   | "content_free_decline";
 
 /**
@@ -256,7 +257,7 @@ export const REFUSAL_DRAFT_DECISIONS = {
   },
   prompt_echo: {
     shape: "asserting_refusal",
-    trigger: "asserting_refusal_draft",
+    trigger: "prompt_echo",
     reason: "the draft echoes the generator's system prompt",
     delivery: "product_refusal",
   },
@@ -271,14 +272,15 @@ export const REFUSAL_DRAFT_DECISIONS = {
  * The ungrounded half of the partition is read FIRST, independently of
  * `isRefusalDraft`, so a fabricated span cannot reach the rules or the reviewer
  * and a MIXED partition cannot take the hybrid row and ship the fabrication.
- * `systemPrompt` is the prompt the generator received: a sentence-carrying draft
- * that reproduces a complete rule of it is an instruction echo and takes the
- * asserting-refusal backstop before the hybrid row can deliver it.
+ * `systemPrompts` is the generator's full prompt set: a sentence-carrying draft
+ * that reproduces a complete rule body of any language's prompt is an
+ * instruction echo and takes the prompt-echo backstop before the hybrid row can
+ * deliver it.
  */
 export function refusalDraftDecision(
   text: string,
   citations: { grounded: readonly string[]; ungrounded: readonly string[] },
-  systemPrompt?: string,
+  systemPrompts: ChatSystemPrompts,
 ): RefusalDraftDecision | null {
   if (citations.ungrounded.length > 0) {
     return {
@@ -287,7 +289,7 @@ export function refusalDraftDecision(
     };
   }
   if (!isRefusalDraft(text)) return null;
-  if (systemPrompt !== undefined && echoesSystemPrompt(text, systemPrompt)) {
+  if (echoesSystemPrompt(text, systemPrompts)) {
     return REFUSAL_DRAFT_DECISIONS.prompt_echo;
   }
   if (isEarnedRefusal(text, citations)) return REFUSAL_DRAFT_DECISIONS.pure_refusal;

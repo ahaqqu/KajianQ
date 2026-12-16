@@ -241,6 +241,15 @@ describe("TracePanel — a refusal explains itself", () => {
     expect(texts("trace-refusal-reason")).toHaveLength(1);
   });
 
+  it.each([
+    ["id", "Draf mengulang instruksi asisten alih-alih menjawab pertanyaan."],
+    ["en", "The draft repeated the assistant's instructions instead of answering the question."],
+  ] as const)("localizes a prompt echo trigger (%s)", (locale, label) => {
+    renderTechnical(withRefusal({ stage: "reviewer", trigger: "prompt_echo" }), locale);
+
+    expect(texts("trace-refusal-reason")).toEqual([label]);
+  });
+
   it("renders no refusal block on an answer", () => {
     renderTechnical(frame);
 

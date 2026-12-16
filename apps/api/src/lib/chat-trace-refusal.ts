@@ -31,11 +31,11 @@ export function refusalEventOf(trace: Trace): Extract<TraceEvent, { kind: "refus
  * delivered text with product copy** and must not replay the vendor's deltas.
  * The replacement triggers today are `ungrounded_citation` (the deterministic
  * gate), `reviewer_fail` (the paid reviewer), `asserting_refusal_draft` (the
- * decline backstop) and `content_free_decline` (the runner's decline of a route
- * that carries no question at all); adding one keeps this invariant, which is
- * why the route asks this predicate rather than the trigger value. The
- * vocabulary itself has one owner: `RefusalTrigger` in `@app/kajianq-domain`
- * (`chat-refusal.ts`).
+ * decline backstop), `prompt_echo` (the instruction-echo backstop) and
+ * `content_free_decline` (the runner's decline of a route that carries no
+ * question at all); adding one keeps this invariant, which is why the route
+ * asks this predicate rather than the trigger value. The vocabulary itself has
+ * one owner: `RefusalTrigger` in `@app/kajianq-domain` (`chat-refusal.ts`).
  */
 export function traceRefused(trace: Trace): boolean {
   return refusalEventOf(trace) !== undefined;

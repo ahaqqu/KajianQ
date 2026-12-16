@@ -30,7 +30,7 @@ export {
   type RefusalDraftDecision,
   type RefusalTrigger,
 } from "./chat-refusal";
-export { chatSystemPrompt } from "./chat-prompts";
+export { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 
 /**
  * The reviewer's system prompt: the grounding rules for the cross-vendor gate.
