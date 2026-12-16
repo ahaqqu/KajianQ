@@ -351,13 +351,21 @@ At 22:51 UTC, three embed calls for the four live #891 strings (caller single, l
 again) returned bit-identical vectors (6/6 comparisons exact, cosine 1, equal norms), and a fresh
 caller embedding reproduces `QS. 2:275` (`9769425c-7700-436d-86cb-09ebb481bd03`) at
 caller-fallback rank 1 (quran-state top-10), while the 22:19 live QA's search stage had no Quran
-chunk. The serving `GOOGLE_EMBEDDING_API_KEY`, the local `.env` paid key and the corpus key are
-the same paid value; the four live strings are byte-identical to the trace; the options
-(`personalData: true`, no task type/prefix, 1536 dimensions, direct Google), the embedder catalog
-(`65ff1d6`→`ee833ba`), the corpus, filters, tracks and SQL are the same. The only unrecorded
-input to the search is the vector returned at 22:19. The provider is deterministic across those
-consecutive calls; the remaining inference (not proof) is a provider-side output difference at
-22:19 (time/source-dependent); the repo records only the model id `gemini-embedding-001`.
+chunk. The 22:19 live QA, the 22:30 follow-up and the 22:51 test use the same paid key (the
+serving `GOOGLE_EMBEDDING_API_KEY`, local `.env` paid key and corpus key are the same paid value),
+the same four live strings (byte-identical to the trace), options (`personalData: true`, no task
+type/prefix, 1536 dimensions, direct Google), embedder catalog (`65ff1d6`→`ee833ba`), corpus,
+filters, tracks and SQL. The only unrecorded input is the vector returned at 22:19. The provider is
+deterministic across consecutive calls now (the 22:51 test); the repo records only the model id
+`gemini-embedding-001`.
+
+At 22:56 UTC (#891, trace `ed691682-6ad8-4114-b625-c73b46e61c2f`) the live QA re-probe returned
+HTTP 200 and cited `QS. 2:275`; the target was in the 70-chunk context with a paid reviewer pass,
+retrieved through the router's new dalil sub-query at dalil/model primary rank 3. The caller
+fallback still returned the all-hadith top-10 with the target absent at both 22:19 and 22:56,
+while local embeddings of the same caller question rank the target 1st (22:30/22:51); the 22:19
+live miss may therefore be route- or provider-dependent, and the caller-fallback discrepancy
+remains with #875.
 
 AC3's context-level no-quran is weaker evidence: the artifact did not persist search-stage top-10
 ids, and the pipeline context/rerank could drop a quran chunk; AC3 used the same paid key. The
@@ -366,6 +374,6 @@ final `data/results.json` for `gs-v0-010` records A filters `{}`, B
 explanation for the AC3 context's no-quran (the old hadith-only B row with two relaxations is the
 E0 preflight of `gs-v0-021`, not `gs-v0-010`).
 
-The probe diagnostics cost 13 + 11 + 25 µUSD (49 µUSD total), separate from the AC3 measurement
-(140,596 µUSD; 143,784 µUSD including E3) and from QA #891 (16,861 µUSD). The AC3 tables and
-recorded numbers are unchanged.
+The probe diagnostics cost 13 + 11 + 25 µUSD (49 µUSD total). QA #891 cost 16,861 µUSD at 22:19
+and 16,829 µUSD at 22:56 (33,690 µUSD cumulative). These are separate from the AC3 measurement
+(140,596 µUSD; 143,784 µUSD including E3). The AC3 tables and recorded numbers are unchanged.

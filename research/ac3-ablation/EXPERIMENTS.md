@@ -241,20 +241,22 @@ with E1's current fixture wording, this closes the retrieval-attribution half.
 **Cost.** E3 = **3,188 µUSD** across 5 paid calls (2 embeds, 2 reranks, 1 router), ~30 s. Ledger
 total after E3 = 143,784 µUSD of the 500,000 µUSD cap.
 
-## E4 — correction: gs-v0-010 miss stands; provider-side output difference inferred
+## E4 — correction: gs-v0-010 AC3 miss stands; live re-probe verified on a changed route
 
 **Recorded evidence, not a new harness run.** This correction rests on #875 comment
 [7788459955](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7788459955) (same-text-twice,
 fresh caller rank, byte identity, catalog and key provenance), the live QA probe #891 report
-(comment [7787728038](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7787728038)), and
-the earlier embedding-only re-probe (comment
+(comment [7787728038](https://github.com/ahaqqu/KajianQ/issues/891#issuecomment-7787728038)), the
+QA re-probe #891 (comment
+[7788546831](https://github.com/ahaqqu/KajianQ/issues/891#issuecomment-7788546831)), and the
+earlier embedding-only re-probe (comment
 [7783444251](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7783444251)). It does not
 change E1/E2, the arm tables, or `data/results.json`.
 
 **What happened.** The AC3 A/B/C measurement at `65ff1d6` found no quran chunk for `gs-v0-010`
 and missed the required `QS. 2:275` in every arm. The live staging QA probe #891 ran the question
-through the deployed chat at merge `ee833ba` on 2026-12-16 at 22:19 UTC and confirmed the miss
-persists at the search stage: no quran chunk in any of the eight `search_hits` top-10 lists
+through the deployed chat at merge `ee833ba` on 2026-12-16 at 22:19 UTC and confirmed the 22:19
+miss at the search stage: no quran chunk in any of the eight `search_hits` top-10 lists
 (80 ids), the target id absent from the 47-chunk context and the persisted trace, zero quran
 chunks in the final context, and an answer whose 11 citation labels are all kitab/hadith (no
 `QS.` label). The target's stored vectors exist; corpus, code and the embedder catalog are
@@ -271,22 +273,30 @@ dimensions, tracks, SQL and filter) and found the target at caller-fallback rank
 live batch, live batch again) returned bit-identical vectors: all 6/6 comparisons were exact,
 cosine 1, equal norms. A fresh caller embedding reproduces the target
 `9769425c-7700-436d-86cb-09ebb481bd03` at caller-fallback rank 1 (the quran-state top-10), while
-the 22:19 live QA's search stage had no Quran chunk. The 22:19 live QA and the 22:30 follow-up
-use the same paid key (the serving `GOOGLE_EMBEDDING_API_KEY`, the local `.env` paid key and the
-corpus key are the same paid value, per the owner and cutover record), the same four live strings
-(byte-identical to the trace), the same options (`personalData: true`, no task type/prefix, 1536
-dimensions, direct Google), the same embedder catalog (chain `google:gemini-embedding-001`,
-unchanged `65ff1d6`→`ee833ba`), and the same corpus, filters, tracks and SQL. The only unrecorded
-input to the search is the vector returned at 22:19. The 22:51 test found deterministic
-consecutive calls for these inputs; the remaining inference, not proof, is a provider-side output
-difference at 22:19, time/source-dependent. The repo records only the model id
+the 22:19 live QA's search stage had no Quran chunk. The 22:19 live QA, the 22:30 follow-up and
+the 22:51 test use the same paid key (the serving `GOOGLE_EMBEDDING_API_KEY`, the local `.env`
+paid key and the corpus key are the same paid value, per the owner and cutover record), the same
+four live strings (byte-identical to the trace), the same options (`personalData: true`, no task
+type/prefix, 1536 dimensions, direct Google), the same embedder catalog (chain
+`google:gemini-embedding-001`, unchanged `65ff1d6`→`ee833ba`), and the same corpus, filters, tracks
+and SQL. The only unrecorded input to the search is the vector returned at 22:19. The provider is
+deterministic across consecutive calls now (the 22:51 test); the repo records only the model id
 `gemini-embedding-001`, not a provider-side version/backend.
+
+**Live re-probe at 22:56 UTC.** A second live chat request at the same deployed head `ee833ba`
+(trace `ed691682-6ad8-4114-b625-c73b46e61c2f`) returned HTTP 200 in 34 s; the answer cites
+`QS. 2:275` and the target is in the 70-chunk context (15 quran chunks) through the router's new
+dalil sub-query at the dalil/model primary rank 3, with a paid reviewer pass and the QA verdict
+`verified`. The caller fallback still returns the all-hadith top-10 with the target absent (both
+22:19 and 22:56), while local embeddings of the same caller question rank the target 1st
+(22:30/22:51); the 22:19 live miss may therefore be route- or provider-dependent, and the
+caller-fallback discrepancy remains with #875.
 
 **AC3's evidence level.** The AC3 artifact did not persist per-search top-10 ids; its
 context-level no-quran could reflect either a provider output without quran rows or a
 rerank/context selection that dropped them. AC3 used the same paid key. The live QA and the
-22:30/22:51 comparisons are search-stage; AC3 is consistent with the same time-dependent
-behaviour but is not, by itself, search-stage proof.
+22:30/22:51 comparisons are search-stage; AC3's context-level no-quran is consistent with the
+22:19 search-stage miss but is not, by itself, search-stage proof.
 
 **Filter provenance correction.** The #875 follow-up flagged an `EXPERIMENTS.md` B row with
 `sourceType:[hadith]`, `grade:[sahih]`, `chainGrade:[sahih]` and two `filter_relaxed` events as
@@ -296,15 +306,17 @@ preflight of `gs-v0-021`, not `gs-v0-010`'s route. The final `data/results.json`
 `filterRelaxations: []` for all three arms. The filters therefore do not explain the AC3
 context's no-quran. The old entry is left unchanged.
 
-**Verdict.** The AC3 `gs-v0-010` miss **stands**; the live #891 QA confirmed it persists at
-`ee833ba`. The earlier re-probe's hit was obtained with the same paid key and is **not** evidence
-of a stale corpus; the earlier "stale-state if it retrieves" correction remains withdrawn. The
-remaining inference, not proof, is a provider-side output difference at 22:19 (time/source-
-dependent); the key, strings, options, catalog, corpus, filters, tracks and SQL are matched. The
-residual remains #875. This entry changes no arm score, table, or attribution.
+**Verdict.** The AC3 `gs-v0-010` miss **stands**; the 22:19 live QA confirmed it at the search
+stage. The 22:56 live re-probe verified the #891 observable on a changed route; the 22:19 live
+miss may be route- or provider-dependent, and the caller-fallback discrepancy remains with #875.
+The earlier re-probe's hit was obtained with the same paid key and is **not** evidence of a stale
+corpus; the earlier "stale-state if it retrieves" correction remains withdrawn. The provider is
+deterministic across consecutive calls now (the 22:51 test); for the 22:19 vs 22:30 comparison, the
+key, strings, options, catalog, corpus, filters, tracks and SQL are matched. The residual remains
+#875. This entry changes no arm score, table, or attribution.
 
 **Cost.** The 22:51 same-text-twice diagnostic cost **25 µUSD** (3 embed calls; 17+67+67 tokens,
 3+11+11 µUSD). The two earlier embedding-only probes cost **13 + 11 = 24 µUSD**, for **49 µUSD**
-total probe spend. They are separate from the AC3 A/B/C measurement (140,596 µUSD at the E2
-ledger point; 143,784 µUSD including E3) and from QA #891 (16,861 µUSD). This record update made
-no new paid call.
+total probe spend. QA #891 cost **16,861 µUSD** at 22:19 and **16,829 µUSD** at 22:56, for
+**33,690 µUSD** cumulative. These are separate from the AC3 A/B/C measurement (140,596 µUSD at the
+E2 ledger point; 143,784 µUSD including E3). This record update made no new paid call.
