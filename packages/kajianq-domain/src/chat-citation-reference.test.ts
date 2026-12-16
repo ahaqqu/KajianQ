@@ -193,6 +193,9 @@ describe("citationReferencesIn", () => {
       [`Bandingkan ${hadith} (Prophet’s no. 736).`, `${hadith} (Prophet’s no. 736)`, "list"],
       [`Bandingkan ${hadith} ‘no. 736’.`, `${hadith} ‘no. 736’`, "list"],
       [`Bandingkan ${hadith} "no. 736".`, `${hadith} "no. 736"`, "list"],
+      [`Bandingkan ${hadith} “<736>”.`, `${hadith} “<736>”`, "list"],
+      [`Bandingkan ${hadith} "<736>".`, `${hadith} "<736>"`, "list"],
+      [`Bandingkan ${hadith} ‘<736>’.`, `${hadith} ‘<736>’`, "list"],
       [`Bandingkan ${hadith}; (Sahih) 736.`, `${hadith}; (Sahih) 736`, "list"],
       [`Bandingkan ${hadith}, [no. 736].`, `${hadith}, [no. 736]`, "list"],
     ] as const;
@@ -331,6 +334,9 @@ describe("citationReferencesIn", () => {
       " <",
       " <https://example.com/5>",
       " <Sahih",
+      " “< 736”",
+      " “<736”",
+      " “<Sahih”",
     ]) {
       expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
         references: [reference],

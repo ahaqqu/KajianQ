@@ -81,7 +81,7 @@ const ADDRESS = /^\p{Nd}(?::\p{Nd}+)?[\p{L}\p{Nd}]*/u;
  * and its inner brackets never balance; `<` opens an angle group only before a signal. */
 const TAIL_SIGNAL = /([-‐‑‒–—―−/]\s*[\p{N}])|[\p{N}#]|\b(?:no|nomor|hr|qs)\b/iu;
 const QUOTE_SIGNAL =
-  /(?:#|\b(?:no|nomor)\b\.?)\s*[\p{N}]|[([{（]\s*[\p{N}]|[\p{N}]+:[\p{N}]+|\b(?:hr|qs)\b\.?/iu;
+  /(?:#|\b(?:no|nomor)\b\.?)\s*[\p{N}]|[([{（]\s*[\p{N}]|<[\p{N}][^>]*>|[\p{N}]+:[\p{N}]+|\b(?:hr|qs)\b\.?/iu;
 const DECORATION = /^(?:\s+|:+\s*[\p{Nd}\p{No}]+|[\p{No}\p{Cf}*_`)\]}»”’"'<>）]+)/u;
 const BRACKETS = "()[]{}（）";
 const QUOTE_CLOSERS: Readonly<Record<string, string>> = { "“": "”", "‘": "’", '"': '"' };
