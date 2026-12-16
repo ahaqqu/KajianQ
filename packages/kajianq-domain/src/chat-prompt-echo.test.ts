@@ -127,6 +127,11 @@ describe("the system-prompt echo guard", () => {
     expect(echoesSystemPrompt(footnoted, PROMPTS)).toBe(true);
   });
 
+  it("reads a rule-body echo placed inside a footnote definition", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 4);
+    expect(echoesSystemPrompt(`[^1]: ${rule}`, PROMPTS)).toBe(true);
+  });
+
   it.each([
     ["an em dash normalized to a hyphen", (body: string) => body.replaceAll("—", "-")],
     ["a comma removed", (body: string) => body.replaceAll(",", "")],

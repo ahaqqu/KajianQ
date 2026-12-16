@@ -62,15 +62,18 @@ function decodeHtmlEntities(text: string): string {
   );
 }
 
+const REFERENCE_DEFINITION = /^[ \t]{0,3}\[(?!\^)[^\]\n]+\]:[ \t]*\S/;
+
 /**
- * Remove link-reference and footnote-definition lines, which Markdown renders
- * out of the text: the label and its destination or note are not visible
- * answer text.
+ * Remove link-reference definition lines, which Markdown renders out of the
+ * text: the label and its destination are not visible answer text. Footnote
+ * definition lines stay, because their note is rendered content; the
+ * `[^label]` syntax is dropped by `stripFootnoteMarkers`.
  */
-function stripDefinitionLines(text: string): string {
+function stripReferenceDefinitionLines(text: string): string {
   return text
     .split("\n")
-    .filter((line) => !/^[ \t]{0,3}\[(?:\^)?[^\]\n]+\]:[ \t]*\S/.test(line))
+    .filter((line) => !REFERENCE_DEFINITION.test(line))
     .join("\n");
 }
 
@@ -118,7 +121,7 @@ function stripLinkDestinations(text: string): string {
  * the comparison as extra characters.
  */
 function stripReferenceLinkLabels(text: string): string {
-  return text.replace(/\[([^\[\]\n]*)\]\[[^\[\]\n]*\]/g, "$1");
+  return text.replace(/\[([^[\]\n]*)\]\[[^[\]\n]*\]/g, "$1");
 }
 
 /**
@@ -131,14 +134,15 @@ function stripHtmlTags(text: string): string {
 
 /**
  * The text a reader sees: entities decoded, non-rendered Markdown/HTML markup
- * removed, visible labels and inner text kept. Reference and footnote labels
- * are hidden by their renderers, so their letters must not join a rule body.
+ * removed, visible labels and inner text kept. Reference labels and footnote
+ * markers are hidden by their renderers, so their letters must not join a rule
+ * body; footnote note text stays because it is rendered content.
  */
 function visibleText(text: string): string {
   let out = decodeHtmlEntities(text.normalize("NFKC")).normalize("NFKC");
-  out = stripDefinitionLines(out);
+  out = stripReferenceDefinitionLines(out);
   out = stripHtmlTags(out);
-  out = stripDefinitionLines(out);
+  out = stripReferenceDefinitionLines(out);
   out = stripFootnoteMarkers(out);
   out = stripLinkDestinations(out);
   out = stripReferenceLinkLabels(out);
@@ -147,14 +151,14 @@ function visibleText(text: string): string {
 
 /**
  * Fold a text to the letters and digits a reader sees: Unicode normalized,
- * case-folded, with Markdown/HTML markup that never renders as text removed
- * (link destinations and reference labels/definitions, HTML tags and entities,
- * footnote markers and definitions), and punctuation, symbols and layout
- * dropped. A rule body echoed with inline emphasis, normalized dashes, quotes
- * or commas, or re-wrapped lines then compares as the same run of characters.
- * The fold is compared whole-body, so a fragment of a rule body is not an echo
- * and the canonical refusal sentence alone, which is shorter than any rule
- * body, is not one either.
+ * case-folded, with non-rendered Markdown/HTML markup removed (link
+ * destinations and reference labels/definitions, HTML tags and entities,
+ * footnote markers) and punctuation, symbols and layout dropped. Footnote note
+ * text is kept because it renders as content. A rule body echoed with inline
+ * emphasis, normalized dashes, quotes or commas, or re-wrapped lines then
+ * compares as the same run of characters. The fold is compared whole-body, so
+ * a fragment of a rule body is not an echo and the canonical refusal sentence
+ * alone, which is shorter than any rule body, is not one either.
  */
 function folded(text: string): string {
   return visibleText(text)
