@@ -194,6 +194,7 @@ export function createChatCompletionsProvider(opts: ChatCompletionsOptions): Pro
         );
       }
       const text = json.choices?.[0]?.message?.content ?? json.choices?.[0]?.text ?? "";
+      const finishReason = json.choices?.[0]?.finish_reason;
       const isMetered = isGenerationMetered(json.usage ?? {});
       // Where the vendor reports no usage, estimate from chars and mark the
       // record estimated (ADR-0022) — a trace must never present an estimate
@@ -204,6 +205,7 @@ export function createChatCompletionsProvider(opts: ChatCompletionsOptions): Pro
       const tokensOut = isMetered ? json.usage!.completion_tokens! : 0;
       return {
         text,
+        ...(typeof finishReason === "string" ? { finishReason } : {}),
         cost: computeCost(
           modelId,
           model.priceMicroUsdPerMTok,

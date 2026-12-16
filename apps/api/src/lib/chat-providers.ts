@@ -29,8 +29,9 @@ export const CHAT_SERVING_ROLES = [
 /**
  * The reviewer is the final gate of an interactive request: a transport or
  * server failure refuses the draft text instead of retrying the request timeout
- * for another full wait. Rate-limit retries stay (they return immediately and
- * back off briefly); a transport outage gets one attempt.
+ * for another full wait. The call is wired to one candidate whatever the role's
+ * assigned chain length, so the total wait cannot multiply with candidates;
+ * rate-limit retries stay (they return immediately and back off briefly).
  */
 export const REVIEWER_RETRY_SCHEDULE = perKindRetrySchedule("500 millis", "50 millis", {
   faultRetries: 0,
@@ -102,6 +103,7 @@ export function createProvidersFromEnv(
   const reviewerRole = resolveRole(config, "reviewer", {
     env,
     retrySchedule: REVIEWER_RETRY_SCHEDULE,
+    maxCandidates: 1,
   });
   for (const key of reviewerRole.missingKeys) missing.add(key);
   // The pre-gate is active exactly when its key is bound: an absent key is reported for

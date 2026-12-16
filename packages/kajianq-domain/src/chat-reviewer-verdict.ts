@@ -1,8 +1,10 @@
 import { Effect } from "effect";
 import {
   ProviderError,
+  recordFailedAttemptCosts,
   type AssembledContext,
   type Draft,
+  type ProviderErrorKind,
   type RunContextService,
 } from "@app/rag-core";
 import { applyProductRules } from "./chat-postprocess";
@@ -36,6 +38,8 @@ export type ReviewerVerdict = {
   verdict: "pass" | "fail";
   /** True when no explicit `pass`/`fail` signal could be read from the reply. */
   parseFailed: boolean;
+  /** True when the provider cut the reply at its output cap; the stage refuses it. */
+  truncated?: boolean;
 };
 
 export function parseReviewerVerdict(text: string): ReviewerVerdict {
@@ -58,11 +62,68 @@ export function parseReviewerVerdict(text: string): ReviewerVerdict {
 
 /**
  * The reviewer's completion budget: the reply is one JSON verdict with its
- * reason, so a cap bounds a runaway or long-reason verdict and keeps the call
- * inside the provider's request timeout. A reply cut at the cap still carries
- * its explicit `verdict` signal for the parser.
+ * reason, so a cap bounds a runaway completion. The cap sits above the
+ * legitimate verdict sizes the product has observed; a reply the provider cuts
+ * at it is recognized by its finish reason and refused as unreadable, never
+ * recorded as the reviewer's complete verdict.
  */
-export const REVIEWER_MAX_OUTPUT_TOKENS = 4096;
+export const REVIEWER_MAX_OUTPUT_TOKENS = 16_384;
+
+/** The reviewer call's failure, as the ops sink and the refusal reason read it. */
+export type ReviewerProviderFailure = {
+  kind: ProviderErrorKind | "unknown";
+  message: string;
+};
+
+/** Cap the provider detail carried into the trace so vendor text cannot bloat a refusal reason. */
+const FAILURE_DETAIL_MAX_CHARS = 300;
+
+function boundedMessage(message: string): string {
+  return message.length > FAILURE_DETAIL_MAX_CHARS
+    ? `${message.slice(0, FAILURE_DETAIL_MAX_CHARS)}…`
+    : message;
+}
+
+/** Read a failed reviewer call's typed kind and bounded message from its cause. */
+export function describeReviewerFailure(cause: unknown): ReviewerProviderFailure {
+  if (cause instanceof ProviderError) {
+    return { kind: cause.kind, message: boundedMessage(cause.message) };
+  }
+  return {
+    kind: "unknown",
+    message: boundedMessage(cause instanceof Error ? cause.message : String(cause)),
+  };
+}
+
+/** The provider's finish reasons that mean the completion was cut at its output cap. */
+function isTruncatedFinish(reason: string | undefined): boolean {
+  return reason === "length" || reason === "max_tokens";
+}
+
+/**
+ * Decorate the reviewer seam so a failed call reaches the ops sink before the
+ * stage turns it into the product refusal. A throwing reporter is swallowed:
+ * ops reporting must never mask the provider's own failure.
+ */
+export function withReviewerFailureReport(
+  provider: ReviewerLlmSeam,
+  report: (failure: ReviewerProviderFailure) => void,
+): ReviewerLlmSeam {
+  return {
+    generate: (spec) =>
+      provider.generate(spec).pipe(
+        Effect.tapError((cause: unknown) =>
+          Effect.sync(() => {
+            try {
+              report(describeReviewerFailure(cause));
+            } catch {
+              // The reporter is side-channel: the call's own failure still propagates.
+            }
+          }),
+        ),
+      ),
+  };
+}
 
 /** What one paid reviewer call earned: a parsed verdict, or a call that failed. */
 export type PaidReviewResult =
@@ -101,15 +162,15 @@ export function runPaidReview(
       },
     );
     if (!outcome.ok) {
-      recordFailedReviewAttempts(run, outcome.cause);
+      recordFailedAttemptCosts(run, "reviewer", outcome.cause);
+      const failure = describeReviewerFailure(outcome.cause);
       return {
         kind: "failed" as const,
-        reason: `reviewer: the review call failed${
-          outcome.cause instanceof ProviderError ? ` (${outcome.cause.kind})` : ""
-        }`,
+        reason: `reviewer: the review call failed (${failure.kind}): ${failure.message}`,
       };
     }
     const reply = outcome.reply;
+    const truncated = isTruncatedFinish(reply.finishReason);
     run.record({
       stage: "reviewer",
       kind: "llm_call",
@@ -122,9 +183,8 @@ export function runPaidReview(
       stage: "reviewer",
       kind: "review",
       detail: {
-        // The reviewer's COMPLETE reply, never a truncated prefix: an operator
-        // needs the whole rejection reason to judge whether a refusal was
-        // correct.
+        // The reviewer's reply. A provider-cut reply is marked `truncated` and
+        // the stage refuses it: a prefix is never recorded as the complete reply.
         verdict: reply.text,
         // The deterministic gate's pass case is provenance too.
         grounded: [...grounded],
@@ -132,31 +192,15 @@ export function runPaidReview(
         // harness) can tell "reviewer passed" from "reviewer output was
         // unusable" without reading the raw text.
         ...(parsed.parseFailed ? { verdictParseFailed: true } : {}),
+        ...(truncated ? { truncated: true } : {}),
       },
       at: run.now(),
     });
-    return { kind: "verdict" as const, verdict: parsed };
+    return {
+      kind: "verdict" as const,
+      verdict: { ...parsed, ...(truncated ? { truncated: true } : {}) },
+    };
   });
-}
-
-/**
- * Record the failed reviewer attempts' estimated spend on the trace, under the
- * runner's label for a vendor-reaching failure (traceability rule 4).
- */
-function recordFailedReviewAttempts(
-  run: Pick<RunContextService, "now" | "record">,
-  cause: unknown,
-): void {
-  if (!(cause instanceof ProviderError)) return;
-  for (const cost of cause.attemptCosts ?? []) {
-    run.record({
-      stage: "reviewer",
-      kind: "llm_call",
-      detail: { purpose: "failed-attempt" },
-      cost,
-      at: run.now(),
-    });
-  }
 }
 
 /**

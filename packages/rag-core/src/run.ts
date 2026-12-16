@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { parseTrace, type ChunkRef, type Trace, type TraceEvent } from "@app/contracts";
+import { parseTrace, type Stage, type ChunkRef, type Trace, type TraceEvent } from "@app/contracts";
 import { RunContext, type RunConfig, type RunContextService } from "./context";
 
 export type { RunConfig };
@@ -184,7 +184,7 @@ export const runPipeline = <TFilters extends Record<string, unknown> = DefaultFi
     // run's trace sink before the failure propagates (AGENTS.md rule 4).
     Effect.tapError((err) =>
       Effect.sync(() => {
-        recordFailedAttemptCosts(err, run);
+        if (err.stage !== "pipeline") recordFailedAttemptCosts(run, err.stage, err.cause);
       }),
     ),
     Effect.provideService(RunContext, run),
@@ -247,15 +247,20 @@ function assembleTrace(
 /**
  * Record the failed attempts' estimated spend (the `ProviderError`'s
  * `attemptCosts`) as `llm_call` events in the run's trace sink, in the order
- * the attempts happened. Nothing records for a runner-level failure (no
- * stage, no vendor contact) or an error without a `ProviderError` cause.
+ * the attempts happened, under `stage`. Nothing records for an error without a
+ * `ProviderError` cause or without failed-attempt costs. The runner, the
+ * generator and the reviewer share this one conversion so a vendor-reaching
+ * attempt never vanishes from the cost trail (traceability rule 4).
  */
-function recordFailedAttemptCosts(err: StageError, run: RunContextService): void {
-  if (err.stage === "pipeline") return;
-  const provider = err.cause instanceof ProviderError ? err.cause : undefined;
-  for (const cost of provider?.attemptCosts ?? []) {
+export function recordFailedAttemptCosts(
+  run: Pick<RunContextService, "now" | "record">,
+  stage: Stage,
+  cause: unknown,
+): void {
+  if (!(cause instanceof ProviderError)) return;
+  for (const cost of cause.attemptCosts ?? []) {
     run.record({
-      stage: err.stage,
+      stage,
       kind: "llm_call",
       detail: { purpose: "failed-attempt" },
       cost,

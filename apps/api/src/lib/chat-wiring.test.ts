@@ -1,18 +1,23 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   CALLER_PRIORITY_K,
   CHAIN_EVIDENCE_TRACE_LIMIT,
   parseDecisionBenchRun,
 } from "@app/contracts";
+import { createLogger } from "@app/infra";
+import { ProviderError, type ProviderErrorKind } from "@app/rag-core";
 import { decisionBenchRunPin, runStoreEffect } from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import { runFail } from "@app/rag-core/testing";
 import {
   authGuard,
   buildChatWiring,
+  buildChatWiringForStore,
   buildStoreWiring,
   ChatConfigError,
   createProvidersFromEnv,
@@ -22,6 +27,7 @@ import {
   parseNeighbourCap,
   parseNeighbourRadius,
   parseScopeExpansionCap,
+  REVIEWER_RETRY_SCHEDULE,
   sseFrame,
   storeBridge,
   wiringOr503,
@@ -479,6 +485,93 @@ describe("the reviewer role's transport budget", () => {
     );
     expect(err.kind).toBe("exhausted");
     expect(calls).toBe(1);
+  });
+
+  it("wires only the first keyed candidate even when the reviewer chain names more", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls += 1;
+        throw new TypeError("network down");
+      }),
+    );
+    const { loadProviderConfig } = await awaitImportConfig();
+    const config = loadProviderConfig();
+    const reviewer = config.roles.reviewer;
+    if (reviewer === undefined) throw new Error("test setup: reviewer role must exist");
+    const widened = {
+      ...config,
+      roles: {
+        ...config.roles,
+        reviewer: {
+          ...reviewer,
+          chain: ["ollama-cloud:glm-5.3-flash", "ollama-cloud:deepseek-v4.1-flash"],
+        },
+      },
+    };
+    const providers = createProvidersFromEnv({ OLLAMA_API_KEY: "sk-ollama" }, widened);
+    if (providers.reviewer === null) throw new Error("test setup: reviewer must be wired");
+    await runFail(
+      providers.reviewer.generate({
+        turns: [{ role: "user", content: "hi" }],
+        personalData: true,
+      }),
+    );
+    expect(calls).toBe(1);
+  });
+
+  it("keeps the reviewer's rate-limit retries and stops fault retries at one attempt", async () => {
+    const attemptsFor = async (kind: ProviderErrorKind) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          let calls = 0;
+          const call = Effect.suspend(() => {
+            calls += 1;
+            return Effect.fail(new ProviderError({ kind, message: "stub" }));
+          });
+          const fiber = yield* Effect.forkChild(
+            Effect.exit(Effect.retry(call, { schedule: REVIEWER_RETRY_SCHEDULE })),
+          );
+          for (let i = 0; i < 4; i++) yield* TestClock.adjust("1 second");
+          yield* Fiber.join(fiber);
+          return calls;
+        }).pipe(Effect.provide(TestClock.layer())),
+      );
+
+    expect(await attemptsFor("rate_limited")).toBe(3);
+    expect(await attemptsFor("transport")).toBe(1);
+  });
+
+  it("logs a reviewer provider failure through the serving request logger", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network down");
+      }),
+    );
+    const lines: string[] = [];
+    const logger = createLogger({ service: "api" }, (line) => lines.push(line));
+    const store = createMemoryRagStore();
+    const wiring = await buildChatWiringForStore(
+      { OLLAMA_API_KEY: "sk-ollama", GOOGLE_EMBEDDING_API_KEY: "sk-google" },
+      store,
+      logger,
+    );
+    if (wiring.pipeline.reviewerProvider === null) {
+      throw new Error("test setup: reviewer must be wired");
+    }
+    await runFail(
+      wiring.pipeline.reviewerProvider.generate({
+        turns: [{ role: "user", content: "hi" }],
+        personalData: true,
+      }),
+    );
+    const entry = lines
+      .map((line) => JSON.parse(line) as { msg: string; kind?: string; error?: string })
+      .find((line) => line.msg === "chat.reviewer_provider_failure");
+    expect(entry?.kind).toBe("exhausted");
+    expect(entry?.error).toContain("all candidates failed");
   });
 });
 

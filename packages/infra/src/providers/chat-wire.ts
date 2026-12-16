@@ -40,7 +40,12 @@ export interface ChatRequest {
 
 /** Wire-level chat-completions response (the fields we consume). */
 export interface ChatResponse {
-  choices?: { message?: { content?: string }; text?: string }[];
+  choices?: {
+    message?: { content?: string };
+    text?: string;
+    /** Why the completion ended; `length` means the output cap cut it. */
+    finish_reason?: string;
+  }[];
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;

@@ -155,5 +155,5 @@ export type ReviewerLlmSeam = {
     personalData: true;
     /** Opaque per-model request settings (the reviewer's output cap rides here). */
     options?: Record<string, unknown>;
-  }): Effect.Effect<{ text: string; cost: CostRecord }, unknown>;
+  }): Effect.Effect<{ text: string; cost: CostRecord; finishReason?: string }, unknown>;
 };

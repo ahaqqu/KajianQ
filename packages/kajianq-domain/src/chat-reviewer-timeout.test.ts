@@ -6,6 +6,7 @@ import {
   createKajianQReviewer,
   refusalTextFor,
   REVIEWER_MAX_OUTPUT_TOKENS,
+  withReviewerFailureReport,
   type KajianQReviewerDeps,
   type ReviewerProvider,
 } from "./chat-reviewer";
@@ -13,16 +14,23 @@ import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
 /**
- * The reviewer is the final gate of an interactive answer. Its call must finish
- * inside the provider's request timeout on a long draft (the verdict completion
- * is capped), and a call that fails must be the product's reviewer refusal
+ * The reviewer is the final gate of an interactive answer. A legitimate verdict
+ * can be long: the completion cap sits above the largest reply the product has
+ * observed, and a reply the provider cuts is refused rather than read as the
+ * complete review. A call that fails must be the product's reviewer refusal
  * within one attempt instead of a stage failure that leaves the user with no
  * answer and no refusal.
  */
 
 const CITATION_POSITIONS = 45;
+/** A generator draft at the low end of the long-draft sizes the reviewer sees. */
+const LONG_DRAFT_MIN_TOKENS = 2_795;
+/** The largest legitimate reviewer reply measured against the cap. */
+const LARGEST_LEGIT_REVIEWER_REPLY_TOKENS = 10_024;
 const FILLER =
   "Dialah yang mengurus segala urusan, tidak mengantuk dan tidak tidur, dan kepada-Nya segala sesuatu bergantung.";
+const FILLER_SECOND =
+  "Dia mengetahui apa yang di hadapan mereka dan apa yang di belakang mereka, dan mereka tidak mengetahui sesuatu apa pun tentang ilmu-Nya melainkan apa yang Dia kehendaki.";
 
 const cost = (modelId: string, microUsd: number): CostRecord => ({
   modelId,
@@ -46,8 +54,17 @@ const context = (chunks: readonly Chunk[] = CHUNKS): AssembledContext<KajianQFil
 function longDraft(): string {
   return Array.from(
     { length: CITATION_POSITIONS },
-    (_, index) => `Butir ${index + 1}: Allah Mahahidup dan qayyum, dalam [QS. 2:255]. ${FILLER}`,
+    (_, index) =>
+      `Butir ${index + 1}: Allah Mahahidup dan qayyum, dalam [QS. 2:255]. ${FILLER} ${FILLER_SECOND}`,
   ).join("\n\n");
+}
+
+/** A reviewer reply whose reason is as large as the largest legitimate verdict. */
+function largestLegitReply(): string {
+  return JSON.stringify({
+    verdict: "pass",
+    reason: "Setiap klaim jawaban didukung oleh bukti yang dikutip. ".repeat(800),
+  });
 }
 
 type ReviewSpec = Parameters<ReviewerProvider["generate"]>[0];
@@ -55,6 +72,7 @@ type ReviewSpec = Parameters<ReviewerProvider["generate"]>[0];
 function capturingReviewer(
   reply = '{"verdict": "pass", "reason": "grounded"}',
   microUsd = 7,
+  finishReason?: string,
 ): { provider: ReviewerProvider; specs: ReviewSpec[] } {
   const specs: ReviewSpec[] = [];
   return {
@@ -62,7 +80,11 @@ function capturingReviewer(
     provider: {
       generate: (spec) => {
         specs.push(spec);
-        return Effect.succeed({ text: reply, cost: cost("stub-reviewer", microUsd) });
+        return Effect.succeed({
+          text: reply,
+          cost: cost("stub-reviewer", microUsd),
+          ...(finishReason !== undefined ? { finishReason } : {}),
+        });
       },
     },
   };
@@ -90,14 +112,19 @@ const refusalEvents = (events: readonly TraceEvent[]) =>
   );
 
 describe("the reviewer call on a long draft", () => {
-  it("pins a bounded completion cap", () => {
-    expect(REVIEWER_MAX_OUTPUT_TOKENS).toBe(4096);
+  it("caps the completion with headroom above the largest legitimate reply", () => {
+    const reply = largestLegitReply();
+    const replyTokens = Math.ceil(reply.length / 4);
+    expect(replyTokens).toBeGreaterThanOrEqual(LARGEST_LEGIT_REVIEWER_REPLY_TOKENS);
+    expect(REVIEWER_MAX_OUTPUT_TOKENS).toBeGreaterThan(replyTokens);
   });
 
-  it("reviews the long draft under the cap and delivers the answer it passes", async () => {
+  it("reviews a long draft, records a real-size verdict whole and delivers the answer it passes", async () => {
     const draft = longDraft();
+    expect(Math.ceil(draft.length / 4)).toBeGreaterThanOrEqual(LONG_DRAFT_MIN_TOKENS);
     expect(draft.split("[QS. 2:255]")).toHaveLength(CITATION_POSITIONS + 1);
-    const reviewer = capturingReviewer();
+    const reply = largestLegitReply();
+    const reviewer = capturingReviewer(reply, 7, "stop");
 
     const { text, events } = await review({ provider: reviewer.provider }, draft);
 
@@ -108,10 +135,32 @@ describe("the reviewer call on a long draft", () => {
     expect(text.startsWith(draft)).toBe(true);
     expect(refusalEvents(events)).toHaveLength(0);
     const reviewEvent = events.find((event) => event.kind === "review");
+    expect(reviewEvent?.kind === "review" ? reviewEvent.detail.verdict : undefined).toBe(reply);
+    expect(
+      reviewEvent?.kind === "review" ? reviewEvent.detail.truncated : undefined,
+    ).toBeUndefined();
     expect(reviewEvent?.kind === "review" ? reviewEvent.detail.grounded : undefined).toContain(
       "QS. 2:255",
     );
     expect(events.some((event) => event.kind === "product_rules")).toBe(true);
+  });
+
+  it("refuses a reply the provider cut at the cap instead of recording it as complete", async () => {
+    const prefix = '{"verdict": "pass", "reason": "grounded in the evidence';
+    const reviewer = capturingReviewer(prefix, 7, "length");
+
+    const { text, events } = await review({ provider: reviewer.provider }, longDraft());
+
+    expect(text).toBe(refusalTextFor("id", "reviewer"));
+    expect(text).not.toContain("Allah Mahahidup");
+    const refusals = refusalEvents(events);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.detail?.trigger).toBe("reviewer_fail");
+    expect(refusals[0]?.reason).toContain("truncated");
+    const reviewEvent = events.find((event) => event.kind === "review");
+    expect(reviewEvent?.kind === "review" ? reviewEvent.detail.truncated : undefined).toBe(true);
+    expect(reviewEvent?.kind === "review" ? reviewEvent.detail.verdict : undefined).toBe(prefix);
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
   });
 
   it("refuses the long draft with the reviewer copy when the call fails, and keeps its failed spend", async () => {
@@ -136,6 +185,7 @@ describe("the reviewer call on a long draft", () => {
     expect(refusals).toHaveLength(1);
     expect(refusals[0]?.detail?.trigger).toBe("reviewer_fail");
     expect(refusals[0]?.reason).toContain("the review call failed (exhausted)");
+    expect(refusals[0]?.reason).toContain("all candidates failed");
     // A failed call produced no reply: no review event, so no verdict-parse
     // flag is invented for it, and none of the paid rules ran.
     expect(events.some((event) => event.kind === "review")).toBe(false);
@@ -144,6 +194,50 @@ describe("the reviewer call on a long draft", () => {
     expect(failedAttempts).toHaveLength(1);
     expect(failedAttempts[0]?.detail?.purpose).toBe("failed-attempt");
     expect(failedAttempts[0]?.cost?.costMicroUsd).toBe(9);
+  });
+
+  it("keeps the provider kind and a bounded message in the refusal reason", async () => {
+    const provider: ReviewerProvider = {
+      generate: () =>
+        Effect.fail(
+          new ProviderError({ kind: "bad_request", message: `HTTP 401: ${"x".repeat(400)}` }),
+        ),
+    };
+
+    const { text, events } = await review({ provider }, "Jawaban dengan QS. 2:255.");
+
+    expect(text).toBe(refusalTextFor("id", "reviewer"));
+    const reason = refusalEvents(events)[0]?.reason ?? "";
+    expect(reason).toContain("the review call failed (bad_request)");
+    expect(reason).toContain("HTTP 401");
+    expect(reason).not.toContain("x".repeat(400));
+    expect(reason.length).toBeLessThan(400);
+  });
+
+  it("reports a failed reviewer call to the ops sink without masking the provider failure", async () => {
+    const failures: unknown[] = [];
+    const provider = withReviewerFailureReport(
+      {
+        generate: () =>
+          Effect.fail(new ProviderError({ kind: "bad_request", message: "HTTP 401: bad key" })),
+      },
+      (failure) => failures.push(failure),
+    );
+
+    const { text, events } = await review({ provider }, "Jawaban dengan QS. 2:255.");
+
+    expect(failures).toEqual([{ kind: "bad_request", message: "HTTP 401: bad key" }]);
+    expect(text).toBe(refusalTextFor("id", "reviewer"));
+    expect(refusalEvents(events)[0]?.reason).toContain("HTTP 401: bad key");
+
+    const throwing = withReviewerFailureReport(
+      { generate: () => Effect.fail(new ProviderError({ kind: "transport", message: "cut" })) },
+      () => {
+        throw new Error("logger down");
+      },
+    );
+    const second = await review({ provider: throwing }, "Jawaban dengan QS. 2:255.");
+    expect(second.text).toBe(refusalTextFor("id", "reviewer"));
   });
 });
 

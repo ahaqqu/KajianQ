@@ -119,6 +119,8 @@ export { REVIEWER_SYSTEM_PROMPT, buildReviewMessages } from "./chat-reviewer-pro
 export {
   parseReviewerVerdict,
   REVIEWER_MAX_OUTPUT_TOKENS,
+  withReviewerFailureReport,
+  type ReviewerProviderFailure,
   type ReviewerVerdict,
 } from "./chat-reviewer-verdict";
 
@@ -209,6 +211,16 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
             return { text: refusal("reviewer") };
           }
           const verdict = reviewed.verdict;
+          // A completion the provider cut at its output cap is not a readable
+          // verdict: fail closed instead of reading the prefix as the review.
+          if (verdict.truncated === true) {
+            recordRefusal(
+              run,
+              "reviewer_fail",
+              "reviewer: the reply was truncated at the completion cap",
+            );
+            return { text: refusal("reviewer") };
+          }
           // Fail closed: a fail or an unreadable verdict refuses the draft text.
           if (verdict.verdict === "fail" || verdict.parseFailed) {
             recordRefusal(

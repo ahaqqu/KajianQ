@@ -1,4 +1,9 @@
-import { runStoreEffect, type StoreBridge } from "@app/kajianq-domain";
+import {
+  runStoreEffect,
+  withReviewerFailureReport,
+  type StoreBridge,
+  type ReviewerProviderFailure,
+} from "@app/kajianq-domain";
 import { loadProviderConfig, type ProviderConfig, type RagStore } from "@app/infra";
 import {
   ChatConfigError,
@@ -70,6 +75,9 @@ export type ChatWiringOptions = {
   /** Reuse a store the caller already built (the request path reads the assignment
    * through it before wiring). Defaults to one built from `env`. */
   store?: RagStore;
+  /** Ops sink for a failed reviewer provider call; the stage still turns the
+   * failure into the product refusal, so this only keeps it visible in logs. */
+  onReviewerProviderFailure?: (failure: ReviewerProviderFailure) => void;
 };
 
 export function buildChatWiring(
@@ -89,6 +97,10 @@ export function buildChatWiring(
     );
   }
   const store = opts.store ?? createRagStoreFromEnv(env);
+  const reviewerProvider =
+    opts.onReviewerProviderFailure === undefined
+      ? providers.reviewer
+      : withReviewerFailureReport(providers.reviewer, opts.onReviewerProviderFailure);
   // Every retriever knob, stated at once: `undefined` is the retriever's own default, so a
   // box that binds none of them behaves as it always did, while `0` is a real value (it
   // disables its arm) and a negative or malformed value never reaches the deps — the
@@ -110,7 +122,7 @@ export function buildChatWiring(
     pipeline: pipelineBag({
       routerProvider: providers.router,
       generatorProvider: providers.generator,
-      reviewerProvider: providers.reviewer,
+      reviewerProvider,
       reviewerDecider: providers.decider,
       // One serving role, two adoptions: the retrieval rerank consumes the same
       // keyed decider as the reviewer pre-gate (ADR-0042).

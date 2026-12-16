@@ -61,6 +61,13 @@ export type PromptSpec = {
 export type GenerationResult = {
   text: string;
   cost: CostRecord;
+  /**
+   * The provider's stop reason when it reports one (the chat-completions wire's
+   * `finish_reason`, e.g. `length` when the completion was cut at an output
+   * cap); absent when the adapter cannot see one. Callers that must not treat a
+   * cut reply as complete read this.
+   */
+  finishReason?: string;
 };
 
 /**

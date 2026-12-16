@@ -32,7 +32,7 @@ export {
   type Provider,
   type StreamHandle,
 } from "./provider";
-export { runPipeline, type PipelineStages, type RunOptions } from "./run";
+export { runPipeline, recordFailedAttemptCosts, type PipelineStages, type RunOptions } from "./run";
 export { RERANK_PURPOSE, createRerankedRetriever, type RerankOptions } from "./rerank";
 export {
   type ChoiceAnswer,

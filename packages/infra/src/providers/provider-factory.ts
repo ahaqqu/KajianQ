@@ -10,7 +10,7 @@ import {
   type StreamHandle,
 } from "@app/rag-core";
 import { defaultRetrySchedule } from "./retry-schedule";
-import { resolveChain, type ProviderConfig } from "./provider-config";
+import { ProviderConfigError, resolveChain, type ProviderConfig } from "./provider-config";
 import {
   createChatCompletionsProvider,
   isRetryable,
@@ -39,6 +39,8 @@ export type ResolveOptions = {
   timeoutMs?: number;
   /** Per-kind backoff schedule; defaults to `defaultRetrySchedule`. */
   retrySchedule?: Schedule.Schedule<unknown, ProviderError>;
+  /** Cap how many keyed candidates the role is wired with (in chain order); unset = all. */
+  maxCandidates?: number;
 };
 
 /** Build the concrete adapter for one parsed candidate. */
@@ -127,15 +129,12 @@ class FallbackProvider implements Provider {
    * candidate; anything else fails immediately. An exhausted chain fails
    * with a typed `ProviderError` listing the candidates attempted.
    *
-   * Cost trail (C2, traceability rule 4): every attempt that reached the
-   * vendor carries its CostRecord on the failing `ProviderError`
-   * (`attemptCosts`). Retries and fallbacks accumulate, so the error the
-   * caller finally sees lists each vendor-reaching failed attempt in order —
-   * a failed call may never drop spend from the cost trail. (Successes
-   * carry only the winning attempt's cost today; spend from attempts that
-   * failed before a later candidate succeeded is surfaced in the trace via
-   * the failed-attempt records of any subsequent failure, and recording it
-   * on the success path needs a contracts change — flagged for follow-up.)
+   * Cost trail (C2): every attempt that reached the vendor carries its
+   * CostRecord on the failing `ProviderError` (`attemptCosts`), accumulated
+   * across retries and fallbacks, so a failed call may never drop spend from
+   * the cost trail. (A success carries only the winning attempt's cost;
+   * earlier failed attempts surface only through a later failure — a
+   * contracts change would be needed to trace them on success.)
    */
   private withFallback<A>(
     op: (p: Provider) => Effect.Effect<A, ProviderError>,
@@ -265,6 +264,14 @@ export function resolveRole(
   role: string,
   opts: ResolveOptions,
 ): ResolvedRole {
+  if (
+    opts.maxCandidates !== undefined &&
+    (!Number.isInteger(opts.maxCandidates) || opts.maxCandidates < 1)
+  ) {
+    throw new ProviderConfigError(
+      `provider config: maxCandidates must be a positive integer, got ${opts.maxCandidates}`,
+    );
+  }
   const candidates = resolveChain(config, role);
   const wired: WiredCandidate[] = [];
   const missingKeys: string[] = [];
@@ -282,6 +289,7 @@ export function resolveRole(
       provider: buildCandidate(candidate, opts),
       personalDataAllowed: candidate.vendorConfig.personalDataAllowed,
     });
+    if (opts.maxCandidates !== undefined && wired.length >= opts.maxCandidates) break;
   }
   return {
     provider: new FallbackProvider(config, role, wired, missingKeys, opts.retrySchedule),

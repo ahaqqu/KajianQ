@@ -80,7 +80,7 @@ export const chatRoutes = newRouter().post("/v1/chat", CHAT_OPENAPI_DESCRIPTION,
   let wiring: ChatWiring;
   {
     const resolved = await wiringOr503Async(
-      () => buildChatWiringForStore(env, store),
+      () => buildChatWiringForStore(env, store, logger),
       logger,
       "chat_not_configured",
     );

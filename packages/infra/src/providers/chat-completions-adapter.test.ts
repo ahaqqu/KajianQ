@@ -73,6 +73,19 @@ describe("chat-completions adapter", () => {
     expect(result.cost.estimated).toBe(true);
   });
 
+  it("carries the wire finish_reason on the generation result", async () => {
+    const fetchImpl: FetchLike = async () =>
+      jsonResponse({
+        choices: [{ message: { content: "cut" }, finish_reason: "length" }],
+        usage: { prompt_tokens: 2, completion_tokens: 3 },
+      });
+    const provider = makeProvider("m-chat", fetchImpl);
+    const result = await Effect.runPromise(
+      provider.generate({ turns: [{ role: "user", content: "hi" }] }),
+    );
+    expect(result.finishReason).toBe("length");
+  });
+
   it("maps HTTP statuses to retryable/non-retryable error kinds", () => {
     expect(errorKindForStatus(429)).toBe("rate_limited");
     expect(errorKindForStatus(500)).toBe("server");

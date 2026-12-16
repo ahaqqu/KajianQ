@@ -142,6 +142,8 @@ export {
   buildReviewMessages,
   REVIEWER_SYSTEM_PROMPT,
   parseReviewerVerdict,
+  withReviewerFailureReport,
+  type ReviewerProviderFailure,
   type ReviewerProvider,
   // The `refusal` event's trigger vocabulary, one home for the stage, the
   // route's `traceRefused` and the eval harness.

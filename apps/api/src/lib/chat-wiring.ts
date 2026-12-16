@@ -85,11 +85,24 @@ export async function loadEffectiveProviderConfig(
 export async function buildChatWiringForStore(
   env: Record<string, string | undefined>,
   store: RagStore,
+  logger?: Logger,
 ): Promise<ChatWiring> {
   const config = await loadEffectiveProviderConfig(() =>
     runStoreEffect(store.listModelRoleAssignments()),
   );
-  return buildChatWiring(env, { config, store });
+  return buildChatWiring(env, {
+    config,
+    store,
+    ...(logger !== undefined
+      ? {
+          onReviewerProviderFailure: (failure) =>
+            logger.warn("chat.reviewer_provider_failure", {
+              kind: failure.kind,
+              error: failure.message,
+            }),
+        }
+      : {}),
+  });
 }
 
 /** The entry for a caller that has no store yet: open one, then resolve. The serving
