@@ -275,16 +275,17 @@ function translatedMessage(options: {
 }): ChatSessionMessage {
   const textAr = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ";
   const label = "QS. 2:255";
+  const translation = options.translation ?? null;
   const passage: GroundedPassage = {
     chunk: {
       id: BASE.carrier,
       text: textAr,
-      metadata: withTextLayers({ citation: label }, textAr, null),
+      metadata: withTextLayers({ citation: label }, textAr, translation),
     },
     citation: {
       arabic: textAr,
       machineTranslated: options.machineTranslated,
-      ...(options.translation !== undefined ? { translation: options.translation } : {}),
+      ...(translation !== null ? { translation } : {}),
     },
   };
   const answer = "Ayat [QS. 2:255].";

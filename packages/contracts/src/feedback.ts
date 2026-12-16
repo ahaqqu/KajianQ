@@ -35,10 +35,11 @@ export const FeedbackAnchorTypeSchema = v.picklist([
 export type FeedbackAnchorType = v.InferOutput<typeof FeedbackAnchorTypeSchema>;
 
 /**
- * Why the element fails (CONTEXT.md "Feedback anchor"). Each live reason pairs
- * with exactly one anchor type — the pairing is enforced by the variant list
+ * Why the element fails (CONTEXT.md "Feedback anchor"). Each anchor type pairs
+ * with exactly one reason category — the pairing is enforced by the variant list
  * below, so a malformed combination ("irrelevant_chunk" anchored to a grade
- * badge) cannot even parse, let alone reach the store.
+ * badge) cannot even parse, let alone reach the store. A reason may serve more
+ * than one anchor type: `questionable_grade` covers both `grade` and `chain`.
  *
  * `bad_machine_translation` is the retired category a stored report may carry:
  * the read shapes accept it and the admin queue labels it, while no anchor

@@ -201,6 +201,24 @@ describe("admin feedback queue", () => {
     );
   });
 
+  it("offers the live write categories in the filter, never the retired one", async () => {
+    stubFeedbackApi();
+    await openQueue();
+
+    const select = (await screen.findByTestId(
+      "admin-feedback-filter-category",
+    )) as HTMLSelectElement;
+    expect(
+      [...select.options].map((option) => ({ value: option.value, label: option.textContent })),
+    ).toEqual([
+      { value: "", label: "apa saja" },
+      { value: "wrong_citation", label: "Sitasi salah" },
+      { value: "irrelevant_chunk", label: "Cuplikan tidak relevan" },
+      { value: "bad_translation", label: "Terjemahan buruk" },
+      { value: "questionable_grade", label: "Derajat dipertanyakan" },
+    ]);
+  });
+
   it("labels a report stored under the retired machine-translation category", async () => {
     stubFeedbackApi({
       reports: [

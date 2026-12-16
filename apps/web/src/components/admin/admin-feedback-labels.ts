@@ -1,4 +1,4 @@
-import type { AdminFeedbackItem } from "@app/contracts";
+import type { AdminFeedbackItem, FeedbackAnchor } from "@app/contracts";
 import { t, type Locale, type MessageKey } from "../../lib/i18n";
 
 /**
@@ -7,9 +7,11 @@ import { t, type Locale, type MessageKey } from "../../lib/i18n";
  * blank cell. The copy itself lives in `i18n-messages-admin-feedback`; this module
  * only decides which key a wire value reads as.
  *
- * The filter descriptors live here too: the queue's three filters and the queue's
- * labels are the same closed vocabularies, so both are derived from these maps and
- * the two cannot drift apart.
+ * The filter descriptors live here too. The label maps cover every stored value,
+ * a retired category included. The category filter offers only the contract's
+ * live write vocabulary — the categories its anchor variants pair — so it keys
+ * off that type, and a category entering or leaving the write contract fails the
+ * typecheck until the filter follows.
  */
 type Status = AdminFeedbackItem["status"];
 type Rating = AdminFeedbackItem["rating"];
@@ -32,9 +34,10 @@ const CATEGORY_KEYS: { [C in Category]: MessageKey } = {
   bad_machine_translation: "adminFeedbackCategory_bad_machine_translation",
 };
 
-/** The categories a new report can carry — the only ones the filter offers. */
+/** The categories a new report can carry — the categories the contract's anchor
+ * variants pair, and the only ones the filter offers. */
 const FILTERABLE_CATEGORY_KEYS: {
-  [C in Exclude<Category, "bad_machine_translation">]: MessageKey;
+  [C in FeedbackAnchor["category"]]: MessageKey;
 } = {
   wrong_citation: CATEGORY_KEYS.wrong_citation,
   irrelevant_chunk: CATEGORY_KEYS.irrelevant_chunk,
