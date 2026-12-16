@@ -29,6 +29,10 @@ There is no third depth. If a PR mixes code and docs, thermos applies to the who
 
 Read the mechanism that makes the universal true: where it is a hand-written list — the rules that fire, the producers of a value, the failure classes a response distinguishes, the cases a validator enumerates — the claim **is** the list, so report the member it is missing, or the enumeration the claim should be scoped to.
 
+## Prompt-only guarantees
+
+**A user-visible property a prompt asks for is a guarantee only when code enforces it** — answer language, refusal shape, tone, formatting. Read the prompt's request beside the acceptance criteria and the delivered output: the review names the deterministic backstop that enforces the property, or records the prompt-only risk as accepted. The answer language is the example — the generator prompt asks for the answer to match the question's language, the request's `language` field only selects the prompt and refusal copy, and no code checks the delivered prose.
+
 ## Philosophy alignment
 
 Check the PR against the principles in `docs/ARCHITECTURE.md`. The KajianQ-specific ones that fail silently and deserve explicit verification:
@@ -68,6 +72,7 @@ Report:
 - Guardrail violations: which rule, which file and line.
 - Thermo findings (when code was touched): the itemized report posted via thermos-with-comments (A/B/C IDs), merged and prioritized.
 - Coverage-claim gaps: the claim, the enumeration it rests on, and the member the list is missing.
+- Prompt-only guarantees: the user-visible property, the prompt asking for it, and the deterministic backstop enforcing it or the risk recorded as accepted.
 - Approval or rejection with justification.
 
 Block the PR on any MUST or MUST NOT violation. Flag SHOULD violations for author response.
