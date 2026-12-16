@@ -7,6 +7,13 @@ import { ROUTER_FOLLOW_UP_RULE, ROUTER_SYSTEM_PROMPT } from "./chat-router-promp
 import type { KajianQFilters } from "./filters";
 import { GRADES, MADZHABS, TEXT_LAYERS } from "./filters";
 import { INTENTS, SUBJECT_AREAS, SUB_QUERY_ROLES } from "./taxonomy";
+import {
+  ROUTER_ECHO_QUESTION,
+  ROUTER_ECHO_RULES_SUB_QUERY,
+  ROUTER_ECHO_SCHEMA_SUB_QUERY,
+  ROUTER_ECHO_SUB_QUERIES,
+  routerInstructionEchoReply,
+} from "./test-utils/router-instruction-echo";
 
 /**
  * The router stage — Smart Router stages 1–2 at the seam. Every case here is about
@@ -585,5 +592,39 @@ describe("createKajianQRouter", () => {
     };
     expect(gated.captured).toEqual([]);
     expect(empty.attributes).toEqual({ fallback: true, contentFree: true });
+  });
+
+  it("drops an instruction-echo reply's sub-queries and rationale from the route", async () => {
+    const h = harness(routerInstructionEchoReply());
+    const routed = (await h.route({ text: ROUTER_ECHO_QUESTION })) as {
+      subQueries: readonly { text: string; role?: string; origin?: string }[];
+      reasoning?: string;
+    };
+
+    // The caller's own question is the factual entry, and the echoed schema/rules
+    // never become retrieval sub-queries (nor a rationale on the intent event).
+    expect(routed.subQueries).toEqual([
+      { text: ROUTER_ECHO_QUESTION, role: "factual", origin: "rule" },
+    ]);
+    for (const echoed of ROUTER_ECHO_SUB_QUERIES) {
+      expect(routed.subQueries.map((sub) => sub.text)).not.toContain(echoed);
+    }
+    expect(routed.reasoning).toBeUndefined();
+    // The router still made its one classification call: the guard narrows the
+    // reading, it does not skip the stage.
+    expect(h.captured).toHaveLength(1);
+  });
+
+  it("keeps a legitimate model sub-query beside a dropped instruction echo", async () => {
+    const h = harness(
+      routerInstructionEchoReply([...ROUTER_ECHO_SUB_QUERIES, "hukum riba Al-Baqarah 275"]),
+    );
+    const routed = (await h.route({ text: ROUTER_ECHO_QUESTION })) as {
+      subQueries: readonly { text: string }[];
+    };
+    const texts = routed.subQueries.map((sub) => sub.text);
+    expect(texts).toContain("hukum riba Al-Baqarah 275");
+    expect(texts).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
+    expect(texts).not.toContain(ROUTER_ECHO_RULES_SUB_QUERY);
   });
 });

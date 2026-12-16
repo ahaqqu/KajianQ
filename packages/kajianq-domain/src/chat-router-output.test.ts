@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readRouterReply, readRouterText } from "./chat-router-output";
+import {
+  ROUTER_ECHO_REASONING,
+  ROUTER_ECHO_SCHEMA_SUB_QUERY,
+  routerInstructionEchoReply,
+} from "./test-utils/router-instruction-echo";
 
 /**
  * Reading the router LLM's reply. The model's values are free strings, so
@@ -187,5 +192,39 @@ describe("readRouterReply narrowing", () => {
 
   it("carries no sub-queries when the reply omitted them", () => {
     expect(reply({})?.modelSubQueries).toEqual([]);
+  });
+
+  it("drops an instruction-echo sub-query and rationale from the reading", () => {
+    const reading = readRouterText(routerInstructionEchoReply(), {});
+    expect(reading?.intent).toBe("factual");
+    expect(reading?.modelSubQueries).toEqual([]);
+    expect(reading?.reasoning).toBeUndefined();
+  });
+
+  it("keeps a legitimate sub-query and rationale beside a dropped instruction echo", () => {
+    const reading = readRouterText(
+      JSON.stringify({
+        intent: "factual",
+        reasoning: "the question asks about riba",
+        subQueries: [
+          { text: ROUTER_ECHO_SCHEMA_SUB_QUERY, role: "factual" },
+          { text: "hukum riba Al-Baqarah 275", role: "factual" },
+        ],
+      }),
+      {},
+    );
+    expect(reading?.modelSubQueries).toEqual([
+      { text: "hukum riba Al-Baqarah 275", role: "factual" },
+    ]);
+    expect(reading?.reasoning).toBe("the question asks about riba");
+  });
+
+  it("keeps a rationale that does not name the routing prompt's machinery", () => {
+    const echoed = reply({ reasoning: ROUTER_ECHO_REASONING });
+    expect(echoed?.intent).toBe("ruling");
+    expect(echoed?.reasoning).toBeUndefined();
+    expect(reply({ reasoning: "the question asks why the rule is lenient" })?.reasoning).toBe(
+      "the question asks why the rule is lenient",
+    );
   });
 });
