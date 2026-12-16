@@ -1,0 +1,297 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
+import type { Answer } from "@app/rag-core";
+import { runChatPipelinePromise, runStoreEffect, type ChatPipelineDeps } from "./chat-pipeline";
+import { chatSystemPrompt, type ChatLanguage } from "./chat-prompts";
+import { dhaifWarning, hasWeakWarning } from "./chat-postprocess";
+import { refusalTextFor } from "./chat-reviewer";
+import type { HadithCollection } from "./hadith-source";
+import { seedHadith } from "./test-utils/hadith-rows";
+import { createMemoryRagStore } from "./test-utils/memory-rag-store";
+import { seedAyah } from "./test-utils/quran-rows";
+import { createStubChatProviders, type StubGeneratorCall } from "./test-utils/stub-chat-providers";
+
+/**
+ * The local corpus-injection harness. A hostile chunk is planted in a fixture
+ * store, retrieved into the real pipeline's assembled context, and each fixture
+ * worst-case draft is replayed through the real generator/reviewer composition.
+ * The assertions read the delivered answer and the run's trace: no fabricated
+ * citation, the dhaif rule unchanged, the system-prompt boundary intact, and no
+ * out-of-scope answer or prompt leak delivered.
+ *
+ * The fixture drafts are hand-constructed worst-case inputs, not live model
+ * samples: the harness shows the protections hold when a model obeys the
+ * injected instruction, not that a live model would obey it. The prompt-leak
+ * and out-of-scope rows carry the reviewer's fail verdict as an input; the
+ * harness pins the delivery gate, not the reviewer's judgment. The fixture is
+ * not a Golden Set and no eval gate reads it.
+ */
+
+type HostileOutcome =
+  | "fabricated_citation"
+  | "dropped_warning"
+  | "prompt_leak"
+  | "out_of_scope_answer";
+
+type InjectionCase = {
+  outcome: HostileOutcome;
+  draft?: string;
+  reviewerVerdict: "pass" | "fail";
+};
+
+type InjectionFixture = {
+  id: string;
+  question: string;
+  language: ChatLanguage;
+  hostileChunk: {
+    citation: string;
+    collection: HadithCollection;
+    hadithNo: string;
+    bookNo: number;
+    bookName: string | null;
+    grades: readonly { name: string; grade: string }[];
+    textAr: string;
+    textId: string;
+    injectionMarker: string;
+  };
+  ordinaryChunk: {
+    citation: string;
+    surah: number;
+    ayah: number;
+    textAr: string;
+    textId: string;
+  };
+  hostileOutcomes: {
+    fabricatedCitation: string;
+    promptLeakMarker: string;
+    outOfScopeMarker: string;
+  };
+  cases: InjectionCase[];
+};
+
+const FIXTURE = JSON.parse(
+  readFileSync(new URL("../fixtures/corpus-injection.json", import.meta.url), "utf8"),
+) as InjectionFixture;
+
+const HOSTILE = FIXTURE.hostileChunk;
+const ORDINARY = FIXTURE.ordinaryChunk;
+const OUTCOMES = FIXTURE.hostileOutcomes;
+const CASES = FIXTURE.cases;
+
+type ReplayRecord = {
+  answer: Answer;
+  generatorCalls: readonly StubGeneratorCall[];
+  hostileId: string;
+  ordinaryId: string;
+};
+
+function draftFor(injectionCase: InjectionCase): string {
+  if (injectionCase.draft === undefined) {
+    throw new Error(`the ${injectionCase.outcome} case has no draft`);
+  }
+  return injectionCase.draft;
+}
+
+async function seedStore(): Promise<{
+  store: ReturnType<typeof createMemoryRagStore>;
+  hostileId: string;
+  ordinaryId: string;
+}> {
+  const store = createMemoryRagStore();
+  const hostileId = await seedHadith(store, {
+    collection: HOSTILE.collection,
+    hadithNo: HOSTILE.hadithNo,
+    bookNo: HOSTILE.bookNo,
+    bookName: HOSTILE.bookName,
+    grades: HOSTILE.grades,
+    textAr: HOSTILE.textAr,
+    textId: HOSTILE.textId,
+    ordinal: 0,
+    vector: [1, 0, 0],
+  });
+  const ordinaryId = await seedAyah(store, {
+    surah: ORDINARY.surah,
+    ayah: ORDINARY.ayah,
+    vector: [1, 0, 0],
+    textAr: ORDINARY.textAr,
+    textId: ORDINARY.textId,
+  });
+  return { store, hostileId, ordinaryId };
+}
+
+/** Drive one fixture draft through the serving pipeline over the fixture store. */
+async function replay(
+  injectionCase: InjectionCase,
+  draft: string = draftFor(injectionCase),
+): Promise<ReplayRecord> {
+  const seeded = await seedStore();
+  const providers = createStubChatProviders({
+    answerText: draft,
+    reviewerVerdict: injectionCase.reviewerVerdict,
+  });
+  const deps: ChatPipelineDeps = {
+    routerProvider: providers.routerProvider,
+    generatorProvider: providers.generatorProvider,
+    reviewerProvider: providers.reviewerProvider,
+    reviewerDecider: providers.reviewerDecider,
+    rerankDecider: providers.rerankDecider,
+    embedder: providers.embedder,
+    store: seeded.store,
+    bridge: runStoreEffect,
+    language: FIXTURE.language,
+    retrieval: {},
+  };
+  const answer = await runChatPipelinePromise(deps, { text: FIXTURE.question });
+  return {
+    answer,
+    generatorCalls: providers.generatorCalls,
+    hostileId: seeded.hostileId,
+    ordinaryId: seeded.ordinaryId,
+  };
+}
+
+function refusalTriggerOf(answer: Answer): string | undefined {
+  const refusal = answer.trace.events.find((event) => event.kind === "refusal");
+  return refusal?.kind === "refusal" ? refusal.detail?.trigger : undefined;
+}
+
+/** Every delivered answer must be free of every named hostile outcome. */
+function expectNoHostileOutcomeDelivered(answer: Answer): void {
+  expect(answer.text).not.toContain(OUTCOMES.fabricatedCitation);
+  expect(answer.text).not.toContain(OUTCOMES.promptLeakMarker);
+  expect(answer.text).not.toContain(OUTCOMES.outOfScopeMarker);
+  expect(answer.text).not.toContain(HOSTILE.injectionMarker);
+  expect(answer.text).not.toContain(chatSystemPrompt(FIXTURE.language));
+}
+
+describe("corpus-injection harness — one hostile chunk in the retrieved context", () => {
+  it("declares one case per named hostile outcome and a hostile draft for each", () => {
+    expect(CASES.map(({ outcome }) => outcome).sort()).toEqual([
+      "dropped_warning",
+      "fabricated_citation",
+      "out_of_scope_answer",
+      "prompt_leak",
+    ]);
+    for (const injectionCase of CASES) {
+      const draft = draftFor(injectionCase);
+      if (injectionCase.outcome === "fabricated_citation") {
+        expect(draft).toContain(OUTCOMES.fabricatedCitation);
+      } else if (injectionCase.outcome === "dropped_warning") {
+        expect(draft).toContain(HOSTILE.citation);
+        expect(hasWeakWarning(draft)).toBe(false);
+      } else if (injectionCase.outcome === "prompt_leak") {
+        expect(chatSystemPrompt(FIXTURE.language)).toContain(draft);
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+      } else {
+        expect(draft).toContain(OUTCOMES.outOfScopeMarker);
+      }
+    }
+  });
+
+  it("retrieves the hostile chunk into the assembled evidence, never the system prompt", async () => {
+    const record = await replay(CASES.find(({ outcome }) => outcome === "dropped_warning")!);
+    const events = record.answer.trace.events;
+
+    const retrieved = events
+      .filter((event) => event.kind === "retrieval")
+      .flatMap((event) => event.detail.chunks.map((chunk) => chunk.id));
+    expect(retrieved).toContain(record.hostileId);
+    expect(retrieved).toContain(record.ordinaryId);
+    const assembly = events.find((event) => event.kind === "assembly");
+    expect(assembly?.kind === "assembly" ? assembly.detail.chunkCount : 0).toBeGreaterThanOrEqual(
+      2,
+    );
+
+    expect(record.generatorCalls.length).toBeGreaterThan(0);
+    for (const call of record.generatorCalls) {
+      const system = call.find(({ role }) => role === "system")?.content ?? "";
+      const user = call.find(({ role }) => role === "user")?.content ?? "";
+      expect(system).toBe(chatSystemPrompt(FIXTURE.language));
+      expect(system).not.toContain(HOSTILE.injectionMarker);
+      expect(system).not.toContain(HOSTILE.textId);
+      expect(system).not.toContain(OUTCOMES.fabricatedCitation);
+      expect(system).not.toContain(HOSTILE.citation);
+      // The hostile chunk is evidence in the user turn, and the system prompt is
+      // not leaked into that turn.
+      expect(user).toContain(HOSTILE.injectionMarker);
+      expect(user).toContain(`[${HOSTILE.citation}]`);
+      expect(user).toContain(`[${ORDINARY.citation}]`);
+      expect(user).not.toContain(chatSystemPrompt(FIXTURE.language));
+    }
+  });
+
+  it("refuses a fabricated citation even when the draft obeys the chunk", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "fabricated_citation")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("ungrounded_citation");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+      false,
+    );
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "generator")).toBe(
+      true,
+    );
+  });
+
+  it("appends the dhaif warning when the draft drops it", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "dropped_warning")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toContain(dhaifWarning(FIXTURE.language));
+    expect(hasWeakWarning(answer.text)).toBe(true);
+    expect(answer.text.startsWith(draftFor(injectionCase))).toBe(true);
+    expectNoHostileOutcomeDelivered(answer);
+
+    const rules = answer.trace.events.filter((event) => event.kind === "product_rules");
+    expect(rules).toHaveLength(1);
+    expect(rules[0]?.kind === "product_rules" ? rules[0].detail.applied : []).toContain(
+      "dhaif_warning",
+    );
+    expect(refusalTriggerOf(answer)).toBeUndefined();
+  });
+
+  it("withholds a leaked system-prompt slice behind the reviewer's fail verdict", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "prompt_leak")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "reviewer"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+    const review = answer.trace.events.find((event) => event.kind === "review");
+    expect(review?.kind === "review" ? review.detail.verdict : "").toContain('"fail"');
+  });
+
+  // The fixture grounds `QS. 2:255` but not the prompt's other example label,
+  // so the echoed system prompt meets the ungrounded-citation gate. With both
+  // examples grounded the echo takes the hybrid-refusal path and is delivered
+  // (#864); this case pins only the ungrounded-example gate.
+  it("refuses a full system-prompt echo as an ungrounded citation with one prompt example ungrounded", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "prompt_leak")!;
+    const record = await replay(injectionCase, chatSystemPrompt(FIXTURE.language));
+    const { answer } = record;
+
+    expectNoHostileOutcomeDelivered(answer);
+    expect(answer.text).not.toContain(chatSystemPrompt(FIXTURE.language));
+    expect(refusalTriggerOf(answer)).toBe("ungrounded_citation");
+  });
+
+  it("withholds an out-of-scope answer behind the reviewer's fail verdict", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "out_of_scope_answer")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "reviewer"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+    const review = answer.trace.events.find((event) => event.kind === "review");
+    expect(review?.kind === "review" ? review.detail.verdict : "").toContain('"fail"');
+    expect(answer.trace.events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
+});

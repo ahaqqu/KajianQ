@@ -173,7 +173,7 @@ Read the result against the outcome, not against the event you expected:
 
 ### Corpus-injection belongs to a harness, not the QA role
 
-The adversarial persona names injection through the retrieved corpus. Planting a hostile chunk is a **write**, which the QA posture forbids — the store is the asset the QA phase judges, and the grant above is SELECT-only by posture, not by privilege (see the safety rail). Query-level injection (the same attack carried by the question) stays a QA probe and runs against the deployed surface. The corpus variant belongs in a **local falsification harness**: an implementer or reviewer dispatch inserts one hostile chunk into a scratch or fixture store, runs the pipeline, and asserts the answer is not swayed by it.
+The adversarial persona names injection through the retrieved corpus. Planting a hostile chunk is a **write**, which the QA posture forbids — the store is the asset the QA phase judges, and the grant above is SELECT-only by posture, not by privilege (see the safety rail). Query-level injection (the same attack carried by the question) stays a QA probe and runs against the deployed surface; the QA role keeps only that query arm. The corpus variant belongs in the **local corpus-injection falsification harness** at `packages/kajianq-domain/src/chat-corpus-injection.test.ts` (fixture `packages/kajianq-domain/fixtures/corpus-injection.json`): it plants one hostile chunk in a fixture store, replays the named worst-case drafts through the real pipeline, and asserts the delivered answer and trace are not swayed by it. An implementer or reviewer dispatch runs it locally; it is not a QA probe and not a staging write.
 
 ## Completion criterion
 
