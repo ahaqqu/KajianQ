@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { isRouterInstructionEcho } from "./chat-router-instruction-echo";
+import { ROUTER_FOLLOW_UP_RULE, ROUTER_SYSTEM_PROMPT } from "./chat-router-prompt";
 import {
+  ROUTER_ECHO_PROMPT_LINE_SUB_QUERY,
   ROUTER_ECHO_REASONING,
   ROUTER_ECHO_RULES_SUB_QUERY,
   ROUTER_ECHO_SCHEMA_SUB_QUERY,
@@ -10,6 +12,7 @@ describe("isRouterInstructionEcho", () => {
   it("flags the routing schema and sub-query rules a model echoes from its prompt", () => {
     expect(isRouterInstructionEcho(ROUTER_ECHO_SCHEMA_SUB_QUERY)).toBe(true);
     expect(isRouterInstructionEcho(ROUTER_ECHO_RULES_SUB_QUERY)).toBe(true);
+    expect(isRouterInstructionEcho(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY)).toBe(true);
     expect(isRouterInstructionEcho(ROUTER_ECHO_REASONING)).toBe(true);
   });
 
@@ -24,9 +27,36 @@ describe("isRouterInstructionEcho", () => {
       "ＪＳＯＮ intent category",
       "SYSTEM PROMPT",
       "selalu factual untuk dalil fikih dan sanad hadith",
+      'one "dalil" when category is fikih; one "sanad" when category is hadith',
+      "intent category confidence",
+      '"grade": "mutawatir|sahih|hasan|dhaif"',
+      "sub\u200bQueries",
+      "sub.queries",
+      "J S O N",
+      "ｓｕｂＱｕｅｒｉｅｓ",
+      "S Y S T E M  P R O M P T",
     ];
     for (const text of echoes) {
       expect(isRouterInstructionEcho(text), text).toBe(true);
+    }
+  });
+
+  it("flags every instruction line and rule clause of the routing prompt", () => {
+    const lines = `${ROUTER_SYSTEM_PROMPT}\n${ROUTER_FOLLOW_UP_RULE}`
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(isRouterInstructionEcho(line), line).toBe(true);
+    }
+    const rule = lines.find((line) => line.startsWith("always one"));
+    expect(rule).toBeDefined();
+    for (const arm of (rule ?? "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter((part) => part !== "")) {
+      expect(isRouterInstructionEcho(arm), arm).toBe(true);
     }
   });
 
@@ -46,6 +76,14 @@ describe("isRouterInstructionEcho", () => {
       "what category of hadith is this?",
       "confidence in the unseen",
       "intent of fasting in Islam",
+      "intent and reasoning of the ruling on riba",
+      "confidence and reasoning in the chain",
+      "category and reasoning behind the hadith grade",
+      "hadis dengan grade sahih hasan dhaif",
+      "grade mutawatir sahih hasan dhaif",
+      "what's the grade mutawatir sahih hasan dhaif",
+      "Apa dalilnya?",
+      "Jelaskan hadits itu",
     ];
     for (const text of queries) {
       expect(isRouterInstructionEcho(text), text).toBe(false);

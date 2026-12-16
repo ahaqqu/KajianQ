@@ -19,6 +19,7 @@ import { createStubChatProviders } from "@app/kajianq-domain/test-utils/stub-cha
 import { withDistanceFloor } from "@app/kajianq-domain/test-utils/distance-floor";
 import {
   ROUTER_ECHO_QUESTION,
+  ROUTER_ECHO_PROMPT_LINE_SUB_QUERY,
   ROUTER_ECHO_SCHEMA_SUB_QUERY,
   ROUTER_ECHO_RULES_SUB_QUERY,
   routerInstructionEchoReply,
@@ -702,10 +703,12 @@ describe("POST /v1/chat", () => {
       technical: { subQueries: string[] };
     };
     // The caller's own question remains the factual retrieval query; the router's
-    // prompt schema and sub-query rules are not published as sub-queries.
+    // prompt schema, sub-query rules and instruction line are not published as
+    // sub-queries.
     expect(traceFrame.technical.subQueries).toEqual([ROUTER_ECHO_QUESTION]);
     expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
     expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_RULES_SUB_QUERY);
+    expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
 
     const persisted = store.allTraces().get(meta.messageId) as
       | {
@@ -719,6 +722,7 @@ describe("POST /v1/chat", () => {
       .filter((event) => event.kind === "subquery")
       .map((event) => String(event.detail?.["text"] ?? ""));
     expect(subQueries).toEqual([ROUTER_ECHO_QUESTION]);
+    expect(subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
     const intent = persisted?.events.find((event) => event.kind === "intent");
     expect(intent?.detail?.["reasoning"]).toBeUndefined();
   }, 15000);

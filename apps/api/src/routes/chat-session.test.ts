@@ -5,6 +5,7 @@ import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-
 import { createStubChatProviders } from "@app/kajianq-domain/test-utils/stub-chat-providers";
 import {
   ROUTER_ECHO_QUESTION,
+  ROUTER_ECHO_PROMPT_LINE_SUB_QUERY,
   ROUTER_ECHO_RULES_SUB_QUERY,
   ROUTER_ECHO_SCHEMA_SUB_QUERY,
   routerInstructionEchoReply,
@@ -302,6 +303,7 @@ describe("GET /v1/chat/sessions/:id/messages", () => {
     expect(assistant?.trace?.technical.subQueries).toEqual([ROUTER_ECHO_QUESTION]);
     expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
     expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_RULES_SUB_QUERY);
+    expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
   }, 15000);
 
   it("a transcript past the cap is marked truncated, never silently clipped (thermo-review A4)", async () => {

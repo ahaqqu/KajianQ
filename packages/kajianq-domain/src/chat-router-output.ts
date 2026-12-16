@@ -34,11 +34,15 @@ import { isRouterInstructionEcho } from "./chat-router-instruction-echo";
  * filter would ask the store for a match that can never exist. Only the
  * dimensions in `FILTER_DIMENSIONS` reach `filters`.
  *
- * A model-written sub-query or rationale that names the routing prompt's own
- * reply schema or sub-query rules is instruction text reflected back, not a
- * retrieval query: the reader drops it here, before the decomposition and the
- * Trace (see `chat-router-instruction-echo.ts`). The caller's verbatim question
- * stays the factual sub-query by contract and is never subject to that guard.
+ * A model-written sub-query or rationale that reproduces the routing prompt's
+ * own instruction text (an instruction line or rule clause, a schema field line,
+ * or a listing of the reply schema's fields) is instruction text reflected back,
+ * not a retrieval query: the reader drops it here, before the decomposition and
+ * the Trace (see `chat-router-instruction-echo.ts`). The guard is a deterministic
+ * text backstop derived from the prompt; a paraphrase that reproduces none of
+ * it is not caught, and sub-queries have no reviewer gate. The caller's verbatim
+ * question stays the factual sub-query by contract and is never subject to that
+ * guard.
  */
 
 /** One `subQueries` entry as the model may write it: a string, or an object. */
@@ -102,7 +106,7 @@ export type RouterReading = {
   /** The model's self-reported confidence in `intent`, when it is usable. */
   confidence?: number;
   /** The model's rationale for the classification, bounded and trimmed, absent when
-   * it repeats the routing prompt's own schema or rules. */
+   * it reproduces the routing prompt's instruction text. */
   reasoning?: string;
   /**
    * The Trace's opaque classification payload: the subject area, the Madzhab /
