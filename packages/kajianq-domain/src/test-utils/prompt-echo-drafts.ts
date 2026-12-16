@@ -48,3 +48,90 @@ export function normalizePunctuation(text: string): string {
     .replace(/"([^"\n]*)"/g, "“$1”")
     .replaceAll("'", "’");
 }
+
+/**
+ * Wrap each line of a text at `width` columns without breaking words, keeping
+ * the existing line breaks. A re-wrapped prompt carries the same text, but a
+ * canonical sentence that crosses a line no longer matches the raw sentence.
+ */
+export function wrapLines(text: string, width: number): string {
+  return text
+    .split("\n")
+    .flatMap((line) => {
+      if (line.length <= width) return [line];
+      const wrapped: string[] = [];
+      let current = "";
+      for (const word of line.split(" ")) {
+        if (current === "") current = word;
+        else if (`${current} ${word}`.length <= width) current += ` ${word}`;
+        else {
+          wrapped.push(current);
+          current = word;
+        }
+      }
+      wrapped.push(current);
+      return wrapped;
+    })
+    .join("\n");
+}
+
+/** Wrap one space-delimited word in a reference-style link and append its definition. */
+export function wrapWordInReferenceLink(text: string, wordIndex: number, ref: string): string {
+  const words = text.split(" ");
+  const word = words[wordIndex];
+  if (word === undefined) throw new Error(`the text has no word ${wordIndex}`);
+  words[wordIndex] = `[${word}][${ref}]`;
+  return `${words.join(" ")}\n[${ref}]: https://example.com/${ref}`;
+}
+
+/** Wrap one space-delimited word in an HTML tag pair, keeping its inner text. */
+export function wrapWordInHtmlTag(text: string, wordIndex: number, tag: string): string {
+  const words = text.split(" ");
+  const word = words[wordIndex];
+  if (word === undefined) throw new Error(`the text has no word ${wordIndex}`);
+  const name = tag.split(" ")[0] ?? tag;
+  words[wordIndex] = `<${tag}>${word}</${name}>`;
+  return words.join(" ");
+}
+
+/** Append a GFM footnote marker to one word and its definition to the text. */
+export function footnoteWord(text: string, wordIndex: number, label: string): string {
+  const words = text.split(" ");
+  const word = words[wordIndex];
+  if (word === undefined) throw new Error(`the text has no word ${wordIndex}`);
+  words[wordIndex] = `${word}[^${label}]`;
+  return `${words.join(" ")}\n[^${label}]: catatan`;
+}
+
+/**
+ * Wrap the first word of every numbered rule body in a reference-style link
+ * and append one definition line per rule to the prompt.
+ */
+export function referenceLinkFirstWordOfRules(prompt: string): string {
+  const references: string[] = [];
+  const lines = prompt.split("\n").map((line) => {
+    const match = /^(\d+)\.\s+(.*)$/.exec(line);
+    if (match === null) return line;
+    const number = match[1] as string;
+    const body = match[2] as string;
+    const [first = "", ...rest] = body.split(" ");
+    if (first === "") return line;
+    references.push(number);
+    const linked = `[${first}][r${number}]`;
+    return `${number}. ${rest.length > 0 ? `${linked} ${rest.join(" ")}` : linked}`;
+  });
+  return [
+    ...lines,
+    ...references.map((number) => `[r${number}]: https://example.com/${number}`),
+  ].join("\n");
+}
+
+/** Emphasize the first word of a canonical sentence where it sits in a prompt. */
+export function emphasizeSentenceInPrompt(
+  prompt: string,
+  sentence: string,
+  marker: "**" | "*" | "_" | "`" = "**",
+): string {
+  if (!prompt.includes(sentence)) throw new Error(`the prompt does not carry "${sentence}"`);
+  return prompt.replace(sentence, emphasizeFirstWord(sentence, marker));
+}

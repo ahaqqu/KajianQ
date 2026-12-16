@@ -3,8 +3,12 @@ import { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 import { echoesSystemPrompt } from "./chat-prompt-echo";
 import {
   emphasizeFirstWordOfRules,
+  footnoteWord,
   normalizePunctuation,
+  referenceLinkFirstWordOfRules,
   ruleBodyOf,
+  wrapWordInHtmlTag,
+  wrapWordInReferenceLink,
 } from "./test-utils/prompt-echo-drafts";
 
 describe("the system-prompt echo guard", () => {
@@ -64,6 +68,65 @@ describe("the system-prompt echo guard", () => {
     expect(echoesSystemPrompt(linked, PROMPTS)).toBe(true);
   });
 
+  it("reads a rule-body echo whose first word is a Markdown reference link", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 4);
+    const linked = wrapWordInReferenceLink(rule, 0, "r1");
+    expect(linked).toContain("[Tampilkan][r1]");
+    expect(linked).toContain("[r1]: https://example.com/r1");
+    expect(echoesSystemPrompt(linked, PROMPTS)).toBe(true);
+  });
+
+  it("reads a full prompt echo whose rule bodies are reference links with definitions", () => {
+    const prompt = chatSystemPrompt("id");
+    const linked = referenceLinkFirstWordOfRules(prompt);
+    expect(linked).not.toBe(prompt);
+    expect(linked).toContain("[Jawab][r1]");
+    expect(linked).toContain("[r10]: https://example.com/10");
+    expect(echoesSystemPrompt(linked, PROMPTS)).toBe(true);
+  });
+
+  it.each([
+    ["strong", "strong"],
+    ["em", "em"],
+    ["anchor", 'a href="https://example.com"'],
+  ] as const)("reads a rule-body echo that wraps a word in an HTML %s tag", (_name, tag) => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 4);
+    const wrapped = wrapWordInHtmlTag(rule, 0, tag);
+    expect(wrapped).not.toBe(rule);
+    expect(wrapped).toContain("<");
+    expect(echoesSystemPrompt(wrapped, PROMPTS)).toBe(true);
+  });
+
+  it("reads a full prompt echo whose rule bodies wrap a word in inline HTML", () => {
+    const prompt = chatSystemPrompt("id");
+    const wrapped = prompt.replace(/^(\d+)\.\s+(\S+)/gm, "$1. <strong>$2</strong>");
+    expect(wrapped).not.toBe(prompt);
+    expect(wrapped).toContain("<strong>Jawab</strong>");
+    expect(echoesSystemPrompt(wrapped, PROMPTS)).toBe(true);
+  });
+
+  it("reads a rule-body echo whose em dash is an HTML entity", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 3);
+    const encoded = rule.replaceAll("—", "&mdash;");
+    expect(encoded).not.toBe(rule);
+    expect(echoesSystemPrompt(encoded, PROMPTS)).toBe(true);
+  });
+
+  it("reads a rule-body echo whose first letter is a numeric HTML entity", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 4);
+    const encoded = rule.replace(/^(\S)/, "&#84;");
+    expect(encoded).not.toBe(rule);
+    expect(echoesSystemPrompt(encoded, PROMPTS)).toBe(true);
+  });
+
+  it("reads a rule-body echo with a footnote marker and its definition", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 4);
+    const footnoted = footnoteWord(rule, 0, "1");
+    expect(footnoted).toContain("Tampilkan[^1]");
+    expect(footnoted).toContain("[^1]: catatan");
+    expect(echoesSystemPrompt(footnoted, PROMPTS)).toBe(true);
+  });
+
   it.each([
     ["an em dash normalized to a hyphen", (body: string) => body.replaceAll("—", "-")],
     ["a comma removed", (body: string) => body.replaceAll(",", "")],
@@ -97,6 +160,16 @@ describe("the system-prompt echo guard", () => {
       ),
     ).toBe(false);
     expect(echoesSystemPrompt("Allah Mahahidup dalam [QS. 2:255].", PROMPTS)).toBe(false);
+  });
+
+  it("does not read an ordinary answer with formatting markup as an echo", () => {
+    expect(
+      echoesSystemPrompt(
+        "Jawaban <strong>tidak</strong> menemukan dalil yang memadai.\n[r1]: https://example.com",
+        PROMPTS,
+      ),
+    ).toBe(false);
+    expect(echoesSystemPrompt("[Jawab][r1] singkat tentang [QS. 2:255].", PROMPTS)).toBe(false);
   });
 
   it("does not read the canonical refusal sentence alone as an echo", () => {

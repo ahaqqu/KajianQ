@@ -222,10 +222,11 @@ export type RefusalDraftDecision = {
 
 /**
  * The decision rows. `ungrounded_citation` is the gate's own, first and
- * independent of the sentence; `pure_refusal` ships the draft verbatim and
- * `hybrid_refusal` through the product rules without the paid reviewer;
- * `asserting_refusal` and `prompt_echo` deliver the product's refusal, so no
- * rule is invented for a text that is not an answer.
+ * independent of the sentence; `prompt_echo` is also independent of the
+ * sentence; `pure_refusal` ships the draft verbatim and `hybrid_refusal`
+ * through the product rules without the paid reviewer; `asserting_refusal`
+ * and `prompt_echo` deliver the product's refusal, so no rule is invented for
+ * a text that is not an answer.
  */
 export const REFUSAL_DRAFT_DECISIONS = {
   ungrounded_citation: {
@@ -264,18 +265,19 @@ export const REFUSAL_DRAFT_DECISIONS = {
 } as const satisfies Record<string, RefusalDraftDecision>;
 
 /**
- * Which row the draft is and what it earns, or `null` when neither the
- * deterministic gate nor the sentence has anything to say (the stage's ordinary
- * path). The stage keeps this as its one refusal decision; the reasoning lives
- * here with the predicates.
+ * Which row the draft is and what it earns, or `null` when the deterministic
+ * gate, the instruction-echo guard and the sentence all have nothing to say
+ * (the stage's ordinary path). The stage keeps this as its one refusal
+ * decision; the reasoning lives here with the predicates.
  *
  * The ungrounded half of the partition is read FIRST, independently of
  * `isRefusalDraft`, so a fabricated span cannot reach the rules or the reviewer
  * and a MIXED partition cannot take the hybrid row and ship the fabrication.
- * `systemPrompts` is the generator's full prompt set: a sentence-carrying draft
- * that reproduces a complete rule body of any language's prompt is an
- * instruction echo and takes the prompt-echo backstop before the hybrid row can
- * deliver it.
+ * `systemPrompts` is the generator's full prompt set: a draft that reproduces a
+ * complete rule body of any language's prompt is an instruction echo and takes
+ * the prompt-echo backstop before the sentence is read, so the guard holds
+ * whether or not the canonical sentence survives formatting and on every
+ * delivery path (including a run with no reviewer provider).
  */
 export function refusalDraftDecision(
   text: string,
@@ -288,10 +290,8 @@ export function refusalDraftDecision(
       reason: `${REFUSAL_DRAFT_DECISIONS.ungrounded_citation.reason}: ${citations.ungrounded.join(", ")}`,
     };
   }
+  if (echoesSystemPrompt(text, systemPrompts)) return REFUSAL_DRAFT_DECISIONS.prompt_echo;
   if (!isRefusalDraft(text)) return null;
-  if (echoesSystemPrompt(text, systemPrompts)) {
-    return REFUSAL_DRAFT_DECISIONS.prompt_echo;
-  }
   if (isEarnedRefusal(text, citations)) return REFUSAL_DRAFT_DECISIONS.pure_refusal;
   if (citations.grounded.length > 0) return REFUSAL_DRAFT_DECISIONS.hybrid_refusal;
   return REFUSAL_DRAFT_DECISIONS.asserting_refusal;

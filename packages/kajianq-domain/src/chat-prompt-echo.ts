@@ -9,6 +9,77 @@ import type { ChatSystemPrompts } from "./chat-prompts";
  */
 
 /**
+ * HTML entities the fold maps to the character a reader sees. Punctuation and
+ * spacing entities matter because their names would otherwise read as letters;
+ * unknown names drop, and numeric entities are decoded below.
+ */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: "\u00a0",
+  quot: '"',
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  bull: "•",
+  middot: "·",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+};
+
+/** A numeric entity's character, or empty when the code point is not one. */
+function characterOf(codePoint: number): string {
+  return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+    ? String.fromCodePoint(codePoint)
+    : "";
+}
+
+/**
+ * Decode HTML entities before markup is read: `&mdash;` becomes the em dash
+ * the fold already drops, a numeric entity can restore a letter, and an
+ * entity-encoded tag or link must not smuggle its name into the comparison.
+ */
+function decodeHtmlEntities(text: string): string {
+  return text.replace(
+    /&(?:#(\d+)|#x([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]+));/g,
+    (
+      _entity: string,
+      decimal: string | undefined,
+      hex: string | undefined,
+      name: string | undefined,
+    ) => {
+      if (decimal !== undefined) return characterOf(Number.parseInt(decimal, 10));
+      if (hex !== undefined) return characterOf(Number.parseInt(hex, 16));
+      return NAMED_ENTITIES[(name ?? "").toLowerCase()] ?? "";
+    },
+  );
+}
+
+/**
+ * Remove link-reference and footnote-definition lines, which Markdown renders
+ * out of the text: the label and its destination or note are not visible
+ * answer text.
+ */
+function stripDefinitionLines(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/^[ \t]{0,3}\[(?:\^)?[^\]\n]+\]:[ \t]*\S/.test(line))
+    .join("\n");
+}
+
+/** Drop footnote markers (`[^label]`), whose notes render separately. */
+function stripFootnoteMarkers(text: string): string {
+  return text.replace(/\[\^[^\]\n]+\]/g, "");
+}
+
+/**
  * Drop a Markdown link's destination while keeping its label: a model wrapping a
  * rule body's words as links would otherwise feed the destination's letters
  * into the comparison between the body's words. The scan is linear, and an
@@ -42,17 +113,51 @@ function stripLinkDestinations(text: string): string {
 }
 
 /**
- * Fold a text to the letters and digits it carries: case-folded, Unicode
- * normalized, with Markdown markup, punctuation, symbols and layout dropped.
- * A rule body echoed with inline emphasis, normalized dashes, quotes or commas,
- * or re-wrapped lines then compares as the same run of characters. The fold is
- * compared whole-body, so a fragment of a rule body is not an echo and the
- * canonical refusal sentence alone, which is shorter than any rule body, is not
- * one either.
+ * Rewrite reference-style links (`[text][ref]`) and collapsed references
+ * (`[text][]`) to their visible label, so the reference label cannot enter
+ * the comparison as extra characters.
+ */
+function stripReferenceLinkLabels(text: string): string {
+  return text.replace(/\[([^\[\]\n]*)\]\[[^\[\]\n]*\]/g, "$1");
+}
+
+/**
+ * Remove HTML comments and tags while keeping the text they wrap: tag and
+ * attribute names never render, but the inner text does.
+ */
+function stripHtmlTags(text: string): string {
+  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/<\/?[A-Za-z][^>]*>/g, "");
+}
+
+/**
+ * The text a reader sees: entities decoded, non-rendered Markdown/HTML markup
+ * removed, visible labels and inner text kept. Reference and footnote labels
+ * are hidden by their renderers, so their letters must not join a rule body.
+ */
+function visibleText(text: string): string {
+  let out = decodeHtmlEntities(text.normalize("NFKC")).normalize("NFKC");
+  out = stripDefinitionLines(out);
+  out = stripHtmlTags(out);
+  out = stripDefinitionLines(out);
+  out = stripFootnoteMarkers(out);
+  out = stripLinkDestinations(out);
+  out = stripReferenceLinkLabels(out);
+  return stripFootnoteMarkers(out);
+}
+
+/**
+ * Fold a text to the letters and digits a reader sees: Unicode normalized,
+ * case-folded, with Markdown/HTML markup that never renders as text removed
+ * (link destinations and reference labels/definitions, HTML tags and entities,
+ * footnote markers and definitions), and punctuation, symbols and layout
+ * dropped. A rule body echoed with inline emphasis, normalized dashes, quotes
+ * or commas, or re-wrapped lines then compares as the same run of characters.
+ * The fold is compared whole-body, so a fragment of a rule body is not an echo
+ * and the canonical refusal sentence alone, which is shorter than any rule
+ * body, is not one either.
  */
 function folded(text: string): string {
-  return stripLinkDestinations(text)
-    .normalize("NFKC")
+  return visibleText(text)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }

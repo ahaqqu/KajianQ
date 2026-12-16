@@ -4,8 +4,12 @@ import { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import {
   emphasizeFirstWordOfRules,
+  emphasizeSentenceInPrompt,
   normalizePunctuation,
+  referenceLinkFirstWordOfRules,
   ruleBodyOf,
+  wrapLines,
+  wrapWordInReferenceLink,
 } from "./test-utils/prompt-echo-drafts";
 import {
   DEFAULT_REFUSALS,
@@ -483,6 +487,80 @@ describe("the system-prompt echo guard", () => {
     expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
       REFUSAL_DRAFT_DECISIONS.prompt_echo,
     );
+  });
+
+  it("refuses a reference-linked full prompt echo as prompt_echo", () => {
+    const draft = referenceLinkFirstWordOfRules(chatSystemPrompt("id"));
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses a reference-linked rule-body echo as prompt_echo", () => {
+    const body = ruleBodyOf(chatSystemPrompt("id"), 1);
+    const draft = wrapWordInReferenceLink(`${body} [QS. 2:255]`, 0, "r1");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it.each([
+    ["id", 72],
+    ["en", 56],
+  ] as const)(
+    "refuses a re-wrapped full prompt as prompt_echo when the sentence is split (%s)",
+    (language, width) => {
+      const draft = wrapLines(chatSystemPrompt(language), width);
+      expect(isRefusalDraft(draft)).toBe(false);
+      const citations = validateCitations(draft, BOTH_EXAMPLES);
+      expect(citations.ungrounded).toEqual([]);
+      expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+        REFUSAL_DRAFT_DECISIONS.prompt_echo,
+      );
+    },
+  );
+
+  it.each(["id", "en"] as const)(
+    "refuses a full prompt whose canonical sentence is emphasized (%s)",
+    (language) => {
+      const draft = emphasizeSentenceInPrompt(
+        chatSystemPrompt(language),
+        DEFAULT_REFUSALS[language],
+      );
+      expect(draft).toContain("**");
+      expect(isRefusalDraft(draft)).toBe(false);
+      const citations = validateCitations(draft, BOTH_EXAMPLES);
+      expect(citations.ungrounded).toEqual([]);
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+        REFUSAL_DRAFT_DECISIONS.prompt_echo,
+      );
+    },
+  );
+
+  it("refuses a rule-body echo that does not carry the canonical refusal sentence", () => {
+    const draft = ruleBodyOf(chatSystemPrompt("id"), 4);
+    expect(isRefusalDraft(draft)).toBe(false);
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("leaves a prompt fragment with no complete rule body to the reviewer", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 5);
+    const fragment = rule.slice(0, rule.lastIndexOf(" "));
+    expect(isRefusalDraft(fragment)).toBe(false);
+    const citations = validateCitations(fragment, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(fragment, citations, SYSTEM_PROMPTS)).toBeNull();
   });
 
   it.each([
