@@ -1,11 +1,7 @@
-import type { Chunk, RunContextService } from "@app/rag-core";
+import type { Chunk } from "@app/rag-core";
 import { knownCitationLabels } from "./chat-citation-labels";
 import { citationSpansIn } from "./chat-citation-normalize";
-import {
-  citationResolutionsIn,
-  groundingLabelsFor,
-  type CitationResolution,
-} from "./chat-citation-grounding";
+import { groundingLabelsFor } from "./chat-citation-grounding";
 
 // Re-exported so the gate's public surface (the domain barrel, the reviewer
 // pre-gate's claim spans, the eval scorer's injected grammar) is unchanged by
@@ -29,7 +25,11 @@ export {
   normalizeCitationLabel,
 } from "./chat-citation-normalize";
 export { citationLabelsOf, knownCitationLabels, knownLabelsByChunk } from "./chat-citation-labels";
-export { citationResolutionsIn, groundingLabelsFor, type CitationResolution };
+export {
+  citationResolutionsIn,
+  groundingLabelsFor,
+  type CitationResolution,
+} from "./chat-citation-grounding";
 
 /**
  * Deterministic citation validator (spec §3.3 step 7): every
@@ -59,7 +59,7 @@ export { citationResolutionsIn, groundingLabelsFor, type CitationResolution };
  * each mapping on the trace, so the substitution is visible rather than silent.
  * A named range resolves its declared addresses the same way, one by one. The
  * system prompt still instructs the model to cite "exactly as its source label"
- * (which the assembler renders verbatim), but the gate no longer relies on the
+ * (which the assembler renders verbatim), and the gate does not rely on the
  * model obeying that spelling.
  *
  * A kitab span is a **citation span with a work beside it**: the text the draft
@@ -143,31 +143,4 @@ export function validateCitations(
     for (const label of accepted) grounded.add(label);
   }
   return { grounded: [...grounded], ungrounded };
-}
-
-/**
- * Record the citation-resolution mapping on the reviewer stage's trace sink.
- * The gate's comparison and this record read the same
- * {@link citationResolutionsIn}, so the trace never shows a resolution the gate
- * did not apply. A draft that writes no named-surah Quran address records
- * nothing; a draft that refuses still records the mapping before its refusal
- * event, so the reader sees what the gate resolved and what it did not.
- */
-export function recordCitationResolutions(
-  draft: string,
-  run: Pick<RunContextService, "now" | "record">,
-): void {
-  const resolutions = citationResolutionsIn(draft);
-  if (resolutions.length === 0) return;
-  run.record({
-    stage: "reviewer",
-    kind: "citation_resolution",
-    detail: {
-      resolutions: resolutions.map((resolution) => ({
-        written: resolution.written,
-        labels: [...resolution.labels],
-      })),
-    },
-    at: run.now(),
-  });
 }

@@ -105,7 +105,7 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
           const run = yield* RunContext;
           const { grounded, ungrounded } = validateCitations(draft.text, context.chunks);
           // Named-surah citations leave their numeric mapping on the trace.
-          recordCitationResolutions(draft.text, run);
+          recordCitationResolutions(draft.text, context.chunks, run);
 
           // The refusal decision: one owner for every shape that reaches this
           // path, and its FIRST row is the deterministic gate's own, so a

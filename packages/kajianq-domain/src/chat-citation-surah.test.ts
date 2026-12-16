@@ -3,6 +3,7 @@ import type { Chunk } from "@app/rag-core";
 import {
   citationResolutionsIn,
   groundingLabelsFor,
+  knownCitationLabels,
   validateCitations,
 } from "./chat-citation-validator";
 import { ayahMetadata, formatQuranCitation } from "./quran-source";
@@ -109,11 +110,13 @@ describe("named-surah citation resolution", () => {
 
   it("records each drafted named label and the numeric labels the gate compared it as", () => {
     const draft = "Menurut QS. al-Baqarah:284, QS. Albaqarah:285, dan QS. 2:286 …";
-    expect(citationResolutionsIn(draft)).toEqual([
+    const known = knownCitationLabels([quranChunk(2, 284), quranChunk(2, 285), quranChunk(2, 286)]);
+    expect(citationResolutionsIn(draft, known)).toEqual([
       { written: "QS. al-Baqarah:284", labels: [corpusLabel(2, 284)] },
       { written: "QS. Albaqarah:285", labels: [corpusLabel(2, 285)] },
     ]);
-    expect(citationResolutionsIn("Menurut QS. Al-Baqarah:255-256 …")).toEqual([
+    const rangeKnown = knownCitationLabels([quranChunk(2, 255), quranChunk(2, 256)]);
+    expect(citationResolutionsIn("Menurut QS. Al-Baqarah:255-256 …", rangeKnown)).toEqual([
       {
         written: "QS. Al-Baqarah:255-256",
         labels: [corpusLabel(2, 255), corpusLabel(2, 256)],
@@ -122,6 +125,39 @@ describe("named-surah citation resolution", () => {
   });
 
   it("records nothing for a numeric or unknown-name citation", () => {
-    expect(citationResolutionsIn("Menurut QS. 2:286 dan QS. Al-Foo:255 …")).toEqual([]);
+    expect(
+      citationResolutionsIn(
+        "Menurut QS. 2:286 dan QS. Al-Foo:255 …",
+        knownCitationLabels([quranChunk(2, 286)]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("grounds the retrieved named label as written and records no resolution the gate did not apply", () => {
+    const named = "QS. al-Baqarah:286";
+    const namedChunk: Chunk = {
+      id: "c-named",
+      text: "evidence",
+      metadata: { citation: named },
+    };
+    expect(validateCitations(`Menurut ${named} …`, [namedChunk])).toEqual({
+      grounded: [named],
+      ungrounded: [],
+    });
+    expect(citationResolutionsIn(`Menurut ${named} …`, knownCitationLabels([namedChunk]))).toEqual(
+      [],
+    );
+    const namedRange = "QS. Al-Baqarah:255-256";
+    const namedRangeChunk: Chunk = {
+      id: "c-named-range",
+      text: "evidence",
+      metadata: { citation: namedRange },
+    };
+    expect(validateCitations(`Lihat ${namedRange} …`, [namedRangeChunk]).grounded).toEqual([
+      namedRange,
+    ]);
+    expect(
+      citationResolutionsIn(`Lihat ${namedRange} …`, knownCitationLabels([namedRangeChunk])),
+    ).toEqual([]);
   });
 });

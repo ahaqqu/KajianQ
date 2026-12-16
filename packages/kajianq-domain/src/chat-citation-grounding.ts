@@ -63,7 +63,9 @@ import type { KitabWorkId } from "./kitab-source";
  * `QS. 2:286`), for a single address and for every address a named range
  * declares. The comparison still requires the numeric label to be retrieved, so
  * an unknown name or an unretrieved address refuses; the reviewer records the
- * mapping on the trace.
+ * mapping on the trace. A span that exactly equals a retrieved label grounds as
+ * written and applies no mapping; the record reads the comparison result below,
+ * so it lists only a comparison the gate actually made.
  *
  * **A declared list of ONE is a list too, and the branch reads the declaration
  * itself.** Rule 2 decides a declared list of any width: a range whose endpoints
@@ -111,16 +113,31 @@ export function groundingLabelsFor(
       return workGrounding(candidate, known, written.workId);
     }
   }
-  return addressGrounding(candidate, known);
+  return compareAddress(candidate, known).grounded;
 }
 
-/** The gate's address rule, without the work a kitab span may name. */
-function addressGrounding(candidate: string, known: ReadonlySet<string>): readonly string[] | null {
-  if (known.has(candidate)) return [candidate];
+/**
+ * The address rule's one result for a span: the labels the gate grounds it to
+ * (`grounded`), and the named-surah comparison the gate applied (`resolved`).
+ * `resolved` is the mapped address list only when the span's comparison form
+ * changed under the surah-name table and the gate compared under it; it is
+ * `null` for an as-written grounding, an already-numeric address, or a name the
+ * table cannot resolve. The reviewer's resolution record reads this same result,
+ * so it never reports a mapping the gate did not apply.
+ */
+type AddressComparison = {
+  readonly grounded: readonly string[] | null;
+  readonly resolved: readonly string[] | null;
+};
+
+function compareAddress(candidate: string, known: ReadonlySet<string>): AddressComparison {
+  // The span is a retrieved label as written: ground it there and apply no
+  // mapping, so the trace records no named-surah comparison for this span.
+  if (known.has(candidate)) return { grounded: [candidate], resolved: null };
   // A declared list the grammar could not enumerate is unverifiable: refuse
   // outright, before the branch below can mistake it for a single address.
   const declared = addressesNamedBy(candidate);
-  if (declared === null) return null;
+  if (declared === null) return { grounded: null, resolved: null };
   // ADR-0049: every address the citation's own grammar declares it names must be
   // present — a declared list of ONE exactly like a list of two. The branch is
   // keyed to the grammar's DECLARATION (`declaresAddressList`), read from the
@@ -128,22 +145,25 @@ function addressGrounding(candidate: string, known: ReadonlySet<string>): readon
   // declaration is the one owner of that fact. A grammar that declares no list
   // has no address list to decide address by address: it names the label itself
   // whole and keeps the extension rule below.
-  const named = declared
-    .map(canonicalizeCitationSpelling)
-    .map((address) => resolveNamedSurahAddress(address) ?? address);
+  const written = declared.map(canonicalizeCitationSpelling);
+  const compared = written.map((address) => resolveNamedSurahAddress(address) ?? address);
+  const resolved = compared.some((label, index) => label !== written[index]) ? compared : null;
   if (declaresAddressList(candidate)) {
     // A declared list that enumerated nothing is unverifiable too: refuse it
     // rather than grounding a citation on an empty set.
-    if (named.length === 0) return null;
-    return named.every((address) => known.has(address)) ? named : null;
+    if (compared.length === 0) return { grounded: null, resolved };
+    return {
+      grounded: compared.every((address) => known.has(address)) ? compared : null,
+      resolved,
+    };
   }
-  // The extension rule can match more than one known label (a shortened label
-  // and the same label carrying the grade), so all matches come back: this
-  // function's result is then exactly the labels the gate records as grounded
-  // for that span.
+  // The extension rule matches the retrieved label as written, so it applies no
+  // named-surah comparison: the extension returns the labels it found, never a
+  // resolution. It can match more than one known label (a shortened label and the
+  // same label carrying the grade), so all matches come back: this function's
+  // result is then exactly the labels the gate records as grounded for that span.
   const extended = [...known].filter((label) => candidate.startsWith(`${label} `));
-  if (extended.length > 0) return extended;
-  return null;
+  return { grounded: extended.length > 0 ? extended : null, resolved: null };
 }
 
 /** One drafted citation label whose named-surah address the gate compares under numeric corpus labels. */
@@ -156,22 +176,22 @@ export type CitationResolution = {
 
 /**
  * Every named-surah citation label in a draft and the corpus labels the gate
- * compares it as. The scan, the declared address list and the name resolution
- * are the gate's own, so the record cannot disagree with the decision it
- * explains: a label whose surah name resolves to no surah in the table maps to
- * nothing and is not recorded here — the gate's refusal names that label whole.
- * Only a label that actually changed is listed; a numeric draft resolves to
- * itself and leaves no record.
+ * compares it as, in citation order. The scan, the declared address list, the
+ * name resolution and the retrieved-label set are the gate's own, so the record
+ * cannot disagree with the decision it explains: a label that exactly equals a
+ * retrieved label grounds as written and applies no mapping (and is not listed),
+ * a label whose surah name resolves to no surah maps to nothing and is not
+ * listed, and a mapping the gate compared and refused on is listed.
  */
-export function citationResolutionsIn(answer: string): CitationResolution[] {
+export function citationResolutionsIn(
+  answer: string,
+  known: ReadonlySet<string>,
+): CitationResolution[] {
   const resolutions: CitationResolution[] = [];
   for (const span of citationSpansIn(answer)) {
-    const declared = addressesNamedBy(span.label);
-    if (declared === null || declared.length === 0) continue;
-    const written = declared.map(canonicalizeCitationSpelling);
-    const labels = written.map((address) => resolveNamedSurahAddress(address) ?? address);
-    if (labels.every((label, index) => label === written[index])) continue;
-    resolutions.push({ written: span.label, labels });
+    const resolved = compareAddress(span.label, known).resolved;
+    if (resolved === null) continue;
+    resolutions.push({ written: span.label, labels: resolved });
   }
   return resolutions;
 }

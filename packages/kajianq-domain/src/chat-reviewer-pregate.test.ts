@@ -1048,6 +1048,17 @@ describe("named-surah citations through the reviewer stage", () => {
     ).toEqual([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }]);
   });
 
+  it("records no resolution when the retrieved label is the named label the draft wrote", async () => {
+    const named = "QS. al-Baqarah:286";
+    const out = await review(
+      { provider: null },
+      `Menurut ${named}, Allah tidak membebani seseorang melainkan sesuai kesanggupannya.`,
+      [chunk(named)],
+    );
+    expect(out.text).toContain(named);
+    expect(out.events.some((event) => event.kind === "citation_resolution")).toBe(false);
+  });
+
   it("refuses the QA draft when one cited address was not retrieved, recording the mapping first", async () => {
     const out = await review({ provider: null }, QA_DRAFT, retrieved([285, 286]));
     expect(out.text).not.toContain("QS. al-Baqarah");

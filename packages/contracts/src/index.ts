@@ -46,11 +46,13 @@ export {
 } from "./chat-chain";
 export {
   ChatTraceChunkSchema,
+  ChatTraceCitationResolutionSchema,
   ChatTraceFrameSchema,
   ChatTraceModelSchema,
   ChatTraceReviewerItemSchema,
   ChatTraceReviewerSchema,
   type ChatTraceChunk,
+  type ChatTraceCitationResolution,
   type ChatTraceFrame,
   type ChatTraceModel,
   type ChatTraceReviewer,

@@ -9,6 +9,7 @@
  * `chat-citation-validator`).
  */
 import { CITATION_GRAMMARS, type CitationGrammar } from "./chat-citation-grammar";
+import { quranHeadOf } from "./chat-citation-range";
 import { surahNumberForName } from "./surah-reference";
 
 function grammarAtStart(
@@ -85,34 +86,26 @@ export function addressesNamedBy(label: string): readonly string[] | null {
 }
 
 /**
- * The Quran address shape whose surah slot is written by name. The address is
- * the one the Quran grammar already identified (`addressesNamedBy`), so this
- * read interprets only its `QS. <surah>:<ayah>` slot — never a second scan of
- * the draft.
- */
-const QURAN_ADDRESS = /^Q\.?S(?:\.|\s)\s*([^\s:,[\]()]+)\s*:\s*(\p{Nd}+)$/iu;
-
-/**
  * The corpus's numeric label for a Quran address whose surah is written by name
  * (`QS. Al-Baqarah:286` → `QS. 2:286`), or `null` when the address is already
  * numeric or names a surah the reviewed table does not carry.
  *
- * A named spelling addresses the same stored identity as its numeric label, so
- * it grounds exactly when the numeric label is retrieved. An unknown name maps
- * to nothing and stays refused — it is never guessed into a surah the draft did
- * not name. The ayah digits are left exactly as written; an ayah the corpus does
- * not carry still refuses because no retrieved label matches it.
+ * The head's two slots come from `quranHeadOf` in `chat-citation-range` — the
+ * one parser of the Quran head the range bound reads too — so this resolver
+ * adds only the surah-name lookup and carries no second reading of the address
+ * shape. A named spelling addresses the same stored identity as its numeric
+ * label, so it grounds exactly when the numeric label is retrieved. An unknown
+ * name maps to nothing and stays refused — it is never guessed into a surah the
+ * draft did not name. The ayah digits are left exactly as written; an ayah the
+ * corpus does not carry still refuses because no retrieved label matches it.
  */
 export function resolveNamedSurahAddress(address: string): string | null {
-  const match = QURAN_ADDRESS.exec(address);
-  if (match === null) return null;
-  const token = match[1];
-  const ayah = match[2];
-  if (token === undefined || ayah === undefined) return null;
-  if (/^\p{Nd}+$/u.test(token)) return null;
-  const surah = surahNumberForName(token);
+  const head = quranHeadOf(address);
+  if (head === null) return null;
+  if (/^\p{Nd}+$/u.test(head.surah)) return null;
+  const surah = surahNumberForName(head.surah);
   if (surah === null) return null;
-  return `QS. ${surah}:${ayah}`;
+  return `QS. ${surah}:${head.ayah}`;
 }
 
 /**

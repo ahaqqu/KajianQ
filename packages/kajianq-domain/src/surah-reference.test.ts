@@ -9,7 +9,12 @@ import {
   normalizeSurahText,
   withoutArticle,
 } from "./surah-names";
-import { detectSurahReference, surahNumberForName, type SurahReference } from "./surah-reference";
+import {
+  detectSurahReference,
+  surahNameForms,
+  surahNumberForName,
+  type SurahReference,
+} from "./surah-reference";
 
 /**
  * Surah/verse-reference detection (ADR-0045).
@@ -72,6 +77,30 @@ describe("surahNumberForName — the citation surah slot", () => {
     expect(surahNumberForName("Al-Foo")).toBeNull();
     expect(surahNumberForName("")).toBeNull();
     expect(surahNumberForName("  ")).toBeNull();
+  });
+
+  it("generates no spelling form two surahs share, and every form resolves to its surah", () => {
+    const owners = new Map<string, Set<number>>();
+    for (const { form, surah } of surahNameForms()) {
+      const surahs = owners.get(form) ?? new Set<number>();
+      surahs.add(surah);
+      owners.set(form, surahs);
+    }
+    const collisions = [...owners]
+      .filter(([, surahs]) => surahs.size > 1)
+      .map(([form, surahs]) => `${form}: ${[...surahs].sort((a, b) => a - b).join(", ")}`);
+    expect(collisions).toEqual([]);
+    for (const { form, surah } of surahNameForms()) {
+      expect(surahNumberForName(form), form).toBe(surah);
+    }
+  });
+
+  it("fails closed when two entries generate the same form", () => {
+    const names = [
+      { number: 1, name: "Al-Fatihah" },
+      { number: 2, name: "Fatihah" },
+    ];
+    expect(surahNumberForName("Fatihah", names)).toBeNull();
   });
 });
 

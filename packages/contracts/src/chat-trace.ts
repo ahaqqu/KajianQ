@@ -91,6 +91,21 @@ export const ChatTraceReviewerSchema = v.object({
 export type ChatTraceReviewer = v.InferOutput<typeof ChatTraceReviewerSchema>;
 
 /**
+ * One citation the deterministic reviewer gate compared under a different corpus
+ * label: the label the draft wrote (a citation address written by name) and the
+ * numeric labels the gate compared it as, in declared order. Projected from the
+ * persisted `citation_resolution` event; the panel shows the written label
+ * beside the labels the gate compared it as, so the mapping the gate applied is
+ * visible to the reader rather than silent.
+ */
+export const ChatTraceCitationResolutionSchema = v.object({
+  written: v.pipe(v.string(), v.minLength(1)),
+  labels: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)),
+});
+
+export type ChatTraceCitationResolution = v.InferOutput<typeof ChatTraceCitationResolutionSchema>;
+
+/**
  * One model that served the answer, with the short roles its calls served.
  * `id` is the opaque `model_configs` identity; `roles` are product vocabulary
  * (the API assigns them from the call's stage and purpose), so the panel can
@@ -116,7 +131,8 @@ export type ChatTraceModel = v.InferOutput<typeof ChatTraceModelSchema>;
  * against the answer; `technical` carries the router intent, the sub-queries,
  * the scored chunks, the models that served the answer (opaque `modelId`
  * strings from `model_configs`, each with the short roles it served), the
- * reviewer pre-gate's verdict, and the refusal the run settled on when the
+ * reviewer pre-gate's verdict, the named-surah citation resolutions the
+ * deterministic gate applied, and the refusal the run settled on when the
  * trace recorded one. Emitted live as the
  * SSE `trace` frame (after `citations`, before `done`) and per assistant
  * message on the rehydration transcript; `messageId` names the message it
@@ -160,6 +176,16 @@ export const ChatTraceFrameSchema = v.object({
     models: v.array(ChatTraceModelSchema),
     /** The reviewer pre-gate's verdict, when the persisted trace recorded one. */
     reviewer: v.optional(ChatTraceReviewerSchema),
+    /**
+     * The named-surah citation resolutions the deterministic gate applied, when
+     * the persisted trace recorded a `citation_resolution` event: each drafted
+     * label beside the numeric corpus labels the gate compared it as. Absent when
+     * the gate applied no mapping, so absence is "the draft's citations were
+     * compared as written", never an empty claim.
+     */
+    citationResolutions: v.optional(
+      v.pipe(v.array(ChatTraceCitationResolutionSchema), v.minLength(1)),
+    ),
     /**
      * The refusal the run settled on, when its trace recorded one — the answer
      * the reader is looking at is the product's own text or a declined draft, and

@@ -53,6 +53,7 @@ export const traceMessages = {
     traceReviewerScoreLabel: "support score",
     traceReviewerUnscored: "not judged",
     traceReviewerUnattested: "no passage",
+    traceCitationResolutionsLabel: "Citations resolved",
   },
   id: {
     traceToggle: "Lihat bagaimana jawaban ini disusun",
@@ -101,5 +102,6 @@ export const traceMessages = {
     traceReviewerScoreLabel: "skor dukungan",
     traceReviewerUnscored: "tidak dinilai",
     traceReviewerUnattested: "tanpa cuplikan sumber",
+    traceCitationResolutionsLabel: "Sitasi yang diselesaikan",
   },
 } as const;

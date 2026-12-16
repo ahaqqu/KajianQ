@@ -770,6 +770,14 @@ describe("POST /v1/chat", () => {
       "QS. 2:285",
       "QS. 2:286",
     ]);
+    const traceFrame = JSON.parse(frames.find((f) => f.event === "trace")?.data ?? "null") as {
+      technical: { citationResolutions?: { written: string; labels: string[] }[] };
+    };
+    expect(traceFrame.technical.citationResolutions).toEqual([
+      { written: "QS. al-Baqarah:284", labels: ["QS. 2:284"] },
+      { written: "QS. al-Baqarah:285", labels: ["QS. 2:285"] },
+      { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+    ]);
   }, 15000);
 
   it("still refuses a surah-name draft when one cited address was not retrieved", async () => {
