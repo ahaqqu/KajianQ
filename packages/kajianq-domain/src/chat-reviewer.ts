@@ -15,6 +15,7 @@ import { applyProductRules } from "./chat-postprocess";
 import { runCitationPregate, validateCitations } from "./chat-reviewer-pregate";
 import {
   buildReviewMessages,
+  chatSystemPrompt,
   refusalDraftDecision,
   refusalTextFor,
   type KajianQFilters,
@@ -113,7 +114,11 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
           // each ships is the table's (skip the paid reviewer, ADR-0009, never
           // an `Always` rule or the reader's ability to tell a refusal from
           // prose).
-          const decision = refusalDraftDecision(draft.text, { grounded, ungrounded });
+          const decision = refusalDraftDecision(
+            draft.text,
+            { grounded, ungrounded },
+            chatSystemPrompt(deps.language ?? "id"),
+          );
           if (decision !== null) {
             run.record({
               stage: "reviewer",

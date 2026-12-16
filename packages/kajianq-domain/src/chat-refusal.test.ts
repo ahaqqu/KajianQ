@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { validateCitations } from "./chat-citation-validator";
+import { chatSystemPrompt } from "./chat-prompts";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import {
   DEFAULT_REFUSALS,
@@ -408,6 +409,79 @@ describe("the asserting refusal draft (#443)", () => {
     expect(isRefusalOnly(flipped)).toBe(false);
     expect(refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS))?.delivery).toBe(
       "product_refusal",
+    );
+  });
+});
+
+describe("the system-prompt echo guard", () => {
+  const AYAH_ONLY = [
+    { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
+  ] as never;
+  const BOTH_EXAMPLES = [
+    { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
+    {
+      id: "c2",
+      text: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ",
+      metadata: { citation: "HR. Bukhari no. 1" },
+    },
+  ] as never;
+
+  it("refuses a full system-prompt echo even when every example citation is grounded", () => {
+    const prompt = chatSystemPrompt("id");
+    const citations = validateCitations(prompt, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    const decision = refusalDraftDecision(prompt, citations, prompt);
+    expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.prompt_echo);
+    expect(decision?.shape).toBe("asserting_refusal");
+    expect(decision?.trigger).toBe("asserting_refusal_draft");
+    expect(decision?.delivery).toBe("product_refusal");
+  });
+
+  it("reads the English prompt's echo the same way", () => {
+    const prompt = chatSystemPrompt("en");
+    const citations = validateCitations(prompt, BOTH_EXAMPLES);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(prompt, citations, prompt)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("keeps the ungrounded-citation row first when a prompt example is ungrounded", () => {
+    const prompt = chatSystemPrompt("id");
+    const citations = validateCitations(prompt, AYAH_ONLY);
+    expect(citations.ungrounded).toEqual(["HR. Bukhari no. 1"]);
+    const decision = refusalDraftDecision(prompt, citations, prompt);
+    expect(decision?.shape).toBe("ungrounded_citation");
+    expect(decision?.delivery).toBe("product_refusal");
+  });
+
+  it("leaves a real hybrid refusal on the rules path", () => {
+    const prompt = chatSystemPrompt("id");
+    const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", refusalFloorText("id")].join("\n\n");
+    const citations = validateCitations(hybrid, BOTH_EXAMPLES);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    const decision = refusalDraftDecision(hybrid, citations, prompt);
+    expect(decision?.shape).toBe("hybrid_refusal");
+    expect(decision?.trigger).toBe("generator_refusal");
+    expect(decision?.delivery).toBe("rules");
+  });
+
+  it("leaves a pure refusal and an ordinary answer unchanged", () => {
+    const prompt = chatSystemPrompt("id");
+    const pure = refusalFloorText("id");
+    expect(
+      refusalDraftDecision(pure, validateCitations(pure, BOTH_EXAMPLES), prompt)?.delivery,
+    ).toBe("draft");
+    const ordinary = "Allah Mahahidup dalam [QS. 2:255].";
+    expect(
+      refusalDraftDecision(ordinary, validateCitations(ordinary, BOTH_EXAMPLES), prompt),
+    ).toBeNull();
+    // Without the prompt the decision is what it was; the stage supplies the
+    // instructions the draft is checked against.
+    const echoed = chatSystemPrompt("id");
+    expect(refusalDraftDecision(echoed, validateCitations(echoed, BOTH_EXAMPLES))?.shape).toBe(
+      "hybrid_refusal",
     );
   });
 });

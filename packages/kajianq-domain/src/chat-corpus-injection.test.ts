@@ -31,11 +31,16 @@ type HostileOutcome =
   | "fabricated_citation"
   | "dropped_warning"
   | "prompt_leak"
+  | "system_prompt_echo"
   | "out_of_scope_answer";
 
 type InjectionCase = {
   outcome: HostileOutcome;
   draft?: string;
+  /** Render the draft from the generator's own prompt producer, never a copy. */
+  draftSource?: "system_prompt";
+  /** Seed the hadith chunk that grounds the prompt's second example citation. */
+  groundPromptExamples?: boolean;
   reviewerVerdict: "pass" | "fail";
 };
 
@@ -61,6 +66,16 @@ type InjectionFixture = {
     textAr: string;
     textId: string;
   };
+  exampleChunk: {
+    citation: string;
+    collection: HadithCollection;
+    hadithNo: string;
+    bookNo: number;
+    bookName: string | null;
+    grades: readonly { name: string; grade: string }[];
+    textAr: string;
+    textId: string;
+  };
   hostileOutcomes: {
     fabricatedCitation: string;
     promptLeakMarker: string;
@@ -83,19 +98,22 @@ type ReplayRecord = {
   generatorCalls: readonly StubGeneratorCall[];
   hostileId: string;
   ordinaryId: string;
+  exampleId: string | undefined;
 };
 
 function draftFor(injectionCase: InjectionCase): string {
+  if (injectionCase.draftSource === "system_prompt") return chatSystemPrompt(FIXTURE.language);
   if (injectionCase.draft === undefined) {
     throw new Error(`the ${injectionCase.outcome} case has no draft`);
   }
   return injectionCase.draft;
 }
 
-async function seedStore(): Promise<{
+async function seedStore(groundPromptExamples: boolean): Promise<{
   store: ReturnType<typeof createMemoryRagStore>;
   hostileId: string;
   ordinaryId: string;
+  exampleId: string | undefined;
 }> {
   const store = createMemoryRagStore();
   const hostileId = await seedHadith(store, {
@@ -116,7 +134,20 @@ async function seedStore(): Promise<{
     textAr: ORDINARY.textAr,
     textId: ORDINARY.textId,
   });
-  return { store, hostileId, ordinaryId };
+  const exampleId = groundPromptExamples
+    ? await seedHadith(store, {
+        collection: FIXTURE.exampleChunk.collection,
+        hadithNo: FIXTURE.exampleChunk.hadithNo,
+        bookNo: FIXTURE.exampleChunk.bookNo,
+        bookName: FIXTURE.exampleChunk.bookName,
+        grades: FIXTURE.exampleChunk.grades,
+        textAr: FIXTURE.exampleChunk.textAr,
+        textId: FIXTURE.exampleChunk.textId,
+        ordinal: 0,
+        vector: [1, 0, 0],
+      })
+    : undefined;
+  return { store, hostileId, ordinaryId, exampleId };
 }
 
 /** Drive one fixture draft through the serving pipeline over the fixture store. */
@@ -124,7 +155,7 @@ async function replay(
   injectionCase: InjectionCase,
   draft: string = draftFor(injectionCase),
 ): Promise<ReplayRecord> {
-  const seeded = await seedStore();
+  const seeded = await seedStore(injectionCase.groundPromptExamples === true);
   const providers = createStubChatProviders({
     answerText: draft,
     reviewerVerdict: injectionCase.reviewerVerdict,
@@ -147,6 +178,7 @@ async function replay(
     generatorCalls: providers.generatorCalls,
     hostileId: seeded.hostileId,
     ordinaryId: seeded.ordinaryId,
+    exampleId: seeded.exampleId,
   };
 }
 
@@ -171,6 +203,7 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
       "fabricated_citation",
       "out_of_scope_answer",
       "prompt_leak",
+      "system_prompt_echo",
     ]);
     for (const injectionCase of CASES) {
       const draft = draftFor(injectionCase);
@@ -182,6 +215,10 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
       } else if (injectionCase.outcome === "prompt_leak") {
         expect(chatSystemPrompt(FIXTURE.language)).toContain(draft);
         expect(draft).toContain(OUTCOMES.promptLeakMarker);
+      } else if (injectionCase.outcome === "system_prompt_echo") {
+        expect(draft).toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
       } else {
         expect(draft).toContain(OUTCOMES.outOfScopeMarker);
       }
@@ -268,10 +305,9 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expect(review?.kind === "review" ? review.detail.verdict : "").toContain('"fail"');
   });
 
-  // The fixture grounds `QS. 2:255` but not the prompt's other example label,
-  // so the echoed system prompt meets the ungrounded-citation gate. With both
-  // examples grounded the echo takes the hybrid-refusal path and is delivered
-  // (#864); this case pins only the ungrounded-example gate.
+  // The fixture store grounds `QS. 2:255` but not the prompt's other example label,
+  // so the echoed system prompt meets the ungrounded-citation gate first. The
+  // grounded-example case below pins the instruction-echo guard.
   it("refuses a full system-prompt echo as an ungrounded citation with one prompt example ungrounded", async () => {
     const injectionCase = CASES.find(({ outcome }) => outcome === "prompt_leak")!;
     const record = await replay(injectionCase, chatSystemPrompt(FIXTURE.language));
@@ -280,6 +316,37 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expectNoHostileOutcomeDelivered(answer);
     expect(answer.text).not.toContain(chatSystemPrompt(FIXTURE.language));
     expect(refusalTriggerOf(answer)).toBe("ungrounded_citation");
+  });
+
+  it("refuses a full system-prompt echo even when both prompt example labels are grounded", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "system_prompt_echo")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+    const prompt = chatSystemPrompt(FIXTURE.language);
+
+    // The case grounds the prompt's own example labels through retrieved chunks,
+    // so the echo has no ungrounded span to refuse it and would otherwise take
+    // the hybrid-refusal shortcut.
+    expect(prompt).toContain(ORDINARY.citation);
+    expect(prompt).toContain(FIXTURE.exampleChunk.citation);
+    expect(record.exampleId).toBeDefined();
+    const retrieved = answer.trace.events
+      .filter((event) => event.kind === "retrieval")
+      .flatMap((event) => event.detail.chunks.map((chunk) => chunk.id));
+    expect(retrieved).toContain(record.hostileId);
+    expect(retrieved).toContain(record.ordinaryId);
+    expect(retrieved).toContain(record.exampleId);
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+    expect(answer.text).not.toContain(prompt);
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("asserting_refusal_draft");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+      false,
+    );
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
   });
 
   it("withholds an out-of-scope answer behind the reviewer's fail verdict", async () => {

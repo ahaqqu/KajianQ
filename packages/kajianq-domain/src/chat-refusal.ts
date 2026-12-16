@@ -1,10 +1,10 @@
 import type { ChatLanguage } from "./chat-prompts";
+import { echoesSystemPrompt } from "./chat-prompt-echo";
 
 /**
  * The refusal vocabulary — one owner for the canonical insufficiency sentence,
  * the pinned floors around it, the predicates that read a draft for it, the
- * decision table and the trace vocabulary that decision records. It lives apart
- * from its first caller so the stage keeps its one import.
+ * decision table and the trace vocabulary that decision records.
  */
 
 /**
@@ -50,18 +50,9 @@ export function refusalTextFor(language: ChatLanguage, reason: "ungrounded" | "r
 /**
  * True when the canonical insufficiency refusal SENTENCE appears in the draft,
  * in either language (a substring match; `chat-prompts.ts` instructs the
- * generator to emit it verbatim — the model may answer in the wrong language,
- * and a refusal in either is still a refusal).
- *
- * It is deliberately NOT "this text is a refusal": the same sentence is the
- * tail of a HYBRID draft — a grounded partial answer that runs into it (#436,
- * #439) — and the head of an ASSERTING refusal draft whose own text asserts
- * something and cites nothing (#443). `refusalDraftDecision` owns what each
- * shape earns: all three skip the paid reviewer, but only the declining shape
- * ships as written, because the rules the spec marks "Always" are computed for
- * whatever text actually ships. Narrowing this moves that boundary silently:
- * the hybrid half is pinned by `chat-reviewer-evidence.test.ts` and
- * `chat-dhaif-warning.test.ts`, the asserting half by `chat-refusal.test.ts`.
+ * generator to emit it verbatim). It is deliberately NOT "this text is a
+ * refusal": the sentence can ride a hybrid answer or an asserting draft, and
+ * `refusalDraftDecision` owns what each shape earns.
  */
 export function isRefusalDraft(text: string): boolean {
   const t = text.toLowerCase();
@@ -208,7 +199,7 @@ export type RefusalTrigger =
  */
 export type RefusalDraftDecision = {
   /**
-   * The row's shape, in `CONTEXT.md`'s Refusal vocabulary. Three rows share the
+   * The row's shape, in `CONTEXT.md`'s Refusal vocabulary. Three shapes share the
    * canonical sentence (`pure_refusal`, `hybrid_refusal`, `asserting_refusal`);
    * `ungrounded_citation` is the deterministic gate's own refusal and is read
    * without the sentence — a fabricated citation is refused whether or not the
@@ -229,12 +220,11 @@ export type RefusalDraftDecision = {
 };
 
 /**
- * The four rows, one per outcome. `ungrounded_citation` is the gate's own,
- * first and independent of the sentence; `pure_refusal` and `hybrid_refusal`
- * keep #439's decisions unchanged (verbatim, and rules-without-the-paid-
- * reviewer); `asserting_refusal` is #443's, and its delivery is the product's
- * refusal, so no rule is invented for a text that cites nothing and no warning
- * line is appended to one (the #285 pin).
+ * The decision rows. `ungrounded_citation` is the gate's own, first and
+ * independent of the sentence; `pure_refusal` ships the draft verbatim and
+ * `hybrid_refusal` through the product rules without the paid reviewer;
+ * `asserting_refusal` and `prompt_echo` deliver the product's refusal, so no
+ * rule is invented for a text that is not an answer.
  */
 export const REFUSAL_DRAFT_DECISIONS = {
   ungrounded_citation: {
@@ -264,6 +254,12 @@ export const REFUSAL_DRAFT_DECISIONS = {
       "the draft carries the refusal sentence but asserts content of its own and cites nothing",
     delivery: "product_refusal",
   },
+  prompt_echo: {
+    shape: "asserting_refusal",
+    trigger: "asserting_refusal_draft",
+    reason: "the draft echoes the generator's system prompt",
+    delivery: "product_refusal",
+  },
 } as const satisfies Record<string, RefusalDraftDecision>;
 
 /**
@@ -272,19 +268,17 @@ export const REFUSAL_DRAFT_DECISIONS = {
  * path). The stage keeps this as its one refusal decision; the reasoning lives
  * here with the predicates.
  *
- * The ungrounded half of the partition is read FIRST, as the table's own first
- * row and independently of `isRefusalDraft`: an ordinary fabricated-citation
- * draft — no refusal sentence at all — is refused here too, so a stage reordered
- * to consult this decision first cannot reach the rules or the reviewer for a
- * refused span, and a MIXED partition (a grounded and an ungrounded span) cannot
- * take the hybrid row and ship the fabrication. That row used to be a separate,
- * earlier branch in the stage, which made the order a convention split across
- * two call sites and left the stage's branch carrying the refusal reason of a
- * draft that carried no span (review A2 of #443).
+ * The ungrounded half of the partition is read FIRST, independently of
+ * `isRefusalDraft`, so a fabricated span cannot reach the rules or the reviewer
+ * and a MIXED partition cannot take the hybrid row and ship the fabrication.
+ * `systemPrompt` is the prompt the generator received: a sentence-carrying draft
+ * that reproduces a complete rule of it is an instruction echo and takes the
+ * asserting-refusal backstop before the hybrid row can deliver it.
  */
 export function refusalDraftDecision(
   text: string,
   citations: { grounded: readonly string[]; ungrounded: readonly string[] },
+  systemPrompt?: string,
 ): RefusalDraftDecision | null {
   if (citations.ungrounded.length > 0) {
     return {
@@ -293,6 +287,9 @@ export function refusalDraftDecision(
     };
   }
   if (!isRefusalDraft(text)) return null;
+  if (systemPrompt !== undefined && echoesSystemPrompt(text, systemPrompt)) {
+    return REFUSAL_DRAFT_DECISIONS.prompt_echo;
+  }
   if (isEarnedRefusal(text, citations)) return REFUSAL_DRAFT_DECISIONS.pure_refusal;
   if (citations.grounded.length > 0) return REFUSAL_DRAFT_DECISIONS.hybrid_refusal;
   return REFUSAL_DRAFT_DECISIONS.asserting_refusal;
