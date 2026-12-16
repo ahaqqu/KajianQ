@@ -229,6 +229,7 @@ describe("useChat — transcript vs. the live turn and the route", () => {
   });
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
@@ -603,6 +604,7 @@ describe("useChat — transcript vs. the live turn and the route", () => {
     // so the cap on each mount's recovery request is what keeps them from
     // hammering the endpoint: a macrotask-resolved transcript lets a loop run
     // far enough to be observed if that boundary ever disappears.
+    vi.useFakeTimers();
     const client = makeClient();
     let requests = 0;
     mocks.rehydrateSession.mockImplementation(() => {
@@ -611,13 +613,26 @@ describe("useChat — transcript vs. the live turn and the route", () => {
     });
     mountChat(client);
     mountChat(client);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    });
+    // Transcripts resolve on a macrotask and query notifications run on one,
+    // so advance virtual time one turn at a time: the chain's length, not the
+    // host's load, decides when the query has gone quiet.
+    const settle = async (): Promise<void> => {
+      let quietTurns = 0;
+      for (let turn = 0; turn < 20 && quietTurns < 2; turn += 1) {
+        const before = requests;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1);
+        });
+        quietTurns = requests === before && client.isFetching() === 0 ? quietTurns + 1 : 0;
+      }
+    };
+    await settle();
+    expect(client.isFetching()).toBe(0);
+    // Both mounts fetched and the capped recovery request followed: a chain
+    // that never ran would settle at the mount fetches alone.
+    expect(requests).toBeGreaterThanOrEqual(3);
     const settled = requests;
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    });
+    await settle();
     expect(requests).toBe(settled);
     expect(requests).toBeLessThanOrEqual(3);
   });
