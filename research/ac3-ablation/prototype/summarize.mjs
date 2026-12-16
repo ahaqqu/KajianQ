@@ -56,21 +56,51 @@ for (const arm of arms) {
 }
 push();
 
+push(`## Means on meaningful subsets`);
+push();
+const subsets = [
+  ["all fixture rows", results.questions],
+  ["answerable rows", results.questions.filter((q) => q.expectedBehavior === "answer")],
+  [
+    "rows with required citations",
+    results.questions.filter((q) => (q.requiredCitations ?? []).length > 0),
+  ],
+];
+push(`| subset | n | A source | A address | B source | B address | C source | C address |`);
+push(`| --- | --- | --- | --- | --- | --- | --- | --- |`);
+for (const [label, rows] of subsets) {
+  const cells = [];
+  for (const arm of arms) {
+    const measured = rows.map((q) => q.arms[arm]?.metrics).filter(Boolean);
+    cells.push(
+      measured.length === 0
+        ? ["—", "—"]
+        : [
+            fmt(mean(measured.map((r) => r.sourceTypeRecall))),
+            fmt(mean(measured.map((r) => r.citationAddressRecall))),
+          ],
+    );
+  }
+  push(`| ${label} | ${rows.length} | ${cells.map((c) => `${c[0]} | ${c[1]}`).join(" | ")} |`);
+}
+push();
+
 push(`## Per-question results`);
 push();
 push(
-  `| question | A source | A address | B source | B address | Δ source | Δ address | B router sources | B filters |`,
+  `| question | A source | A address | B source | B address | C source | C address | Δ B−A source | Δ B−A address | B router sources | B filters |`,
 );
-push(`| --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
+push(`| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
 let lowerSource = 0;
 let lowerAddress = 0;
 let higherAddress = 0;
 for (const q of results.questions) {
   const a = q.arms.A?.metrics;
   const b = q.arms.B?.metrics;
+  const c = q.arms.C?.metrics;
   if (!a || !b) {
     push(
-      `| ${q.id} | ${fmt(a?.sourceTypeRecall)} | ${fmt(a?.citationAddressRecall)} | ${fmt(b?.sourceTypeRecall)} | ${fmt(b?.citationAddressRecall)} | — | — | — | — |`,
+      `| ${q.id} | ${fmt(a?.sourceTypeRecall)} | ${fmt(a?.citationAddressRecall)} | ${fmt(b?.sourceTypeRecall)} | ${fmt(b?.citationAddressRecall)} | ${fmt(c?.sourceTypeRecall)} | ${fmt(c?.citationAddressRecall)} | — | — | — | — |`,
     );
     continue;
   }
@@ -80,7 +110,7 @@ for (const q of results.questions) {
   if (da < 0) lowerAddress += 1;
   if (da > 0) higherAddress += 1;
   push(
-    `| ${q.id} | ${fmt(a.sourceTypeRecall)} | ${fmt(a.citationAddressRecall)} | ${fmt(b.sourceTypeRecall)} | ${fmt(b.citationAddressRecall)} | ${fmt(ds)} | ${fmt(da)} | ${JSON.stringify(q.arms.B?.route?.sources ?? [])} | ${JSON.stringify(q.arms.B?.route?.filters ?? {})} |`,
+    `| ${q.id} | ${fmt(a.sourceTypeRecall)} | ${fmt(a.citationAddressRecall)} | ${fmt(b.sourceTypeRecall)} | ${fmt(b.citationAddressRecall)} | ${fmt(c?.sourceTypeRecall)} | ${fmt(c?.citationAddressRecall)} | ${fmt(ds)} | ${fmt(da)} | ${JSON.stringify(q.arms.B?.route?.sources ?? [])} | ${JSON.stringify(q.arms.B?.route?.filters ?? {})} |`,
   );
 }
 push();

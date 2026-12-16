@@ -148,3 +148,51 @@ E3 if run).
 
 **Cost.** E1 = **77,691 µUSD** across 105 paid calls (A 20,250 / 42 calls; B 57,441 / 63 calls),
 8m33s wall clock. Ledger total including E0 = 83,718 µUSD. No generator or reviewer call.
+
+## E2 — Arm C: B's sub-queries without router filters
+
+**Expected before the run (design expectation; the brief fixed C as optional, not a numeric
+prediction).** If B's one gain (`gs-v0-011`, required HR. Muslim no. 534) came from its
+sourceType/grade filters, C would lose it; if it came from the model sub-queries, C would keep
+it. I expected the sub-queries to drive it (the B route's sub-query names the exact hadith), so C
+would match B on `gs-v0-011`. I expected C to match A/B on `gs-v0-010`'s shared miss, because the
+quran chunk's absence was not filter-caused (B's sourceType filter included quran; A was
+unfiltered). C's mean address recall should equal B's 0.95238 and its source-type mean 0.97619.
+C is exploratory: it reuses B's already-sampled routes and makes no router call.
+
+**Setup.** Same harness and question set as E1. C = the four sub-queries B produced (verbatim +
+the same three model sub-queries, read from `data/results.json`), passed to the real retriever
+with `filters: {}`; every deterministic arm and the rerank unchanged. A/B arms in the results
+file were preserved.
+
+**Command.**
+
+```bash
+DATABASE_URL="postgres://kajianq:<password>@127.0.0.1:15433/kajianq?options=-c%20default_transaction_read_only%3Don" \
+AC3_HEAD=65ff1d6 AC3_BUDGET_MICRO_USD=500000 \
+bun --env-file=/home/ahaqqu/Projects/KajianQ/.env \
+  research/ac3-ablation/prototype/run.ts --arms=C
+```
+
+**Result.**
+
+| arm                       | source-type recall | citation-address recall | paid µUSD | paid calls |
+| ------------------------- | ------------------ | ----------------------- | --------- | ---------- |
+| A baseline                | 0.97619            | 0.90476                 | 20,250    | 42         |
+| B router                  | 0.97619            | 0.95238                 | 57,441    | 63         |
+| C sub-queries, no filters | 0.97619            | 0.95238                 | 56,878    | 42         |
+
+All 21 rows are identical between B and C on both metrics. The two non-trivial rows:
+
+- `gs-v0-011`: B and C both have citation-address recall 1 (HR. Muslim no. 534 present); A has 0. The gain therefore comes from the router's model sub-queries, not from its sourceType or
+  grade filters. B filtered its candidates to 49; C's unfiltered set is 55; both contain the
+  required label.
+- `gs-v0-010`: B and C both have source-type 0.5 and address 0; the required QS. 2:275 is absent
+  from both. C's unfiltered set is the same 57 chunks as B's. The miss is not a filter effect.
+
+**Verdict.** The router's filters did not change retrieval recall on Golden Set v0 in this
+sample. The single B>A difference (`gs-v0-011`) is attributable to decomposition; the shared
+residual (`gs-v0-010`) is present with and without filters. The claim is settled and unchanged.
+
+**Cost.** E2 = **56,878 µUSD** across 42 paid calls (21 embeds + 21 reranks), 3m25s wall clock.
+Ledger total after E2 = 140,596 µUSD of the 500,000 µUSD cap.

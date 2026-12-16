@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-16T12:06:56.050Z",
+  "generatedAt": "2026-12-16T12:11:24.322Z",
   "head": "65ff1d6",
   "capMicroUsd": 500000,
-  "ledgerTotalMicroUsd": 83718,
+  "ledgerTotalMicroUsd": 140596,
   "means": {
     "A": {
       "measured": 21,
@@ -17,10 +17,10 @@
       "costMicroUsd": 57441
     },
     "C": {
-      "measured": 0,
-      "meanSourceTypeRecall": null,
-      "meanCitationAddressRecall": null,
-      "costMicroUsd": 0
+      "measured": 21,
+      "meanSourceTypeRecall": 0.9761904761904762,
+      "meanCitationAddressRecall": 0.9523809523809523,
+      "costMicroUsd": 56878
     }
   },
   "deltas": [
