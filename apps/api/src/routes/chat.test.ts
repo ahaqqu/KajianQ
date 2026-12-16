@@ -8,6 +8,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from "@app/contracts";
 import { parseChatRequest } from "../lib/chat-openapi";
 import { BODY_MAX_BYTES } from "../lib/body";
 import {
+  ayahMetadata,
   DEFAULT_REFUSALS,
   dhaifWarning,
   runStoreEffect,
@@ -68,6 +69,37 @@ async function seed(
   await runStoreEffect<string>(
     store.insertDocChild({ parentId, ...AYAT_KURSI, ...child } as never),
   );
+}
+
+/** Seed several Quran ayahs of Al-Baqarah; the metadata label is the producer's own. */
+async function seedQuranAyahs(
+  store: ReturnType<typeof createMemoryRagStore>,
+  ayahs: readonly number[],
+): Promise<Map<number, string>> {
+  const parentId = await runStoreEffect<string>(
+    store.insertDocParent({ sourceKey: "quran/2", title: "Al-Baqarah", metadata: {} }),
+  );
+  const ids = await runStoreEffect<readonly string[]>(
+    store.insertDocChildren(
+      ayahs.map((ayah) => ({
+        parentId,
+        textRaw: `arabic ${ayah}`,
+        textAr: `النص ${ayah}`,
+        textId: `Terjemahan ${ayah}`,
+        citation: { sourceType: "quran" as const, surah: 2, ayah },
+        embeddingPrimary: [1, 0, 0],
+        embeddingFallback: null,
+        ordinal: ayah - 1,
+        metadata: ayahMetadata({
+          surah: 2,
+          ayah,
+          textAr: `النص ${ayah}`,
+          textId: `Terjemahan ${ayah}`,
+        }),
+      })),
+    ),
+  );
+  return new Map(ayahs.map((ayah, index) => [ayah, ids[index]!]));
 }
 
 /** A memory store wired with a minted test session; returns store + token. */
@@ -683,6 +715,90 @@ describe("POST /v1/chat", () => {
 
     const { answer } = await postChat(token, { message: "Apa itu Ayat Kursi?" });
     expect(answer).toBe("tidak menemukan dalil yang memadai");
+  }, 15000);
+
+  it("grounds a draft written with surah-name labels against the retrieved numeric verses", async () => {
+    const { store, token } = await wiredStore();
+    currentStore = store;
+    const ids = await seedQuranAyahs(store, [284, 285, 286]);
+    currentOverrides = {
+      answerText:
+        "QS. al-Baqarah:284 menegaskan bahwa segala yang ada di langit dan bumi milik Allah, " +
+        "QS. al-Baqarah:285 menegaskan keimanan kepada Allah dan para utusan-Nya, " +
+        "dan QS. al-Baqarah:286 menegaskan Allah tidak membebani seseorang melampaui kesanggupannya.",
+    };
+
+    const { status, answer, frames, meta } = await postChat(token, {
+      message: "QS. 2:286?",
+      language: "en",
+    });
+    expect(status).toBe(200);
+    expect(answer).toContain("QS. al-Baqarah:286");
+
+    const frame = JSON.parse(frames.find((f) => f.event === "citations")?.data ?? "null") as {
+      refusal: boolean;
+      citations: { label: string; carrier: string; arabic: string }[];
+      occurrences: { label: string; carrier: string; start: number; end: number }[];
+    };
+    expect(frame.refusal).toBe(false);
+    expect(frame.citations.map((citation) => citation.label)).toEqual([
+      "QS. al-Baqarah:284",
+      "QS. al-Baqarah:285",
+      "QS. al-Baqarah:286",
+    ]);
+    expect(frame.citations.map((citation) => citation.carrier)).toEqual([
+      ids.get(284),
+      ids.get(285),
+      ids.get(286),
+    ]);
+    expect(frame.occurrences).toHaveLength(3);
+    const first = frame.occurrences[0]!;
+    expect(answer.slice(first.start, first.end)).toBe("QS. al-Baqarah:284");
+
+    const trace = store.allTraces().get(meta.messageId) as
+      | { events: { kind: string; detail?: Record<string, unknown> }[] }
+      | undefined;
+    expect(
+      trace?.events.find((event) => event.kind === "citation_resolution")?.detail?.["resolutions"],
+    ).toEqual([
+      { written: "QS. al-Baqarah:284", labels: ["QS. 2:284"] },
+      { written: "QS. al-Baqarah:285", labels: ["QS. 2:285"] },
+      { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+    ]);
+    expect(trace?.events.find((event) => event.kind === "review")?.detail?.["grounded"]).toEqual([
+      "QS. 2:284",
+      "QS. 2:285",
+      "QS. 2:286",
+    ]);
+  }, 15000);
+
+  it("still refuses a surah-name draft when one cited address was not retrieved", async () => {
+    const { store, token } = await wiredStore();
+    currentStore = store;
+    await seedQuranAyahs(store, [285, 286]);
+    currentOverrides = {
+      answerText:
+        "QS. al-Baqarah:284 menegaskan bahwa segala yang ada di langit dan bumi milik Allah, " +
+        "QS. al-Baqarah:285 menegaskan keimanan kepada Allah dan para utusan-Nya, " +
+        "dan QS. al-Baqarah:286 menegaskan Allah tidak membebani seseorang melampaui kesanggupannya.",
+    };
+
+    const { status, answer, meta } = await postChat(token, {
+      message: "QS. 2:286?",
+      language: "en",
+    });
+    expect(status).toBe(200);
+    expect(answer).toBe(DEFAULT_REFUSALS.en);
+    const trace = store.allTraces().get(meta.messageId) as
+      | { events: { kind: string; detail?: Record<string, unknown>; reason?: string }[] }
+      | undefined;
+    const refusal = trace?.events.find((event) => event.kind === "refusal");
+    expect(refusal?.detail?.["trigger"]).toBe("ungrounded_citation");
+    expect(refusal?.reason).toContain("QS. al-Baqarah:284");
+    expect(refusal?.reason).not.toContain("QS. al-Baqarah:286");
+    expect(
+      trace?.events.find((event) => event.kind === "citation_resolution")?.detail?.["resolutions"],
+    ).toHaveLength(3);
   }, 15000);
 
   it("refuses a fabricated citation written without brackets", async () => {

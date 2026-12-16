@@ -115,6 +115,13 @@ const ROWS: readonly Row[] = [
     present: ["QS. 3:1", "QS. 3:2"],
   },
   {
+    name: "surah-name citation",
+    answer: "Ayat kursi QS. Al-Baqarah:255.",
+    chunks: [chunk("QS. 2:255")],
+    required: ["QS. 2:255"],
+    present: ["QS. 2:255"],
+  },
+  {
     // A bare page address: the full printed label's work-and-page shape is the
     // domain pack's case, because the engine boundary cannot name the producer
     // that formats it.
@@ -203,6 +210,22 @@ describe("the eval reads the gate's grounded list, not the answer text", () => {
         row.name,
       ).toBe(row.required.length === 0 ? 1 : row.present.length / row.required.length);
     }
+  });
+
+  it("compares a surah-name frame label as its numeric address", () => {
+    const frame = { citations: [{ label: "QS. Al-Baqarah:255" }] };
+    expect(
+      citationValidity(["QS. 2:255"], "Ayat kursi QS. Al-Baqarah:255.", {
+        frame,
+        grammar: GRAMMAR,
+      }),
+    ).toBe(1);
+    expect(
+      citationValidity(["QS. 2:256"], "Ayat kursi QS. Al-Baqarah:255.", {
+        frame,
+        grammar: GRAMMAR,
+      }),
+    ).toBe(0);
   });
 
   it("keeps the no-review-event path on the gate's grammar, so a glued marker counts nowhere", () => {

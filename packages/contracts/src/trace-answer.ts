@@ -5,10 +5,10 @@ import { productRulesEventSchema } from "./trace-product-rules";
 
 /**
  * The answer path's trace variants: the context the assembler laid out
- * (`assembly`), every provider call (`llm_call`), the reviewer gate (`review` and
- * the `decision` screen's verdict), the deterministic product rules
- * (`product_rules`, whose contract `./trace-product-rules` owns), and the refusal
- * a run delivered (`refusal`).
+ * (`assembly`), every provider call (`llm_call`), the reviewer gate (`review`,
+ * the citation-resolution record and the `decision` screen's verdict), the
+ * deterministic product rules (`product_rules`, whose contract
+ * `./trace-product-rules` owns), and the refusal a run delivered (`refusal`).
  *
  * `answerEventSchemas` is the tuple `./trace-events` composes into the closed
  * union: `kind` stays the only discriminator, and no reader branches on a module.
@@ -60,6 +60,34 @@ const reviewEventSchema = v.object({
   at: v.pipe(v.number(), v.integer()),
 });
 
+const citationResolutionEventSchema = v.object({
+  /**
+   * The deterministic gate compared a citation label the draft wrote with a
+   * surah-name address under its numeric corpus label. The record is the trace's
+   * statement that a named spelling grounded (or refused) as an address the draft
+   * did not spell numerically, so the substitution is never silent machinery.
+   */
+  stage: v.literal("reviewer"),
+  kind: v.literal("citation_resolution"),
+  detail: v.object({
+    /** One record per drafted label whose named surah resolved to numeric labels,
+     * in draft order; a range records every address it names. */
+    resolutions: v.pipe(
+      v.array(
+        v.object({
+          /** The drafted label as the citation scan normalized it. */
+          written: v.pipe(v.string(), v.minLength(1)),
+          /** The numeric corpus labels the gate compared it as, in declared order. */
+          labels: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)),
+        }),
+      ),
+      v.minLength(1),
+    ),
+  }),
+  cost: v.optional(CostRecordSchema),
+  at: v.pipe(v.number(), v.integer()),
+});
+
 const decisionEventSchema = v.object({
   /**
    * A decision-model call's verdict: the shape every stage that asks a
@@ -102,6 +130,7 @@ export const answerEventSchemas = [
   assemblyEventSchema,
   llmCallEventSchema,
   reviewEventSchema,
+  citationResolutionEventSchema,
   decisionEventSchema,
   productRulesEventSchema,
   refusalEventSchema,

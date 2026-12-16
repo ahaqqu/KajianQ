@@ -21,7 +21,7 @@ import { CITATION_CRITERIA, CITATION_INSTRUCTIONS } from "./decision-bench-promp
  * import surface (the import cap allows five per file, and the deterministic gate
  * stays first in the order). An alias, not a second implementation.
  */
-export { validateCitations } from "./chat-citation-validator";
+export { recordCitationResolutions, validateCitations } from "./chat-citation-validator";
 
 /**
  * The reviewer pre-gate (ADR-0042 adoption): one batched

@@ -2,8 +2,9 @@ import {
   addressesInsideLabel,
   addressesNamedBy,
   declaresAddressList,
+  resolveNamedSurahAddress,
 } from "./chat-citation-addresses";
-import { normalizeCitationLabel } from "./chat-citation-normalize";
+import { citationSpansIn, normalizeCitationLabel } from "./chat-citation-normalize";
 import { canonicalizeCitationSpelling } from "./chat-citation-spelling";
 import { isKitabAddress, resolveWorkPrefix, writtenWorkBefore } from "./chat-citation-work";
 import type { KitabWorkId } from "./kitab-source";
@@ -56,6 +57,13 @@ import type { KitabWorkId } from "./kitab-source";
  * 3. the span **extends** a retrieved label with a grade the chunk did not
  *    carry (`HR. Bukhari no. 573 (Sahih)`), which is the answer's provenance,
  *    not a second address.
+ *
+ * A Quran address whose surah is written by name is compared as the numeric
+ * label the reviewed surah-name table maps it to (`QS. Al-Baqarah:286` →
+ * `QS. 2:286`), for a single address and for every address a named range
+ * declares. The comparison still requires the numeric label to be retrieved, so
+ * an unknown name or an unretrieved address refuses; the reviewer records the
+ * mapping on the trace.
  *
  * **A declared list of ONE is a list too, and the branch reads the declaration
  * itself.** Rule 2 decides a declared list of any width: a range whose endpoints
@@ -120,7 +128,9 @@ function addressGrounding(candidate: string, known: ReadonlySet<string>): readon
   // declaration is the one owner of that fact. A grammar that declares no list
   // has no address list to decide address by address: it names the label itself
   // whole and keeps the extension rule below.
-  const named = declared.map(canonicalizeCitationSpelling);
+  const named = declared
+    .map(canonicalizeCitationSpelling)
+    .map((address) => resolveNamedSurahAddress(address) ?? address);
   if (declaresAddressList(candidate)) {
     // A declared list that enumerated nothing is unverifiable too: refuse it
     // rather than grounding a citation on an empty set.
@@ -134,6 +144,36 @@ function addressGrounding(candidate: string, known: ReadonlySet<string>): readon
   const extended = [...known].filter((label) => candidate.startsWith(`${label} `));
   if (extended.length > 0) return extended;
   return null;
+}
+
+/** One drafted citation label whose named-surah address the gate compares under numeric corpus labels. */
+export type CitationResolution = {
+  /** The drafted label, in the scan's normalized form. */
+  readonly written: string;
+  /** The numeric corpus labels the gate compares that label as, in declared order. */
+  readonly labels: readonly string[];
+};
+
+/**
+ * Every named-surah citation label in a draft and the corpus labels the gate
+ * compares it as. The scan, the declared address list and the name resolution
+ * are the gate's own, so the record cannot disagree with the decision it
+ * explains: a label whose surah name resolves to no surah in the table maps to
+ * nothing and is not recorded here — the gate's refusal names that label whole.
+ * Only a label that actually changed is listed; a numeric draft resolves to
+ * itself and leaves no record.
+ */
+export function citationResolutionsIn(answer: string): CitationResolution[] {
+  const resolutions: CitationResolution[] = [];
+  for (const span of citationSpansIn(answer)) {
+    const declared = addressesNamedBy(span.label);
+    if (declared === null || declared.length === 0) continue;
+    const written = declared.map(canonicalizeCitationSpelling);
+    const labels = written.map((address) => resolveNamedSurahAddress(address) ?? address);
+    if (labels.every((label, index) => label === written[index])) continue;
+    resolutions.push({ written: span.label, labels });
+  }
+  return resolutions;
 }
 
 /** The known label that carries `address` for `workId`, and the works claiming it. */

@@ -21,6 +21,7 @@ import {
   unattestedLabels,
 } from "./chat-reviewer-pregate";
 import { formatKitabCitation } from "./kitab-source";
+import { formatQuranCitation } from "./quran-source";
 import { CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
 import { validateCitations } from "./chat-citation-validator";
 import type { KajianQFilters } from "./filters";
@@ -994,5 +995,72 @@ describe("the work a kitab citation names", () => {
       [{ address: MUDAWWANA, text: "matn al-mudawwana" }],
     ]);
     expect(validateCitations(draft, [umm, mudawwana]).grounded).toEqual([AL_UMM, MUDAWWANA]);
+  });
+});
+
+describe("named-surah citations through the reviewer stage", () => {
+  const label = (ayah: number) => formatQuranCitation({ sourceType: "quran", surah: 2, ayah });
+  const QA_DRAFT =
+    "QS. al-Baqarah:284 menegaskan bahwa segala yang ada di langit dan bumi milik Allah, " +
+    "QS. al-Baqarah:285 menegaskan keimanan kepada Allah dan para utusan-Nya, " +
+    "dan QS. al-Baqarah:286 menegaskan Allah tidak membebani seseorang melampaui kesanggupannya.";
+  const retrieved = (ayahs: readonly number[]) =>
+    ayahs.map((ayah) => chunk(label(ayah), `passage ${ayah}`));
+
+  it("grounds the recorded QA draft spelling against numeric retrieved labels and records the resolution", async () => {
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1, c1: 1, c2: 1 })));
+    const reviewer = countingReviewer();
+    const out = await review(
+      { provider: reviewer.provider as never, decider: pregate.decider },
+      QA_DRAFT,
+      retrieved([284, 285, 286]),
+    );
+    expect(reviewer.calls()).toBe(0);
+    expect(out.text).toContain("QS. al-Baqarah:286");
+    expect(out.events.some((event) => event.kind === "refusal")).toBe(false);
+    const resolution = out.events.find((event) => event.kind === "citation_resolution");
+    expect(
+      resolution?.kind === "citation_resolution" ? resolution.detail.resolutions : null,
+    ).toEqual([
+      { written: "QS. al-Baqarah:284", labels: ["QS. 2:284"] },
+      { written: "QS. al-Baqarah:285", labels: ["QS. 2:285"] },
+      { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+    ]);
+    const decision = decisionEvent(out.events);
+    expect(decision.detail.outcome).toBe("skip");
+    expect(decision.detail.items.map((item) => item.key)).toEqual([
+      "QS. al-Baqarah:284",
+      "QS. al-Baqarah:285",
+      "QS. al-Baqarah:286",
+    ]);
+  });
+
+  it("grounds a 286-only named draft over the numeric 2:286 retrieval", async () => {
+    const out = await review(
+      { provider: null },
+      "Menurut QS. al-Baqarah:286, Allah tidak membebani seseorang melainkan sesuai kesanggupannya.",
+      retrieved([286]),
+    );
+    expect(out.text).toContain("QS. al-Baqarah:286");
+    const resolution = out.events.find((event) => event.kind === "citation_resolution");
+    expect(
+      resolution?.kind === "citation_resolution" ? resolution.detail.resolutions : null,
+    ).toEqual([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }]);
+  });
+
+  it("refuses the QA draft when one cited address was not retrieved, recording the mapping first", async () => {
+    const out = await review({ provider: null }, QA_DRAFT, retrieved([285, 286]));
+    expect(out.text).not.toContain("QS. al-Baqarah");
+    const refusal = out.events.find((event) => event.kind === "refusal");
+    expect(refusal?.kind === "refusal" ? refusal.detail?.trigger : undefined).toBe(
+      "ungrounded_citation",
+    );
+    expect(refusal?.reason).toContain("QS. al-Baqarah:284");
+    expect(refusal?.reason).not.toContain("QS. al-Baqarah:286");
+    const resolution = out.events.find((event) => event.kind === "citation_resolution");
+    expect(
+      resolution?.kind === "citation_resolution" ? resolution.detail.resolutions : [],
+    ).toHaveLength(3);
+    expect(out.events.some((event) => event.kind === "decision")).toBe(false);
   });
 });

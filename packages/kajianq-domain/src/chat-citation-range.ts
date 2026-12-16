@@ -1,4 +1,5 @@
 import { SURAH_AYAH_COUNTS } from "./surah-names";
+import { surahNumberForName } from "./surah-reference";
 
 /**
  * The addresses a Quran **range** names (ADR-0049).
@@ -17,11 +18,12 @@ import { SURAH_AYAH_COUNTS } from "./surah-names";
  *   pack's static table (`SURAH_AYAH_COUNTS`, the same data
  *   `detectSurahReference` validates an explicit address against), so a span
  *   can never enumerate more addresses than the surah has. A surah written by
- *   **name** has no number to look up, so it is bounded by the longest surah
- *   instead — and its addresses are unverifiable against the corpus's numeric
- *   labels anyway, so that form refuses whatever the bound. Only the surah's
- *   bound is ever read here: this module learns nothing about what a chunk
- *   contains, and it is given the grammar's captures, not the draft.
+ *   **name** resolves through the reviewed name table to the same Tanzil number
+ *   ({@link surahNumberForName}), so its range is bounded by that surah's own
+ *   count; a name outside the table is unenumerable and refuses like any other
+ *   list that cannot be verified. Only the surah's bound is ever read here: this
+ *   module learns nothing about what a chunk contains, and it is given the
+ *   grammar's captures, not the draft.
  * - **The interior, and every number a chain writes.** One rule reads both
  *   shapes: the numbers are collected — the head's ayah then each dash-joined
  *   number — and the whole span from the smallest to the largest is named. So
@@ -62,23 +64,22 @@ import { SURAH_AYAH_COUNTS } from "./surah-names";
  */
 const RANGE_HEAD = /Q\.?S(?:\.|\s)\s*([^\s:,[\]()]+)\s*:\s*(\d+)\s*$/iu;
 
-/** The longest surah's ayah count — the bound when the surah is written by name. */
-const LONGEST_SURAH = Math.max(...SURAH_AYAH_COUNTS);
-
 /** Replace the head's ayah with another, keeping the surah exactly as written. */
 function withAyah(head: string, ayah: string): string {
   return head.replace(/:\s*\p{Nd}+$/u, `:${ayah}`);
 }
 
 /**
- * The ayah bound for a surah token: its Tanzil count, the longest surah's when
- * the token is a name, or `null` when it is a number the table does not hold
- * (an impossible surah, which refuses like any other unenumerable list).
+ * The ayah bound for a surah token: its Tanzil count when the token is a number
+ * or a name in the reviewed surah-name table, or `null` when it names no surah
+ * the table holds (an impossible surah or an unknown name, which refuses like
+ * any other unenumerable list).
  */
 function boundFor(surahToken: string): number | null {
   const surah = Number(surahToken);
-  if (!Number.isInteger(surah)) return LONGEST_SURAH;
-  return SURAH_AYAH_COUNTS[surah - 1] ?? null;
+  if (Number.isInteger(surah)) return SURAH_AYAH_COUNTS[surah - 1] ?? null;
+  const named = surahNumberForName(surahToken);
+  return named === null ? null : (SURAH_AYAH_COUNTS[named - 1] ?? null);
 }
 
 /**

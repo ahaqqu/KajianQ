@@ -137,13 +137,16 @@ function hasSurahMarkerBefore(padded: string, index: number): boolean {
 }
 
 /**
- * Every marker-gated comparison form of one name: its canonical normalized
- * words, the article-stripped words, the space-insensitive compact of either
- * (`ya sin` → `yasin`, `an nas` → `annas` — the common one-word
- * transliteration of a two-word name), and the table's explicit aliases
- * (`Thaha`). Every form is still only matched after a `surah`/`surat` marker
- * (see the module comment), which is exactly what keeps the widening safe:
- * `surat Thaha` is unambiguous, bare `Thaha` would not be.
+ * Every comparison form of one name: its canonical normalized words, the
+ * article-stripped words, the space-insensitive compact of either (`ya sin` →
+ * `yasin`, `an nas` → `annas` — the common one-word transliteration of a
+ * two-word name), and the table's explicit aliases (`Thaha`). A question still
+ * matches these only after a `surah`/`surat` marker (see the module comment),
+ * which is what keeps the widening safe: `surat Thaha` is unambiguous, bare
+ * `Thaha` would not be. A citation label's surah slot is different: the
+ * citation marker the grammar required already fills the marker role, so the
+ * same forms resolve `QS. Thaha:20` and `QS. Al-Baqarah:286` without a second
+ * spelling table.
  */
 function nameForms(canonical: string, aliases: readonly string[]): string[] {
   const forms = new Set<string>();
@@ -152,8 +155,10 @@ function nameForms(canonical: string, aliases: readonly string[]): string[] {
     if (form === "") continue;
     forms.add(form);
     // Only a multi-word name has a compact variant — the space is the thing
-    // the one-word spelling drops.
-    if (form.includes(" ")) forms.add(form.replace(/ /g, ""));
+    // the one-word spelling drops. Normalize the joined form too: dropping a
+    // boundary can put two vowels together (`Ali 'Imran` → `alimran`), and the
+    // comparison form collapses them.
+    if (form.includes(" ")) forms.add(normalizeSurahText(form.replace(/ /g, "")));
   }
   for (const alias of aliases) {
     const normalized = normalizeSurahText(alias);
@@ -163,6 +168,31 @@ function nameForms(canonical: string, aliases: readonly string[]): string[] {
     if (aliasBare !== "") forms.add(aliasBare);
   }
   return [...forms];
+}
+
+/**
+ * The Tanzil number of the surah a written name names, for a citation label
+ * whose surah slot is spelled by name (`QS. Al-Baqarah:286`,
+ * `QS. Albaqarah:284`), or `null` when the text names no surah the table
+ * carries.
+ *
+ * The spelling forms are {@link nameForms}'s, so an alias or an
+ * article-stripped, hyphenated or compact spelling resolves to the same Tanzil
+ * number the question detector uses. A name outside the table resolves to
+ * nothing: a fabricated transliteration is never fuzzy-matched to a surah.
+ */
+export function surahNumberForName(
+  text: string,
+  names: readonly SurahName[] = SURAH_NAMES,
+): number | null {
+  const normalized = normalizeSurahText(text);
+  if (normalized === "") return null;
+  for (const entry of names) {
+    const canonical = normalizeSurahText(entry.name);
+    if (canonical === "") continue;
+    if (nameForms(canonical, entry.aliases ?? []).includes(normalized)) return entry.number;
+  }
+  return null;
 }
 
 /**

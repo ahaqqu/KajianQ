@@ -1,7 +1,11 @@
-import type { Chunk } from "@app/rag-core";
+import type { Chunk, RunContextService } from "@app/rag-core";
 import { knownCitationLabels } from "./chat-citation-labels";
 import { citationSpansIn } from "./chat-citation-normalize";
-import { groundingLabelsFor } from "./chat-citation-grounding";
+import {
+  citationResolutionsIn,
+  groundingLabelsFor,
+  type CitationResolution,
+} from "./chat-citation-grounding";
 
 // Re-exported so the gate's public surface (the domain barrel, the reviewer
 // pre-gate's claim spans, the eval scorer's injected grammar) is unchanged by
@@ -25,7 +29,7 @@ export {
   normalizeCitationLabel,
 } from "./chat-citation-normalize";
 export { citationLabelsOf, knownCitationLabels, knownLabelsByChunk } from "./chat-citation-labels";
-export { groundingLabelsFor };
+export { citationResolutionsIn, groundingLabelsFor, type CitationResolution };
 
 /**
  * Deterministic citation validator (spec §3.3 step 7): every
@@ -48,12 +52,15 @@ export { groundingLabelsFor };
  * treating it as one would convert every dhaif-warning answer into a refusal,
  * a false positive that would train reviewers to distrust the gate.
  *
- * Unverifiable forms are refused, never waved through: a Quran citation
- * written with a surah *name* (`QS. Al-Baqarah:255`) cannot be checked against
- * the corpus's numeric labels, so it is reported ungrounded. The safe
- * direction is a refusal, and the system prompt instructs the model to cite
- * "exactly as its source label" (which the assembler renders verbatim), so the
- * model has everything it needs to stay verifiable.
+ * A Quran citation written with a surah *name* (`QS. Al-Baqarah:255`) is
+ * compared as the numeric label the reviewed name table maps it to
+ * (`QS. 2:255`); it grounds exactly when that numeric label is retrieved, so an
+ * unknown name or an unretrieved address still refuses. The reviewer records
+ * each mapping on the trace, so the substitution is visible rather than silent.
+ * A named range resolves its declared addresses the same way, one by one. The
+ * system prompt still instructs the model to cite "exactly as its source label"
+ * (which the assembler renders verbatim), but the gate no longer relies on the
+ * model obeying that spelling.
  *
  * A kitab span is a **citation span with a work beside it**: the text the draft
  * wrote immediately before the address is passed to {@link groundingLabelsFor},
@@ -136,4 +143,31 @@ export function validateCitations(
     for (const label of accepted) grounded.add(label);
   }
   return { grounded: [...grounded], ungrounded };
+}
+
+/**
+ * Record the citation-resolution mapping on the reviewer stage's trace sink.
+ * The gate's comparison and this record read the same
+ * {@link citationResolutionsIn}, so the trace never shows a resolution the gate
+ * did not apply. A draft that writes no named-surah Quran address records
+ * nothing; a draft that refuses still records the mapping before its refusal
+ * event, so the reader sees what the gate resolved and what it did not.
+ */
+export function recordCitationResolutions(
+  draft: string,
+  run: Pick<RunContextService, "now" | "record">,
+): void {
+  const resolutions = citationResolutionsIn(draft);
+  if (resolutions.length === 0) return;
+  run.record({
+    stage: "reviewer",
+    kind: "citation_resolution",
+    detail: {
+      resolutions: resolutions.map((resolution) => ({
+        written: resolution.written,
+        labels: [...resolution.labels],
+      })),
+    },
+    at: run.now(),
+  });
 }

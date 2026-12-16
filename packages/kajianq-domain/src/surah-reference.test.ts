@@ -9,7 +9,7 @@ import {
   normalizeSurahText,
   withoutArticle,
 } from "./surah-names";
-import { detectSurahReference, type SurahReference } from "./surah-reference";
+import { detectSurahReference, surahNumberForName, type SurahReference } from "./surah-reference";
 
 /**
  * Surah/verse-reference detection (ADR-0045).
@@ -35,6 +35,43 @@ describe("the surah-name table", () => {
     const normalized = SURAH_NAMES.map((s) => normalizeSurahText(s.name));
     for (const name of normalized) expect(name).not.toBe("");
     expect(new Set(normalized).size).toBe(114);
+  });
+});
+
+describe("surahNumberForName — the citation surah slot", () => {
+  it("resolves every table name and alias in its spelling forms", () => {
+    for (const entry of SURAH_NAMES) {
+      expect(surahNumberForName(entry.name), entry.name).toBe(entry.number);
+      expect(surahNumberForName(entry.name.toLowerCase()), entry.name).toBe(entry.number);
+      for (const alias of entry.aliases ?? []) {
+        expect(surahNumberForName(alias), alias).toBe(entry.number);
+      }
+    }
+  });
+
+  it("matches the compact, article-stripped, hyphen and apostrophe spellings a generator writes", () => {
+    expect(surahNumberForName("Al-Baqarah")).toBe(2);
+    expect(surahNumberForName("al-Baqarah")).toBe(2);
+    expect(surahNumberForName("Baqarah")).toBe(2);
+    expect(surahNumberForName("Albaqarah")).toBe(2);
+    expect(surahNumberForName("Ali 'Imran")).toBe(3);
+    expect(surahNumberForName("Ali'Imran")).toBe(3);
+    expect(surahNumberForName("Ali-Imran")).toBe(3);
+    expect(surahNumberForName("AliImran")).toBe(3);
+    expect(surahNumberForName("An-Nas")).toBe(114);
+    expect(surahNumberForName("Annas")).toBe(114);
+    expect(surahNumberForName("Nas")).toBe(114);
+    expect(surahNumberForName("Taha")).toBe(20);
+    expect(surahNumberForName("Thaha")).toBe(20);
+    expect(surahNumberForName("Al-Ma'idah")).toBe(5);
+    expect(surahNumberForName("Almaidah")).toBe(5);
+    expect(surahNumberForName("'Abasa")).toBe(80);
+  });
+
+  it("returns null for a name outside the table or an empty string", () => {
+    expect(surahNumberForName("Al-Foo")).toBeNull();
+    expect(surahNumberForName("")).toBeNull();
+    expect(surahNumberForName("  ")).toBeNull();
   });
 });
 
