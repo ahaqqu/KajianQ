@@ -22,11 +22,24 @@ const STATUS_KEYS: { [S in Status]: MessageKey } = {
   rejected: "adminFeedbackStatus_rejected",
 };
 
+/** Every stored category keeps a label; `bad_machine_translation` is the retired
+ * category a stored report may still carry. */
 const CATEGORY_KEYS: { [C in Category]: MessageKey } = {
   wrong_citation: "adminFeedbackCategory_wrong_citation",
   irrelevant_chunk: "adminFeedbackCategory_irrelevant_chunk",
-  bad_machine_translation: "adminFeedbackCategory_bad_machine_translation",
+  bad_translation: "adminFeedbackCategory_bad_translation",
   questionable_grade: "adminFeedbackCategory_questionable_grade",
+  bad_machine_translation: "adminFeedbackCategory_bad_machine_translation",
+};
+
+/** The categories a new report can carry — the only ones the filter offers. */
+const FILTERABLE_CATEGORY_KEYS: {
+  [C in Exclude<Category, "bad_machine_translation">]: MessageKey;
+} = {
+  wrong_citation: CATEGORY_KEYS.wrong_citation,
+  irrelevant_chunk: CATEGORY_KEYS.irrelevant_chunk,
+  bad_translation: CATEGORY_KEYS.bad_translation,
+  questionable_grade: CATEGORY_KEYS.questionable_grade,
 };
 
 /** A thumb's own words are the product's words for the same two verdicts. */
@@ -90,7 +103,7 @@ export const FEEDBACK_FILTERS: readonly FeedbackFilter[] = [
   {
     name: "category",
     labelKey: "adminFeedbackCategoryFilter",
-    options: optionsOf(CATEGORY_KEYS),
+    options: optionsOf(FILTERABLE_CATEGORY_KEYS),
   },
   {
     name: "rating",

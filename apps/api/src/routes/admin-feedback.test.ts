@@ -251,6 +251,33 @@ describe("the queue lists reports", () => {
     });
   });
 
+  it("lists a report stored under the retired machine-translation category", async () => {
+    const store = createMemoryRagStore();
+    currentStore = store;
+    await seedReport(store, {
+      anchorType: "translation",
+      category: "bad_machine_translation",
+    });
+    const instance = api();
+    const env = adminEnv();
+    const session = await login(instance, env);
+
+    const response = await instance.request(
+      `${ADMIN_API_PREFIX}/feedback`,
+      { headers: { cookie: session.cookie } },
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      items: { category: string; anchorType: string }[];
+    };
+    // A row written under the retired category still parses and reads.
+    expect(body.items[0]).toMatchObject({
+      category: "bad_machine_translation",
+      anchorType: "translation",
+    });
+  });
+
   it("reads one report by id, and answers 404 for an id no row holds", async () => {
     const store = createMemoryRagStore();
     currentStore = store;

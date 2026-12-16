@@ -310,7 +310,7 @@ describe("POST /v1/feedback", () => {
       { type: "citation", category: "wrong_citation", id: overCeiling, carrier: carrierAtCeiling },
       {
         type: "translation",
-        category: "bad_machine_translation",
+        category: "bad_translation",
         id: overCeiling,
         carrier: carrierAtCeiling,
       },
@@ -474,7 +474,7 @@ describe("POST /v1/feedback", () => {
     const carrier = carriersOf(store)[0]!;
     for (const anchor of [
       { type: "citation", category: "wrong_citation", id: "QS. 2:255", carrier },
-      { type: "translation", category: "bad_machine_translation", id: "QS. 2:255", carrier },
+      { type: "translation", category: "bad_translation", id: "QS. 2:255", carrier },
       { type: "grade", category: "questionable_grade", id: "QS. 2:255", carrier },
     ]) {
       const res = await post(token, { messageId, anchor });
@@ -533,7 +533,23 @@ describe("POST /v1/feedback", () => {
     expect(store.allFeedback()).toHaveLength(2);
   });
 
-  it("rejects a machine-translation flag on a human translation (422, nothing stored)", async () => {
+  it("stores a bad-translation flag on a human translation", async () => {
+    const { store, userId, token } = await wiredStore();
+    // No machine-provenance metadata: a stored translation is human-made (ADR-0073),
+    // and a reader may still report that the rendering is wrong.
+    const messageId = await seedAnswer(store, userId);
+    const carrier = carriersOf(store)[0]!;
+    const anchor = { type: "translation", category: "bad_translation", id: "QS. 2:255", carrier };
+    const res = await post(token, { messageId, anchor });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ rating: "down", anchor });
+    expect(store.allFeedback()[0]).toMatchObject({
+      anchorType: "translation",
+      category: "bad_translation",
+    });
+  });
+
+  it("refuses the retired machine-translation category on a new flag (400, nothing stored)", async () => {
     const { store, userId, token } = await wiredStore();
     const messageId = await seedAnswer(store, userId);
     const res = await post(token, {
@@ -545,8 +561,8 @@ describe("POST /v1/feedback", () => {
         carrier: carriersOf(store)[0]!,
       },
     });
-    expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({ error: "invalid_anchor" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_request" });
     expect(store.allFeedback()).toHaveLength(0);
   });
 
@@ -556,7 +572,7 @@ describe("POST /v1/feedback", () => {
     const messageId = await seedAnswer(store, userId, { chunkCount: 2 });
     const carrier = carriersOf(store)[1]!;
     for (const anchor of [
-      { type: "translation", category: "bad_machine_translation", id: "QS. 2:256", carrier },
+      { type: "translation", category: "bad_translation", id: "QS. 2:256", carrier },
       { type: "grade", category: "questionable_grade", id: "QS. 2:256", carrier },
     ]) {
       const res = await post(token, { messageId, anchor });

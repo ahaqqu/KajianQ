@@ -6,7 +6,7 @@ import { isWithinCodePointCap } from "./code-points";
  * Feedback API contracts (ADR-0007): the `POST /v1/feedback` surface.
  * Anonymous thumbs up/down per answer, plus trace-anchored flags — the user
  * reports the exact failing element (wrong citation, irrelevant chunk, bad
- * machine translation, questionable grade) by referencing an identifier from
+ * translation, questionable grade) by referencing an identifier from
  * the shared Trace/citation contract, never free-form coordinates
  * (ADR-0007: "trace-anchored feedback targets identifiers from
  * the shared contract only").
@@ -35,16 +35,21 @@ export const FeedbackAnchorTypeSchema = v.picklist([
 export type FeedbackAnchorType = v.InferOutput<typeof FeedbackAnchorTypeSchema>;
 
 /**
- * Why the element fails (CONTEXT.md "Feedback anchor"). Each reason pairs
- * with exactly one anchor type — the pairing is enforced HERE, by the
- * variant below, so a malformed combination ("irrelevant_chunk" anchored to
- * a grade badge) cannot even parse, let alone reach the store.
+ * Why the element fails (CONTEXT.md "Feedback anchor"). Each live reason pairs
+ * with exactly one anchor type — the pairing is enforced by the variant list
+ * below, so a malformed combination ("irrelevant_chunk" anchored to a grade
+ * badge) cannot even parse, let alone reach the store.
+ *
+ * `bad_machine_translation` is the retired category a stored report may carry:
+ * the read shapes accept it and the admin queue labels it, while no anchor
+ * variant pairs it (a translation anchor carries `bad_translation`).
  */
 export const FeedbackCategorySchema = v.picklist([
   "wrong_citation",
   "irrelevant_chunk",
-  "bad_machine_translation",
+  "bad_translation",
   "questionable_grade",
+  "bad_machine_translation",
 ]);
 
 export type FeedbackCategory = v.InferOutput<typeof FeedbackCategorySchema>;
@@ -145,7 +150,7 @@ export const FeedbackAnchorSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("translation"),
-    category: v.literal("bad_machine_translation"),
+    category: v.literal("bad_translation"),
     id: FeedbackAnchorStringSchema,
     carrier: FeedbackCarrierSchema,
   }),

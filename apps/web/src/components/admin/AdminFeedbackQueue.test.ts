@@ -201,6 +201,24 @@ describe("admin feedback queue", () => {
     );
   });
 
+  it("labels a report stored under the retired machine-translation category", async () => {
+    stubFeedbackApi({
+      reports: [
+        {
+          ...pendingReport,
+          category: "bad_machine_translation",
+          anchorType: "translation",
+        },
+      ],
+    });
+    await openQueue();
+
+    const row = await screen.findByTestId(`admin-feedback-${REPORT_ID}`);
+    // The retired value is no longer offered for new reports, but a stored row
+    // still reads under its own label — never as a blank cell or an unknown word.
+    expect(within(row).getByText("Terjemahan mesin buruk")).toBeTruthy();
+  });
+
   it("summarises the whole queue and moves the counts with a decision", async () => {
     stubFeedbackApi();
     await openQueue();
