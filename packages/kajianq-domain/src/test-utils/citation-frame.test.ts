@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ChatCitation } from "@app/contracts";
 import type { Chunk } from "@app/rag-core";
+import { withTextLayers } from "../chunk-text-layers";
 import { formatKitabCitation } from "../kitab-source";
 import type { GroundedPassage } from "./citation-frame";
 import { citationFrameOf } from "./citation-frame";
@@ -12,11 +13,17 @@ const citation = (label: string, carrier = `chunk-${label}`): ChatCitation => ({
   machineTranslated: false,
 });
 
-/** A retrieved chunk as the ingester writes it: the printed citation in its metadata. */
-const chunkOf = (label: string): Chunk => ({
+/**
+ * A retrieved chunk: the printed citation the ingester wrote and the Arabic layer
+ * the retrieval paths attach through `withTextLayers`.
+ */
+const chunkOf = (
+  label: string,
+  { textAr = `نص ${label}`, text = `matn of ${label}` }: { textAr?: string; text?: string } = {},
+): Chunk => ({
   id: `chunk-${label}`,
-  text: `matn of ${label}`,
-  metadata: { citation: label },
+  text,
+  metadata: withTextLayers({ citation: label }, textAr, null),
 });
 
 /** The display fields the frame ships for a chunk; the frame derives its identity. */
@@ -58,11 +65,14 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
     });
   });
 
-  it("drops a passage whose chunk carries no display text", () => {
-    // The server's frame drops an empty-text chunk before it reads a label, so
-    // the address this chunk's printed label embeds claims nothing.
+  it("drops a passage whose chunk's Arabic layer is empty", () => {
+    // The server's frame drops a chunk with no Arabic display text before it reads
+    // a label, so the address this chunk's printed label embeds claims nothing.
     const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
-    const empty: GroundedPassage = { chunk: { ...chunkOf(printed), text: " " }, citation: payload };
+    const empty: GroundedPassage = {
+      chunk: chunkOf(printed, { textAr: " ", text: " " }),
+      citation: payload,
+    };
     expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [empty])).toEqual({
       citations: [],
       occurrences: [],
@@ -75,14 +85,29 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
     // helper reads the attached layer.
     const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
     const translationOnly: GroundedPassage = {
-      chunk: {
-        id: `chunk-${printed}`,
-        text: "the translation",
-        metadata: { citation: printed, textAr: "  " },
-      },
+      chunk: chunkOf(printed, { textAr: "  ", text: "the translation" }),
       citation: payload,
     };
     expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [translationOnly])).toEqual({
+      citations: [],
+      occurrences: [],
+    });
+  });
+
+  it("reads no display text from a chunk built without the attached Arabic layer", () => {
+    // Retrieval always attaches the layer; a chunk built without it is out of
+    // contract. The helper never falls back to the chunk's own text, so the
+    // translation it carries cannot ground a label the server's row lacks.
+    const printed = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
+    const noLayer: GroundedPassage = {
+      chunk: {
+        id: `chunk-${printed}`,
+        text: "the translation",
+        metadata: { citation: printed },
+      },
+      citation: payload,
+    };
+    expect(citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [noLayer])).toEqual({
       citations: [],
       occurrences: [],
     });
@@ -93,7 +118,10 @@ describe("citationFrameOf — the frame the server's own rule derives", () => {
     // the server grounds to the live chunk instead of refusing as ambiguous.
     const umm = formatKitabCitation({ workId: "al-umm", volume: 1, page: 42 });
     const ihya = formatKitabCitation({ workId: "ihya", volume: 1, page: 42 });
-    const emptyIhya: GroundedPassage = { chunk: { ...chunkOf(ihya), text: "" }, citation: payload };
+    const emptyIhya: GroundedPassage = {
+      chunk: chunkOf(ihya, { textAr: "", text: "" }),
+      citation: payload,
+    };
     const frame = citationFrameOf("Dalilnya Jilid 1, Hal. 42 jelas.", [passage(umm), emptyIhya]);
     expect(frame.occurrences).toEqual([
       { label: "Jilid 1, Hal. 42", carrier: `chunk-${umm}`, start: 9, end: 25 },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { citationFrameOf } from "@app/kajianq-domain/test-utils/citation-frame";
 import type { GroundedPassage } from "@app/kajianq-domain/test-utils/citation-frame";
+import { withTextLayers } from "@app/kajianq-domain/test-utils/text-layers";
 import {
   DISCLAIMER_MARKERS,
   MACHINE_TRANSLATION_LABEL,
@@ -22,11 +23,22 @@ const citation = (label: string): ChatCitation => ({
 /** The display fields the frame ships for a chunk; the frame derives its identity. */
 const payload: GroundedPassage["citation"] = { arabic: "النص", machineTranslated: false };
 
-/** One retrieved passage: the chunk the ingester writes and the payload shipped for it. */
-const passage = (label: string): GroundedPassage => ({
-  chunk: { id: `chunk-${label}`, text: label, metadata: { citation: label } },
-  citation: payload,
-});
+/**
+ * One retrieved passage for the render: the chunk the retriever returns — the
+ * ingester's printed citation and the Arabic layer built through its producer —
+ * and the payload shipped for it. The frame reads only the layer, never `text`.
+ */
+const passage = (label: string): GroundedPassage => {
+  const textAr = `نص ${label}`;
+  return {
+    chunk: {
+      id: `chunk-${label}`,
+      text: textAr,
+      metadata: withTextLayers({ citation: label }, textAr, null),
+    },
+    citation: payload,
+  };
+};
 
 /** The server's frame for these grounded passages, derived from the producer's own rule. */
 const frameOf = (passages: GroundedPassage[], body = "") => citationFrameOf(body, passages);

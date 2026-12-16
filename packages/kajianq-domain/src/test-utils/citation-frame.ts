@@ -25,6 +25,11 @@ export type GroundedPassage = {
    * helper derives every label the chunk makes known through the producer, so a
    * kitab chunk's printed label and the address inside it are both known without
    * the caller naming either.
+   *
+   * The chunk must be a retrieval-produced chunk carrying the Arabic layer the
+   * retrieval paths attach at `metadata.textAr` (`withTextLayers`): the helper
+   * reads its display text only from that layer. A chunk built without it is out
+   * of contract and has no display text, so it claims no label.
    */
   readonly chunk: Chunk;
   /** The payload the frame ships for this chunk, without the frame's identity. */
@@ -44,7 +49,7 @@ type GroundedRow = {
  *
  * The labels are the chunk's, never a caller-named string: `knownLabelsByChunk`
  * over the passages' chunks decides the known set as the server's frame does — a
- * chunk whose display text is empty claims nothing, a kitab chunk's printed label
+ * chunk whose Arabic layer is empty claims nothing, a kitab chunk's printed label
  * and the address inside it are both known, while an address two retrieved works
  * print is known to neither — and `citationSpansIn` plus
  * {@link groundingLabelsFor} decide each span, so a kitab span grounds to the
@@ -105,8 +110,9 @@ export function citationFrameOf(
 }
 
 /**
- * The chunks the server's frame counts labels from: it drops a chunk whose display
- * text is empty before it reads any label, so the dropped chunk claims nothing.
+ * The chunks the server's frame counts labels from: it drops a chunk whose Arabic
+ * display text is empty before it reads any label, so the dropped chunk claims
+ * nothing.
  */
 function eligibleChunksOf(passages: readonly GroundedPassage[]): Chunk[] {
   return passages
@@ -115,12 +121,13 @@ function eligibleChunksOf(passages: readonly GroundedPassage[]): Chunk[] {
 }
 
 /**
- * The chunk text the server's frame filters on: the store's Arabic, which the
- * retrieval paths attach at `metadata.textAr` (a translation-track chunk's own
- * `text` is its stored translation). A chunk built without that layer is judged
- * by its own `text`.
+ * The chunk display text the server's frame filters on: the Arabic original, which
+ * the retrieval paths attach at `metadata.textAr` (`withTextLayers`). The chunk's
+ * own `text` is never a substitute — on the translation track it is the stored
+ * translation. A chunk without the layer is out of contract and read as empty, so
+ * the helper cannot ground a label the server's retrieved row does not carry.
  */
 function displayTextOf(chunk: Chunk): string {
   const textAr = chunk.metadata?.["textAr"];
-  return typeof textAr === "string" ? textAr : chunk.text;
+  return typeof textAr === "string" ? textAr : "";
 }
