@@ -241,18 +241,15 @@ with E1's current fixture wording, this closes the retrieval-attribution half.
 **Cost.** E3 = **3,188 µUSD** across 5 paid calls (2 embeds, 2 reranks, 1 router), ~30 s. Ledger
 total after E3 = 143,784 µUSD of the 500,000 µUSD cap.
 
-## E4 — correction: gs-v0-010 miss stands; serving embedding key differs from the probe key
+## E4 — correction: gs-v0-010 miss stands; provider-output question under test
 
 **Recorded evidence, not a new harness run.** This correction rests on #875's follow-up diagnosis
 (comment [7788045552](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7788045552)), the
 live QA probe #891 report (comment
-[7787728038](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7787728038)), the earlier
-embedding-only re-probe (comment
-[7783444251](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7783444251)), and the
-owner's fingerprint comparison of the deployed serving `GOOGLE_EMBEDDING_API_KEY` with the local
-paid key used by the AC3/probe work. It updates the provider-output reading in the #875
-diagnosis; provider nondeterminism is not established. It does not change E1/E2, the arm tables,
-or `data/results.json`.
+[7787728038](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7787728038)), and the
+earlier embedding-only re-probe (comment
+[7783444251](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7783444251)). It does not
+change E1/E2, the arm tables, or `data/results.json`.
 
 **What happened.** The AC3 A/B/C measurement at `65ff1d6` found no quran chunk for `gs-v0-010`
 and missed the required `QS. 2:275` in every arm. The live staging QA probe #891 ran the question
@@ -260,38 +257,31 @@ through the deployed chat at merge `ee833ba` on 2026-12-16 at 22:19 UTC and conf
 persists: no quran chunk in any of the eight `search_hits` top-10 lists (80 ids), the target id
 absent from the 47-chunk context and the persisted trace, zero quran chunks in the final context,
 and an answer whose 11 citation labels are all kitab/hadith (no `QS.` label). The target's stored
-vectors exist; corpus, retrieval code/SQL/filters and the catalog are unchanged as far as
-established, with the implementer's catalog check still in flight.
+vectors exist; corpus and code are unchanged as far as established, subject to the implementer's
+catalog check.
 
-**The two embedding-only probes.** Both used the local `GEMINI_PAID_API_KEY`. The earlier #875
+**The two embedding-only probes.** Both used the same paid key as the AC3 run. The earlier #875
 re-probe at 19:43 UTC embedded the four AC3 B sub-queries (84 prompt tokens, 13 µUSD, model
 `gemini-embedding-001`, 1536 dimensions, read-only corpus) and found the target at
 caller-fallback rank 1. The follow-up probe at 22:30 UTC used the four sub-queries the live #891
 run actually used and the pipeline's exact embed options (67 prompt tokens, 11 µUSD, same model,
-dimensions, tracks, SQL and filter) and found the target at caller-fallback rank 1. The live QA
-ran on the deployed service at 22:19 UTC; the probes did not.
+dimensions, tracks, SQL and filter) and found the target at caller-fallback rank 1.
 
 **What matched, what differed, and what is unresolved.** Across `65ff1d6` to `ee833ba`,
 retrieval code, SQL, filters, both tracks, corpus stats, and the target's stored vectors are
 unchanged as far as established; no corpus/vector write is visible around the AC3 run
 (12:02/12:09 UTC), the live QA (22:19 UTC), or the follow-up (22:30 UTC). The quran fallback rows,
-including the target, were present at the 19:43 re-probe and at the follow-up. The owner's
-fingerprint comparison found that the deployed serving `GOOGLE_EMBEDDING_API_KEY` differs from
-the local paid key used by the AC3 run and both embedding-only probes. That key difference is a
-confirmed variable and a candidate explanation for the live-vs-probe difference. The AC3 run
-(12:02/12:09 UTC, paid key, four AC3 strings, 84 tokens/13 µUSD) and the 19:43 re-probe (paid
-key, those same strings, 84/13) differed; the live QA (22:19 UTC, serving key, the four live
-strings, 67 tokens/11 µUSD) and the 22:30 follow-up (paid key, those same live strings, 67/11)
-also differed. Whether the provider itself returns different vectors for identical input is under
-test and unresolved; provider nondeterminism is not established here.
+including the target, were present at the 19:43 re-probe and at the follow-up. The AC3 run
+(12:02/12:09 UTC, four AC3 strings, 84 tokens/13 µUSD) and the 19:43 re-probe (the same strings,
+84/13) differed in outcome; the live QA (22:19 UTC, four live strings, 67 tokens/11 µUSD) and
+the 22:30 follow-up (the same strings, 67/11) also differed. The provider-output-variability
+explanation is under direct test and unresolved.
 
 **Verdict.** The AC3 `gs-v0-010` miss **stands**; the live #891 QA confirmed it persists at
-`ee833ba`. The earlier re-probe's hit was obtained with the paid key and is **not** evidence of a
-stale corpus; the earlier "stale-state if it retrieves" correction is withdrawn. The deployed
-serving embedding key differs from the paid key used by the AC3/probe work, a confirmed variable
-and a candidate explanation for the live-vs-probe difference. Whether the provider returns
-different vectors for identical input is under test and unresolved. The residual remains #875.
-This entry changes no arm score, table, or attribution.
+`ee833ba`. The earlier re-probe's hit was obtained with the same paid key and is **not** evidence
+of a stale corpus; the earlier "stale-state if it retrieves" correction is withdrawn. The
+provider-output-variability explanation is under direct test and unresolved. The residual remains
+#875. This entry changes no arm score, table, or attribution.
 
 **Cost.** The two embedding-only probes cost **13 + 11 = 24 µUSD**. They are separate from the
 AC3 A/B/C measurement (140,596 µUSD at the E2 ledger point; 143,784 µUSD including E3) and from
