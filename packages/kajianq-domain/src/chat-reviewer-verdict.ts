@@ -85,7 +85,7 @@ function boundedMessage(message: string): string {
 }
 
 /** Read a failed reviewer call's typed kind and bounded message from its cause. */
-export function describeReviewerFailure(cause: unknown): ReviewerProviderFailure {
+function describeReviewerFailure(cause: unknown): ReviewerProviderFailure {
   if (cause instanceof ProviderError) {
     return { kind: cause.kind, message: boundedMessage(cause.message) };
   }
