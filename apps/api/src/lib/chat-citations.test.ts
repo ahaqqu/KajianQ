@@ -8,6 +8,7 @@ import {
   MACHINE_TRANSLATION_LABEL,
   applyProductRules,
   formatKitabCitation,
+  formatQuranCitation,
   hasWeakWarning,
   normalizeCitationLabel,
   renderEvidenceChunk,
@@ -203,6 +204,40 @@ describe("deriveCitationsFrame — a grounded range gets its chip (#274 A1)", ()
     expect(
       frameOf(traceWithChunks(full.map((c) => c.id)), answer, full).citations.map((c) => c.label),
     ).toEqual(["QS. 2:255-257"]);
+  });
+});
+
+describe("deriveCitationsFrame — a named-surah citation grounds to its numeric source", () => {
+  it("emits the occurrence the answer wrote and links it to the retrieved numeric chunk", () => {
+    const answer =
+      "Menurut QS. al-Baqarah:286, Allah tidak membebani seseorang melainkan sesuai kesanggupannya.";
+    const numeric = formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 286 });
+    const chunks = [chunk("c286", numeric)];
+    expect(validateCitations(answer, chunks.map(asChunk))).toEqual({
+      grounded: [numeric],
+      ungrounded: [],
+    });
+    const frame = frameOf(traceWithChunks(["c286"]), answer, chunks);
+    expect(frame.citations).toHaveLength(1);
+    expect(frame.citations[0]).toMatchObject({
+      label: "QS. al-Baqarah:286",
+      carrier: "c286",
+      arabic: "النص العربي",
+    });
+    expect(frame.occurrences).toHaveLength(1);
+    const occurrence = frame.occurrences[0];
+    expect(occurrence).toMatchObject({ label: "QS. al-Baqarah:286", carrier: "c286" });
+    expect(answer.slice(occurrence!.start, occurrence!.end)).toBe("QS. al-Baqarah:286");
+  });
+
+  it("emits no chip when only a different numeric address was retrieved", () => {
+    const answer = "Menurut QS. al-Baqarah:286, …";
+    const sibling = [
+      chunk("c285", formatQuranCitation({ sourceType: "quran", surah: 2, ayah: 285 })),
+    ];
+    const frame = frameOf(traceWithChunks(["c285"]), answer, sibling);
+    expect(frame.citations).toEqual([]);
+    expect(frame.occurrences).toEqual([]);
   });
 });
 

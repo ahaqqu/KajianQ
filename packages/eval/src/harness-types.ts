@@ -110,8 +110,9 @@ export type CitationGrammar = {
   /** Every citation-shaped span in the text, ALREADY normalized. */
   labelsInText: (this: CitationGrammar, text: string) => string[];
   /**
-   * Every address one label **names**, in the grammar's own spelling: a list for a
-   * form whose citation names several (a range names its whole interior) and the
+   * Every address one label **names**, in the comparison form: a list for a form
+   * whose citation names several (a range names its whole interior), a label whose
+   * address is spelled in words resolved to the corpus's canonical form, and the
    * label itself otherwise. **Required**, so an injector always answers what a label
    * names. **`null` is the third state** — a declared list the grammar cannot
    * enumerate, so the citation is unverifiable and is treated as refused (neither

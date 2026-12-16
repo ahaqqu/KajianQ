@@ -8,10 +8,12 @@ import {
   type Reviewer,
   type RunContextService,
 } from "@app/rag-core";
-// Both citation screens arrive through one import (the pre-gate module
-// re-exports the deterministic gate) so the stage stays inside the agentic
-// import cap while the gate keeps its own module and stays first in the order.
-import { runCitationPregate, validateCitations } from "./chat-reviewer-pregate";
+// Citation screens and their resolution record arrive behind one import.
+import {
+  recordCitationResolutions,
+  runCitationPregate,
+  validateCitations,
+} from "./chat-reviewer-pregate";
 import {
   chatSystemPrompts,
   refusalDraftDecision,
@@ -134,6 +136,8 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
         Effect.gen(function* () {
           const run = yield* RunContext;
           const { grounded, ungrounded } = validateCitations(draft.text, context.chunks);
+          // Named-surah citations leave their numeric mapping on the trace.
+          recordCitationResolutions(draft.text, context.chunks, run);
 
           // The refusal decision: one owner for every shape that reaches this
           // path, and its FIRST row is the deterministic gate's own, so a

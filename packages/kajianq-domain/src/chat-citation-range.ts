@@ -1,4 +1,5 @@
 import { SURAH_AYAH_COUNTS } from "./surah-names";
+import { surahNumberForName } from "./surah-reference";
 
 /**
  * The addresses a Quran **range** names (ADR-0049).
@@ -17,11 +18,12 @@ import { SURAH_AYAH_COUNTS } from "./surah-names";
  *   pack's static table (`SURAH_AYAH_COUNTS`, the same data
  *   `detectSurahReference` validates an explicit address against), so a span
  *   can never enumerate more addresses than the surah has. A surah written by
- *   **name** has no number to look up, so it is bounded by the longest surah
- *   instead — and its addresses are unverifiable against the corpus's numeric
- *   labels anyway, so that form refuses whatever the bound. Only the surah's
- *   bound is ever read here: this module learns nothing about what a chunk
- *   contains, and it is given the grammar's captures, not the draft.
+ *   **name** resolves through the reviewed name table to the same Tanzil number
+ *   ({@link surahNumberForName}), so its range is bounded by that surah's own
+ *   count; a name outside the table is unenumerable and refuses like any other
+ *   list that cannot be verified. Only the surah's bound is ever read here: this
+ *   module learns nothing about what a chunk contains, and it is given the
+ *   grammar's captures, not the draft.
  * - **The interior, and every number a chain writes.** One rule reads both
  *   shapes: the numbers are collected — the head's ayah then each dash-joined
  *   number — and the whole span from the smallest to the largest is named. So
@@ -54,31 +56,64 @@ import { SURAH_AYAH_COUNTS } from "./surah-names";
  */
 
 /**
- * The grammar's head shape, re-read here: `QS. 3:1`, `Q.S. 2:255`, `QS 2:255`,
- * `QS. Al-Baqarah:255`. Both numbers are ASCII-decimal: a head written in
- * another script's digits is recognised by the grammar but not enumerable, so
- * it takes the fail-closed path. Literal, and anchored at both ends, so the
- * head the grammar captured is the whole match or nothing.
+ * The Quran head's two address slots: the surah token as written (a number or a
+ * name) and the ayah digits. The Quran grammar's pattern owns the address;
+ * this parser reads the slots from the head that grammar captured, for every
+ * consumer that needs them — the range bound below and the named-surah resolver
+ * in `chat-citation-addresses` — so the comparison form carries no second
+ * reading of the shape. The head is anchored at both ends: the head the grammar
+ * captured is the whole address, or nothing is read.
+ *
+ * The ayah is read in the grammar's own `\p{Nd}` class. A head written in
+ * another script's decimal digits is recognised, then fails closed where
+ * `Number` cannot enumerate it.
  */
-const RANGE_HEAD = /Q\.?S(?:\.|\s)\s*([^\s:,[\]()]+)\s*:\s*(\d+)\s*$/iu;
+export interface QuranHead {
+  /** The surah token as the label spells it: a number or a reviewed name. */
+  readonly surah: string;
+  /** The ayah digits as written, in the grammar's digit class. */
+  readonly ayah: string;
+  /** The index where {@link ayah} starts, for a range to substitute the number. */
+  readonly ayahStart: number;
+  /** The index just past {@link ayah}. */
+  readonly ayahEnd: number;
+}
 
-/** The longest surah's ayah count — the bound when the surah is written by name. */
-const LONGEST_SURAH = Math.max(...SURAH_AYAH_COUNTS);
+const QURAN_HEAD = /^(Q\.?S(?:\.|\s)\s*)([^\s:,[\]()]+)(\s*:\s*)(\p{Nd}+)(\s*)$/iu;
+
+/**
+ * The two slots of a Quran head, or `null` when the text is not the head shape
+ * the grammar captures. The surah token is returned as written, so a numeric
+ * address stays numeric and a named one carries its spelling to the surah-name
+ * table.
+ */
+export function quranHeadOf(head: string): QuranHead | null {
+  const match = QURAN_HEAD.exec(head);
+  const surah = match?.[2];
+  const ayah = match?.[4];
+  if (match === null || surah === undefined || ayah === undefined) return null;
+  const ayahEnd = match[0].length - (match[5] ?? "").length;
+  return { surah, ayah, ayahStart: ayahEnd - ayah.length, ayahEnd };
+}
 
 /** Replace the head's ayah with another, keeping the surah exactly as written. */
 function withAyah(head: string, ayah: string): string {
-  return head.replace(/:\s*\p{Nd}+$/u, `:${ayah}`);
+  const parsed = quranHeadOf(head);
+  if (parsed === null) return head;
+  return `${head.slice(0, parsed.ayahStart)}${ayah}${head.slice(parsed.ayahEnd)}`;
 }
 
 /**
- * The ayah bound for a surah token: its Tanzil count, the longest surah's when
- * the token is a name, or `null` when it is a number the table does not hold
- * (an impossible surah, which refuses like any other unenumerable list).
+ * The ayah bound for a surah token: its Tanzil count when the token is a number
+ * or a name in the reviewed surah-name table, or `null` when it names no surah
+ * the table holds (an impossible surah or an unknown name, which refuses like
+ * any other unenumerable list).
  */
 function boundFor(surahToken: string): number | null {
   const surah = Number(surahToken);
-  if (!Number.isInteger(surah)) return LONGEST_SURAH;
-  return SURAH_AYAH_COUNTS[surah - 1] ?? null;
+  if (Number.isInteger(surah)) return SURAH_AYAH_COUNTS[surah - 1] ?? null;
+  const named = surahNumberForName(surahToken);
+  return named === null ? null : (SURAH_AYAH_COUNTS[named - 1] ?? null);
 }
 
 /**
@@ -104,9 +139,9 @@ export function quranRangeAddresses(
   if (head === undefined || head === "") return [];
   const tails = (chain ?? "").match(/\p{Nd}+/gu) ?? [];
   if (tails.length === 0) return [head];
-  const parsed = RANGE_HEAD.exec(head);
-  const ayah = parsed?.[2] === undefined ? Number.NaN : Number(parsed[2]);
-  const bound = parsed?.[1] === undefined ? null : boundFor(parsed[1]);
+  const parsed = quranHeadOf(head);
+  const ayah = parsed === null ? Number.NaN : Number(parsed.ayah);
+  const bound = parsed === null ? null : boundFor(parsed.surah);
   if (bound === null || !Number.isInteger(ayah)) return null;
   let low = ayah;
   let high = ayah;

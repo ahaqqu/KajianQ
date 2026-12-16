@@ -663,12 +663,15 @@ describe("validateCitations — grounded direction", () => {
     expect(validateCitations("Dalilnya QS. 2:1-999", [chunk("QS. 2:1")]).ungrounded).toEqual([
       "QS. 2:1-999",
     ]);
-    // A surah written by name is bounded by the longest surah and is
-    // unverifiable against the corpus's numeric labels, so it still refuses
-    // even with the whole span retrieved.
+    // A surah written by name resolves each declared address to the numeric
+    // corpus label, so the range grounds under those labels when the whole span
+    // is retrieved — and still refuses when any address is not.
     expect(
       validateCitations("Dalilnya QS. Al-Baqarah:255-256", [chunk("QS. 2:255"), chunk("QS. 2:256")])
-        .ungrounded,
+        .grounded,
+    ).toEqual(["QS. 2:255", "QS. 2:256"]);
+    expect(
+      validateCitations("Dalilnya QS. Al-Baqarah:255-256", [chunk("QS. 2:255")]).ungrounded,
     ).toEqual(["QS. Al-Baqarah:255-256"]);
     // The display form is the range as written, interior enumeration or not.
     expect(citationCandidatesIn(interior)).toEqual(["QS. 2:255-260"]);
@@ -841,18 +844,17 @@ describe("validateCitations — grounded direction", () => {
         ungrounded: [candidate],
       });
     }
-    // The other fail-closed reason: a surah written by
-    // NAME is enumerable — bounded by the longest surah — but unverifiable
-    // against the corpus's numeric labels, so a range of one in that spelling
-    // refuses in the comparison instead. It grounds no address by collapsing to
-    // the one it names, and it never reaches the unenumerable state either.
+    // A surah written by NAME resolves through the reviewed name table to its
+    // numeric label, so a range of one grounds under that label when retrieved
+    // and refuses when the numeric address is not.
     const named = citationCandidatesIn("Lihat QS. Al-Fatihah:1–1 ya")[0]!;
     expect(addressesNamedBy(named)).toEqual(["QS. Al-Fatihah:1"]);
-    expect(groundingLabelsFor(named, new Set(["QS. 1:1"]), ""), named).toBeNull();
+    expect(groundingLabelsFor(named, new Set(["QS. 1:1"]), ""), named).toEqual(["QS. 1:1"]);
     expect(validateCitations("Lihat QS. Al-Fatihah:1–1 ya", [chunk("QS. 1:1")])).toEqual({
-      grounded: [],
-      ungrounded: ["QS. Al-Fatihah:1–1"],
+      grounded: ["QS. 1:1"],
+      ungrounded: [],
     });
+    expect(groundingLabelsFor(named, new Set(["QS. 1:2"]), ""), named).toBeNull();
   });
 
   it("reads the declared-list branch off the grammar's declaration, never off its shape (#449)", () => {
@@ -893,22 +895,23 @@ describe("validateCitations — grounded direction", () => {
       });
     }
     // The class is "a plain Quran span", not the numeric addresses a sweep can
-    // enumerate: the named-surah rendering behaves identically — the named
-    // address is unverifiable against the corpus's numeric labels, so the marker
-    // was a citation the draft never named. This row pins the wider, unbounded
-    // class.
+    // enumerate: the named-surah rendering takes the same declared-list branch,
+    // where the name resolves to the numeric corpus label and the marker still
+    // grounds nothing.
     const namedSurah = citationCandidatesIn("Lihat QS. Al-Fatihah:1 ya")[0]!;
     expect(namedSurah).toBe("QS. Al-Fatihah:1");
     expect(declaresAddressList(namedSurah)).toBe(true);
     expect(addressesNamedBy(namedSurah)).toEqual(["QS. Al-Fatihah:1"]);
     expect(groundingLabelsFor(namedSurah, new Set([marker]), "")).toBeNull();
-    // Its numeric twin — the label a real chunk would carry — does not ground it
-    // either: `canonicalizeCitationSpelling` leaves the named spelling alone.
-    expect(groundingLabelsFor(namedSurah, new Set(["QS. 1:1"]), "")).toBeNull();
+    // Its numeric twin — the label a real chunk carries — grounds it under that
+    // numeric label.
+    expect(groundingLabelsFor(namedSurah, new Set(["QS. 1:1"]), "")).toEqual(["QS. 1:1"]);
     expect(validateCitations("Lihat QS. Al-Fatihah:1 ya", [chunk("QS. 1:1")])).toEqual({
-      grounded: [],
-      ungrounded: ["QS. Al-Fatihah:1"],
+      grounded: ["QS. 1:1"],
+      ungrounded: [],
     });
+    // An unretrieved numeric address still refuses.
+    expect(groundingLabelsFor(namedSurah, new Set(["QS. 1:2"]), "")).toBeNull();
     // The gate builds `known` through `normalizeCitationLabel`, which reads a
     // bare marker as `QS`, so no chunk label puts the raw `QS.` in `known` — but
     // the branch must not rest on that, which is the point of reading the
@@ -927,7 +930,8 @@ describe("validateCitations — grounded direction", () => {
       ["QS. 2:999–999", "QS. 2:255"],
       ["QS. 115:1-1", "QS. 2:255"],
       ["QS. 2:٢٥٥–٢٥٥", "QS. 2:255"],
-      ["QS. Al-Fatihah:1–1", "QS. 1:1"],
+      ["QS. Al-Fatihah:1–2", "QS. 1:1"],
+      ["QS. Al-Fatihah:1-9", "QS. 1:1"],
       ["QS. 1:1-9", "QS. 1:1"],
       ["QS. 1:1–2", "QS. 1:1"],
     ];
@@ -1023,15 +1027,17 @@ describe("validateCitations — grounded direction", () => {
       expect([...result.grounded].sort(), answer).toEqual([...grounded].sort());
       expect(result.ungrounded, answer).toEqual([]);
     }
-    // Still refused: a surah written by name has no enumerable address, a
-    // fabricated verse grounds nothing, the hadith compound stays whole even when
-    // both addresses were retrieved, and the kitab form's tail is lexical.
+    // The named-surah range resolves to the numeric labels it names and grounds
+    // under them when every address is retrieved.
     expect(
       validateCitations("Dalilnya QS. Al-Baqarah:255-256 tentang hal ini.", [
         chunk("QS. 2:255"),
         chunk("QS. 2:256"),
-      ]).ungrounded,
-    ).toEqual(["QS. Al-Baqarah:255-256"]);
+      ]).grounded,
+    ).toEqual(["QS. 2:255", "QS. 2:256"]);
+    // Still refused: a fabricated verse grounds nothing, the hadith compound
+    // stays whole even when both addresses were retrieved, and the kitab form's
+    // tail is lexical.
     expect(
       validateCitations("Dalilnya QS. 9:99 tentang hal ini.", [chunk("QS. 2:255")]).ungrounded,
     ).toEqual(["QS. 9:99"]);
@@ -1790,11 +1796,19 @@ describe("validateCitations — ungrounded direction (the trap cases)", () => {
     expect(ungrounded).toEqual(["HR. Abu Dawud no. 1"]);
   });
 
-  it("treats a surah-name citation as unverifiable and therefore ungrounded", () => {
-    // The corpus's labels are numeric; a name cannot be checked, and the safe
-    // direction is a refusal rather than a wave-through.
-    const { ungrounded } = validateCitations("QS. Al-Baqarah:255 …", [chunk("QS. 2:255")]);
-    expect(ungrounded).toEqual(["QS. Al-Baqarah:255"]);
+  it("resolves a surah-name citation to its numeric corpus label and still requires that label", () => {
+    expect(validateCitations("QS. Al-Baqarah:255 …", [chunk("QS. 2:255")])).toEqual({
+      grounded: ["QS. 2:255"],
+      ungrounded: [],
+    });
+    expect(validateCitations("QS. Al-Baqarah:255 …", [chunk("QS. 2:256")]).ungrounded).toEqual([
+      "QS. Al-Baqarah:255",
+    ]);
+    // A name the reviewed table does not carry resolves to nothing and refuses
+    // rather than guessing a surah.
+    expect(validateCitations("QS. Al-Foq:255 …", [chunk("QS. 2:255")]).ungrounded).toEqual([
+      "QS. Al-Foq:255",
+    ]);
   });
 
   it("catches a Kitab citation no retrieved chunk grounds", () => {

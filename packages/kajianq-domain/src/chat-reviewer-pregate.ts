@@ -16,12 +16,9 @@ import {
 } from "./chat-citation-claims";
 import { CITATION_CRITERIA, CITATION_INSTRUCTIONS } from "./decision-bench-prompts";
 
-/**
- * Re-exported so the reviewer stage holds its two citation screens behind one
- * import surface (the import cap allows five per file, and the deterministic gate
- * stays first in the order). An alias, not a second implementation.
- */
+/** The reviewer stage's citation screens and resolution record, re-exported behind one import surface. */
 export { validateCitations } from "./chat-citation-validator";
+export { recordCitationResolutions } from "./chat-reviewer-resolutions";
 
 /**
  * The reviewer pre-gate (ADR-0042 adoption): one batched

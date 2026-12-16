@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   DECISION_ESCALATION_REASONS,
   type ChatTraceChunk,
+  type ChatTraceCitationResolution,
   type ChatTraceReviewer,
 } from "@app/contracts";
 import { t, type Locale, type MessageKey } from "../../lib/i18n";
@@ -148,6 +149,41 @@ export function Step({ children }: { children: ReactNode }) {
         className="absolute top-1.5 -left-[22px] size-2 rounded-full bg-accent"
       />
       {children}
+    </div>
+  );
+}
+
+/**
+ * The citation resolutions the deterministic gate applied, rendered from the
+ * frame the server derived: the label the answer wrote beside the corpus labels
+ * the gate compared it as, so a named-surah substitution is visible rather than
+ * silent. A range shows every label it compared as.
+ */
+export function CitationResolutionSection({
+  resolutions,
+  locale,
+}: {
+  resolutions: readonly ChatTraceCitationResolution[];
+  locale: Locale;
+}) {
+  return (
+    <div data-testid="trace-citation-resolutions">
+      <MonoLabel>{t(locale, "traceCitationResolutionsLabel")}</MonoLabel>
+      <ul className="mt-1 space-y-0.5">
+        {resolutions.map((resolution) => (
+          <li
+            key={resolution.written}
+            data-testid="trace-citation-resolution"
+            className="text-sm text-card-foreground"
+          >
+            <span data-testid="trace-citation-resolution-written">{resolution.written}</span>
+            <span className="mx-1 text-muted-foreground">→</span>
+            <span data-testid="trace-citation-resolution-labels">
+              {resolution.labels.join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

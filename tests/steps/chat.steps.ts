@@ -29,6 +29,20 @@ const ANSWER_FIXTURE = [
 ].join("");
 
 /**
+ * An answer that writes its citation with the surah's name: the citations frame
+ * keeps that spelling, and the trace frame carries the numeric label the gate
+ * compared it as.
+ */
+const NAMED_SURAH_FIXTURE = [
+  'event: meta\ndata: {"sessionId":"sess-e2e","messageId":"m-named","traceId":"tr-named"}\n\n',
+  "event: delta\ndata: Allah Mahahidup sebagaimana firman-Nya ",
+  `event: delta\ndata: [QS. al-Baqarah:255].\ndata: \ndata: ${DISCLAIMER}\n\n`,
+  'event: citations\ndata: {"messageId":"m-named","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. al-Baqarah:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. al-Baqarah:255","carrier":"chunk-1","start":40,"end":58}]}\n\n',
+  'event: trace\ndata: {"messageId":"m-named","sources":[{"id":"chunk-1","label":"QS. al-Baqarah:255","source":"Al-Baqarah"}],"technical":{"intent":"factual","subQueries":["apa itu ayat kursi"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"citationResolutions":[{"written":"QS. al-Baqarah:255","labels":["QS. 2:255"]}]}}\n\n',
+  "event: done\ndata: {}\n\n",
+].join("");
+
+/**
  * The same-session follow-up's answer: the prior turn's topic retrieved again, so
  * the citation stays grounded and the page renders a chip rather than a refusal.
  */
@@ -397,6 +411,12 @@ When("I open the chat and ask about ayat kursi", async ({ page }) => {
   await page.getByTestId("send").click();
 });
 
+When("I ask a question whose answer cites a surah by name", async ({ page }) => {
+  await openChatWithFixtures(page, { answerFixture: NAMED_SURAH_FIXTURE });
+  await page.getByTestId("composer").fill("Apa itu ayat kursi?");
+  await page.getByTestId("send").click();
+});
+
 When("I open the chat and ask about ayat kursi awaiting a follow-up", async ({ page }) => {
   // The follow-up's own stream is served for the second POST, so the page renders
   // the same-session answer instead of replaying the first fixture.
@@ -748,6 +768,12 @@ Then("the answer renders with a citation chip", async ({ page }) => {
   await expect(chip).toHaveText("[QS. 2:255]");
 });
 
+Then("the answer renders with the named-surah citation chip", async ({ page }) => {
+  const assistant = page.getByTestId("message-assistant").last();
+  await expect(assistant).toContainText("Allah Mahahidup");
+  await expect(assistant.getByTestId("citation-chip")).toHaveText("[QS. al-Baqarah:255]");
+});
+
 Then("tapping the chip shows the Arabic original", async ({ page }) => {
   await page.getByTestId("citation-chip").last().click();
   const sheet = page.getByTestId("citation-sheet");
@@ -987,6 +1013,18 @@ Then("I see the section summary labelled as AI-written", async ({ page }) => {
   );
   // The machine-written orientation is its own block, not the passage's title.
   await expect(summary).not.toContainText("Al-Baqarah");
+});
+
+Then("I see the citation resolution the gate applied", async ({ page }) => {
+  const tech = page.getByTestId("trace-technical");
+  const resolutions = tech.getByTestId("trace-citation-resolutions");
+  await expect(resolutions).toBeVisible();
+  await expect(resolutions).toContainText("Sitasi yang diselesaikan");
+  const first = resolutions.getByTestId("trace-citation-resolution").first();
+  await expect(first.getByTestId("trace-citation-resolution-written")).toHaveText(
+    "QS. al-Baqarah:255",
+  );
+  await expect(first.getByTestId("trace-citation-resolution-labels")).toHaveText("QS. 2:255");
 });
 
 Then("the chat page has no serious accessibility violations", async ({ page }) => {

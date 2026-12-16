@@ -346,3 +346,44 @@ describe("TracePanel — the section summary is labelled machine-written orienta
     expect(texts("trace-section-summary-text")).toEqual([first, second]);
   });
 });
+
+/**
+ * The deterministic gate's named-surah resolutions render in the technical
+ * layer from the frame the server derived: the label the answer wrote beside
+ * the corpus labels the gate compared it as, in the panel's locale.
+ */
+describe("TracePanel — the citations the gate resolved", () => {
+  const withResolutions = (
+    citationResolutions: NonNullable<ChatTraceFrame["technical"]["citationResolutions"]>,
+  ) =>
+    ({ ...frame, technical: { ...frame.technical, citationResolutions } }) satisfies ChatTraceFrame;
+
+  it("renders the written label beside the numeric label the gate compared it as", () => {
+    renderTechnical(withResolutions([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }]));
+
+    expect(screen.getByTestId("trace-citation-resolutions").textContent).toContain(
+      "Sitasi yang diselesaikan",
+    );
+    expect(texts("trace-citation-resolution-written")).toEqual(["QS. al-Baqarah:286"]);
+    expect(texts("trace-citation-resolution-labels")).toEqual(["QS. 2:286"]);
+  });
+
+  it("renders every label a range compared as, with the English heading", () => {
+    renderTechnical(
+      withResolutions([{ written: "QS. Al-Baqarah:255-256", labels: ["QS. 2:255", "QS. 2:256"] }]),
+      "en",
+    );
+
+    expect(screen.getByTestId("trace-citation-resolutions").textContent).toContain(
+      "Citations resolved",
+    );
+    expect(texts("trace-citation-resolution-written")).toEqual(["QS. Al-Baqarah:255-256"]);
+    expect(texts("trace-citation-resolution-labels")).toEqual(["QS. 2:255 · QS. 2:256"]);
+  });
+
+  it("renders no block when the frame carries no resolution", () => {
+    renderTechnical(frame);
+
+    expect(screen.queryByTestId("trace-citation-resolutions")).toBeNull();
+  });
+});

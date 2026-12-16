@@ -852,3 +852,72 @@ describe("deriveTraceFrame — the parent's AI-written section summary", () => {
     expect(JSON.stringify(citations)).not.toContain("Ayat tentang keesaan Allah.");
   });
 });
+
+/**
+ * The deterministic gate's named-surah resolutions are projected into the
+ * technical layer from the persisted `citation_resolution` event; the panel
+ * renders the written label beside the numeric labels the gate compared it as.
+ */
+describe("deriveTraceFrame — the citation-resolution record", () => {
+  const resolutionEvent = (
+    resolutions: { written: string; labels: string[] }[],
+    at = 7,
+  ): Trace["events"][number] => ({
+    stage: "reviewer",
+    kind: "citation_resolution",
+    detail: { resolutions },
+    at,
+  });
+
+  it("projects the persisted resolutions into the technical layer, in the event's order", () => {
+    const resolutions = [
+      { written: "QS. al-Baqarah:284", labels: ["QS. 2:284"] },
+      { written: "QS. Al-Baqarah:255-256", labels: ["QS. 2:255", "QS. 2:256"] },
+    ];
+    const frame = derive(traceOf([{ id: "c1" }], [resolutionEvent(resolutions)]), [
+      chunkRow("c1", "Al-Baqarah"),
+    ]);
+    expect(frame.technical.citationResolutions).toEqual(resolutions);
+    expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
+  });
+
+  it("keeps the latest record when the reviewer stage re-entered", () => {
+    const frame = derive(
+      traceOf(
+        [{ id: "c1" }],
+        [
+          resolutionEvent([{ written: "QS. al-Baqarah:284", labels: ["QS. 2:284"] }], 7),
+          resolutionEvent([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }], 8),
+        ],
+      ),
+      [chunkRow("c1", "Al-Baqarah")],
+    );
+    expect(frame.technical.citationResolutions).toEqual([
+      { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+    ]);
+  });
+
+  it("omits the block when the trace recorded no resolution (citations compared as written)", () => {
+    const frame = derive(traceOf([{ id: "c1" }]), [chunkRow("c1", "Al-Baqarah")]);
+    expect(frame.technical.citationResolutions).toBeUndefined();
+    expect(frame.technical).not.toHaveProperty("citationResolutions");
+  });
+
+  it("carries the block only in the technical layer, never on a cited source", () => {
+    const cited: ChatTraceChunk[] = [
+      { id: "c1", label: "QS. al-Baqarah:286", source: "Al-Baqarah" },
+    ];
+    const frame = derive(
+      traceOf(
+        [{ id: "c1" }],
+        [resolutionEvent([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }])],
+      ),
+      [chunkRow("c1", "Al-Baqarah")],
+      cited,
+    );
+    expect(frame.sources).toEqual(cited);
+    expect(frame.technical.citationResolutions).toEqual([
+      { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+    ]);
+  });
+});

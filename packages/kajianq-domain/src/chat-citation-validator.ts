@@ -25,7 +25,11 @@ export {
   normalizeCitationLabel,
 } from "./chat-citation-normalize";
 export { citationLabelsOf, knownCitationLabels, knownLabelsByChunk } from "./chat-citation-labels";
-export { groundingLabelsFor };
+export {
+  citationResolutionsIn,
+  groundingLabelsFor,
+  type CitationResolution,
+} from "./chat-citation-grounding";
 
 /**
  * Deterministic citation validator (spec §3.3 step 7): every
@@ -48,12 +52,15 @@ export { groundingLabelsFor };
  * treating it as one would convert every dhaif-warning answer into a refusal,
  * a false positive that would train reviewers to distrust the gate.
  *
- * Unverifiable forms are refused, never waved through: a Quran citation
- * written with a surah *name* (`QS. Al-Baqarah:255`) cannot be checked against
- * the corpus's numeric labels, so it is reported ungrounded. The safe
- * direction is a refusal, and the system prompt instructs the model to cite
- * "exactly as its source label" (which the assembler renders verbatim), so the
- * model has everything it needs to stay verifiable.
+ * A Quran citation written with a surah *name* (`QS. Al-Baqarah:255`) is
+ * compared as the numeric label the reviewed name table maps it to
+ * (`QS. 2:255`); it grounds exactly when that numeric label is retrieved, so an
+ * unknown name or an unretrieved address still refuses. The reviewer records
+ * each mapping on the trace, so the substitution is visible rather than silent.
+ * A named range resolves its declared addresses the same way, one by one. The
+ * system prompt still instructs the model to cite "exactly as its source label"
+ * (which the assembler renders verbatim), and the gate does not rely on the
+ * model obeying that spelling.
  *
  * A kitab span is a **citation span with a work beside it**: the text the draft
  * wrote immediately before the address is passed to {@link groundingLabelsFor},
