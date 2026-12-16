@@ -312,15 +312,26 @@ was far below the cap, not because the claim was unsettled.
 `origin/main` at `65ff1d6`; code under test unchanged since `874a74d` (the only move between the
 record read and the worktree was the prompt-echo research merge; the code paths used here are
 unchanged). Commits before this file: `d50f7fc` (brief), `669477f` (21-row correction),
-`0aa5f24` (harness + E0), `7863623` (E1), `e91852e` (E2). The final commit adds E3, the
-regenerated tables/ledger and this `RESULTS.md`; the handback reports the pushed head. No PR, no
+`09ec44f` (harness + E0), `2c421d4` (E1), `f9b3eae` (E2). The final commit adds E3, the
+regenerated tables/ledger and this `RESULTS.md`; the handback reports the pushed head. No
 production/gate/contract/ADR/SPECS change. The branch was locked during the work and is unlocked
 at handback; the manager verifies at least one number via the free summary script
 (`bun research/ac3-ablation/prototype/summarize.mjs`) or the committed `data/results.json` before
-acting.
+acting. (The commit ids above are the rewritten ones: the manager rewrote the branch to redact the
+trace `key` UUIDs gitleaks flagged.)
 
 **Files:** `BRIEF.md` (pre-registration), `EXPERIMENTS.md` (E0–E3 append-only log),
 `prototype/run.ts` (the harness; `--mode=preflight`, `--arms=A,B`, `--arms=C`, `--mode=legacy`),
 `prototype/summarize.mjs` (free tables from the committed results), `data/results.json` (all 21
 rows × A/B/C, with per-chunk labels/origins), `data/summary.json`, `data/preflight.json`,
 `data/legacy-431.json`, `data/paid-ledger.jsonl`, `data/tables.md`.
+
+## Exit
+
+Merged to `main`: the manager verified the boundary (every changed path under
+`research/ac3-ablation/`), re-ran the free summary (`bun
+research/ac3-ablation/prototype/summarize.mjs`: 143,784 µUSD across 157 paid calls;
+source-type recall 0.976 in both A and B; citation-address recall 0.905 in A, 0.952 in B and C),
+and the data were redacted of the trace `key` UUIDs that gitleaks flagged. The finding is carried
+into #431 (attribution settled: retrieval held, the refusal is generator-side) and #875 (the
+gs-v0-010 retrieval residual).
