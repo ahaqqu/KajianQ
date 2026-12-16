@@ -19,14 +19,13 @@ import {
 /**
  * The reviewer LLM's parsed verdict, with the distinction the trace needs.
  *
- * `verdict` stays `pass` when the reply carried no readable verdict — the
- * deterministic citation validator already ran and its verdict was final, and
- * failing closed on an ordinary draft would turn a vendor rate-limit message or
- * a truncated envelope into a user-visible refusal. But `parseFailed` marks that
- * case, so the review event records `verdictParseFailed: true` and an operator
- * (or the eval harness) can count indeterminate reviews instead of reading them
- * as genuine passes. The caller decides what an indeterminate review earns for
- * a draft whose shape needs an affirmative pass.
+ * `verdict` stays `pass` when the reply carried no readable verdict, and
+ * `parseFailed` marks that case so the review event records
+ * `verdictParseFailed: true` and an operator (or the eval harness) can count
+ * indeterminate reviews instead of reading them as genuine passes. The stage
+ * fails closed on it: an unreadable verdict refuses the draft text with the
+ * reviewer refusal copy, so no draft ships without an affirmative, readable
+ * pass.
  */
 export type ReviewerVerdict = {
   verdict: "pass" | "fail";
@@ -53,9 +52,9 @@ export function parseReviewerVerdict(text: string): ReviewerVerdict {
 }
 
 /**
- * One paid reviewer call: the draft and the generator's own evidence go to the
- * configured reviewer, and both the call's cost and the complete reply land on
- * the run's trace. The stage chooses what the verdict earns; this helper only
+ * One paid reviewer call: the draft, the generator's own evidence and the
+ * generator instructions as reference go to the configured reviewer, and both
+ * the call's cost and the complete reply land on the run's trace. The stage chooses what the verdict earns; this helper only
  * makes the call and records it, so every reviewer path (ordinary and hybrid)
  * costs and traces the same way.
  */
@@ -105,20 +104,18 @@ export function runPaidReview(
  * model omitted them.
  *
  * **This is the ONE place the rules run, and therefore the one place the
- * trace records that they did (ADR-0007).** Every "rules apply" exit funnels
- * through here — the hybrid-refusal exit on a reviewer pass, no-provider or
- * `skipLlm` for an ordinary draft, the ADR-0042 pre-gate skip, and a
- * reviewer-passed draft — so an exit added later records the event by
- * construction rather than by remembering to. The pre-gate skip is why a
- * dedicated event exists instead of a field on `review`: it records no `review`
- * event at all, so a rule running there would otherwise be invisible.
+ * trace records that they did (ADR-0007).** The stage's only rules exit is a
+ * draft the paid reviewer affirmatively passed — an ordinary answer or a
+ * hybrid — so an exit added later records the event by construction rather than
+ * by remembering to.
  *
- * Three shapes do NOT reach here, and none is decorated: a pure refusal (the
+ * Four shapes do NOT reach here, and none is decorated: a pure refusal (the
  * rule's evidence is the draft's citations, and a refusal cites nothing, so a
- * warning on it would be invented), an asserting refusal draft, and the gate's
- * own ungrounded-citation refusal — the product's own refusal ships for those.
- * A HYBRID does once the paid reviewer passes it: it answers from the evidence
- * and then declines. A hybrid that is not passed is refused before this point.
+ * warning on it would be invented), an asserting refusal draft, an instruction
+ * echo, and the gate's own ungrounded-citation refusal — the product's own
+ * refusal ships for those. A HYBRID does once the paid reviewer passes it: it
+ * answers from the evidence and then declines. A hybrid that is not passed is
+ * refused before this point.
  *
  * The recording is keyed on `apply` (the same condition that gates the call),
  * so the event means "the rules ran", never "the stage passed". The returned

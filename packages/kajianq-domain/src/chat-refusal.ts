@@ -158,9 +158,9 @@ export function isRefusalOnly(text: string): boolean {
  *
  * The classification may skip the PAID reviewer (ADR-0009) for the earned shape;
  * it may not skip a rule the spec makes `Always` (SPECS §2.2), so a HYBRID is
- * reviewed by the stage's paid reviewer before it funnels through `withRules`,
- * nor the reader's ability to tell a refusal from prose (#443). The shape
- * vocabulary is normative in `CONTEXT.md`.
+ * reviewed by the stage's paid reviewer before it funnels through
+ * `withProductRules` (`chat-reviewer-verdict.ts`) — nor the reader's ability to
+ * tell a refusal from prose (#443). The shape vocabulary is normative in `CONTEXT.md`.
  */
 export function isEarnedRefusal(
   text: string,
@@ -181,7 +181,7 @@ export function isEarnedRefusal(
  * delivered sentence-carrying shapes that return the draft (a pure refusal, or a
  * hybrid after the paid reviewer passed it) and is recorded only at that
  * delivery. Every other trigger REPLACES the delivered text with product copy —
- * `reviewer_fail` also covers a hybrid refused for want of a reviewer.
+ * `reviewer_fail` covers a failed or unreadable review or a missing reviewer.
  */
 export type RefusalTrigger =
   | "generator_refusal"
@@ -193,9 +193,9 @@ export type RefusalTrigger =
 
 /**
  * What the refusal path DOES with a draft that reached it, and what its
- * `refusal` event says about it: the stage records `trigger`/`reason` verbatim
- * and delivers `delivery`, so the decision, its trace vocabulary and the
- * delivered text have one owner, beside the predicate that decides them.
+ * `refusal` event says about it: the stage records `trigger`/`reason` at the
+ * delivery and delivers `delivery`, one owner for the decision, trace
+ * vocabulary and text. A `rules` delivery runs only after the reviewer passes.
  */
 export type RefusalDraftDecision = {
   /**
@@ -224,7 +224,7 @@ export type RefusalDraftDecision = {
  * independent of the sentence; `prompt_echo` is also independent of the
  * sentence. `pure_refusal` ships the draft verbatim; `hybrid_refusal` through the
  * product rules once the paid reviewer passes it (product copy when none is
- * wired); `asserting_refusal` and `prompt_echo` deliver product refusal.
+ * wired or unreadable); `asserting_refusal` and `prompt_echo` deliver product refusal.
  */
 export const REFUSAL_DRAFT_DECISIONS = {
   ungrounded_citation: {
@@ -276,9 +276,9 @@ export const REFUSAL_DRAFT_DECISIONS = {
  * the prompt-echo backstop before the sentence is read, so a verbatim or
  * ordinarily formatted echo is refused cheaply on every path, a no-reviewer run
  * included. The fold is a backstop, not the delivery guarantee: a decorated,
- * hidden or paraphrased echo that slips past it is answer content — reviewed
- * when it reaches the reviewer, refused as asserting without a citation, or
- * left on an ordinary draft's existing pre-gate/no-provider path.
+ * hidden or paraphrased echo that slips past it is answer content, and the
+ * stage sends every other draft through the paid reviewer (or refuses it with
+ * product copy when none is wired or the call is skipped).
  */
 export function refusalDraftDecision(
   text: string,

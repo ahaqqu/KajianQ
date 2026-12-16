@@ -86,10 +86,10 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
   const withReviewer = (reviewer: NonNullable<ChatTraceFrame["technical"]["reviewer"]>) =>
     ({ ...frame, technical: { ...frame.technical, reviewer } }) satisfies ChatTraceFrame;
 
-  it("renders a skip: the clear, the threshold, and every citation's score", () => {
+  it("renders a cleared screen: the clear, the threshold, and every citation's score", () => {
     renderTechnical(
       withReviewer({
-        outcome: "skip",
+        outcome: "cleared",
         threshold: 0.5,
         items: [
           { index: 0, key: "QS. 2:255", score: 0.93 },
@@ -99,8 +99,8 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     );
 
     expect(screen.getByTestId("trace-reviewer")).toBeTruthy();
-    expect(texts("trace-reviewer-outcome")).toEqual(["Lolos — reviewer dilewati"]);
-    // A skip carries no reason: the clear is the whole verdict.
+    expect(texts("trace-reviewer-outcome")).toEqual(["Semua sitasi lolos ambang dukungan"]);
+    // A cleared screen carries no reason: the clear is the whole verdict.
     expect(screen.queryByTestId("trace-reviewer-reason")).toBeNull();
     expect(texts("trace-reviewer-threshold")).toEqual(["0,5"]);
     expect(texts("trace-reviewer-item")).toEqual([
@@ -109,10 +109,10 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     ]);
   });
 
-  it("renders an escalate with its reason and leaves an unjudged citation unscored", () => {
+  it("renders an unclear screen with its reason and leaves an unjudged citation unscored", () => {
     renderTechnical(
       withReviewer({
-        outcome: "escalate",
+        outcome: "unclear",
         reason: "below_threshold",
         threshold: 0.5,
         items: [
@@ -122,7 +122,9 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
       }),
     );
 
-    expect(texts("trace-reviewer-outcome")).toEqual(["Diteruskan ke reviewer"]);
+    expect(texts("trace-reviewer-outcome")).toEqual([
+      "Saringan sitasi tidak meloloskan semua sitasi",
+    ]);
     expect(texts("trace-reviewer-reason")).toEqual(["Ada sitasi di bawah ambang skor"]);
     expect(texts("trace-reviewer-score")).toEqual(["skor dukungan 0,31"]);
     // "Not judged" is the absence of a score, never a zero.
@@ -132,7 +134,7 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
   it("marks the citation no passage could be shown for beside one left unjudged", () => {
     renderTechnical(
       withReviewer({
-        outcome: "escalate",
+        outcome: "unclear",
         reason: "no_passage",
         threshold: 0.5,
         items: [
@@ -150,7 +152,7 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
 
   it("renders a citation the screen could not attest as its own reason", () => {
     renderTechnical(
-      withReviewer({ outcome: "escalate", reason: "no_passage", threshold: 0.5, items: [] }),
+      withReviewer({ outcome: "unclear", reason: "no_passage", threshold: 0.5, items: [] }),
     );
 
     // The empty passage is a verdict of its own — not a low score and not the
@@ -163,7 +165,7 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
   it("renders an unknown reason verbatim, never an empty line", () => {
     renderTechnical(
       withReviewer({
-        outcome: "escalate",
+        outcome: "unclear",
         reason: "future_reason",
         threshold: 0.5,
         items: [],
@@ -181,17 +183,19 @@ describe("TracePanel — the reviewer pre-gate's verdict", () => {
     // an empty reason line instead of the value the trace carried.
     for (const reason of ["constructor", "toString", "__proto__"]) {
       cleanup();
-      renderTechnical(withReviewer({ outcome: "escalate", reason, threshold: 0.5, items: [] }));
+      renderTechnical(withReviewer({ outcome: "unclear", reason, threshold: 0.5, items: [] }));
       expect(texts("trace-reviewer-reason")).toEqual([reason]);
     }
   });
 
   it("renders the verdict without a threshold row when the frame carries none", () => {
-    renderTechnical(withReviewer({ outcome: "escalate", reason: "no_items", items: [] }));
+    renderTechnical(withReviewer({ outcome: "unclear", reason: "no_items", items: [] }));
 
     // A decision the event recorded without its number is still shown: the
     // verdict is the point, the threshold row is omitted rather than fabricated.
-    expect(texts("trace-reviewer-outcome")).toEqual(["Diteruskan ke reviewer"]);
+    expect(texts("trace-reviewer-outcome")).toEqual([
+      "Saringan sitasi tidak meloloskan semua sitasi",
+    ]);
     expect(texts("trace-reviewer-reason")).toEqual(["Tidak ada sitasi untuk dinilai"]);
     expect(screen.queryByTestId("trace-reviewer-threshold")).toBeNull();
   });

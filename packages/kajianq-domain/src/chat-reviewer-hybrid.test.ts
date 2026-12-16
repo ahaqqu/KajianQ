@@ -15,13 +15,14 @@ import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
 /**
- * A hybrid refusal — the canonical insufficiency sentence riding an answer that
- * cites — is reviewed before it ships. This suite pins the stage's routing:
- * the paid reviewer decides it (the pre-gate judges citation support, not
- * instruction text, so it is not consulted), a pass delivers the draft through
- * the Always rules, a fail or unreadable verdict ships the reviewer refusal, and
- * a run with no reviewer or a skipped one refuses with the product's own copy.
- * Each refused trace records exactly one refusal event.
+ * Every model-written draft is reviewed before it ships. This suite pins the
+ * stage's routing for the hybrid refusal — the canonical insufficiency sentence
+ * riding an answer that cites — and the ordinary draft: the paid reviewer
+ * decides both (the citation screen runs and records its reading, but no longer
+ * decides delivery), a pass delivers the draft through the Always rules, a fail
+ * or unreadable verdict ships the reviewer refusal, and a run with no reviewer
+ * or a skipped one refuses with the product's own copy. Each refused trace
+ * records exactly one refusal event.
  */
 
 const cost = (modelId: string, microUsd: number): CostRecord => ({
@@ -102,7 +103,7 @@ const refusalEvents = (events: readonly TraceEvent[]) =>
     (event): event is Extract<TraceEvent, { kind: "refusal" }> => event.kind === "refusal",
   );
 
-describe("a hybrid refusal is reviewed before it ships", () => {
+describe("every draft is reviewed before it ships", () => {
   it("delivers a reviewer-passed hybrid through the Always rules and records generator_refusal after the review", async () => {
     const reviewer = countingReviewer();
     const decider = countingDecider();
@@ -114,9 +115,10 @@ describe("a hybrid refusal is reviewed before it ships", () => {
     expect(reviewer.calls()).toBe(1);
     expect(text.startsWith(HYBRID)).toBe(true);
     expect(text).toContain(ulamaDisclaimer("id"));
-    // The pre-gate is not consulted for a hybrid.
-    expect(decider.calls()).toBe(0);
-    expect(events.some((event) => event.kind === "decision")).toBe(false);
+    // The citation screen runs and records its reading; it no longer decides
+    // whether the paid reviewer runs.
+    expect(decider.calls()).toBe(1);
+    expect(events.some((event) => event.kind === "decision")).toBe(true);
     // Exactly one refusal event, recorded after the review that cleared it and
     // before the rules that decorate the delivered draft.
     const refusals = refusalEvents(events);
@@ -157,6 +159,36 @@ describe("a hybrid refusal is reviewed before it ships", () => {
     const refusals = refusalEvents(events);
     expect(refusals).toHaveLength(1);
     expect(refusals[0]?.detail?.trigger).toBe("reviewer_fail");
+  });
+
+  it("refuses an ordinary draft with the canonical product refusal when the reviewer is unwired", async () => {
+    const { text, events } = await review({ provider: null }, "Allah Mahahidup dalam [QS. 2:255].");
+
+    expect(text).toBe(refusalTextFor("id", "ungrounded"));
+    const refusals = refusalEvents(events);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.detail?.trigger).toBe("reviewer_fail");
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
+
+  it("fails an ordinary draft closed when the reviewer verdict is unreadable", async () => {
+    const reviewer = countingReviewer("Rate limit exceeded. Please retry later.");
+    const { text, events } = await review(
+      { provider: reviewer.provider as never },
+      "Allah Mahahidup dalam [QS. 2:255].",
+    );
+
+    expect(reviewer.calls()).toBe(1);
+    expect(text).toBe(refusalTextFor("id", "reviewer"));
+    const reviewEvent = events.find((event) => event.kind === "review");
+    expect(reviewEvent?.kind === "review" ? reviewEvent.detail.verdictParseFailed : undefined).toBe(
+      true,
+    );
+    const refusals = refusalEvents(events);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.detail?.trigger).toBe("reviewer_fail");
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
   });
 
   it.each([

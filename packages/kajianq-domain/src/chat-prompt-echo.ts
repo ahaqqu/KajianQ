@@ -11,9 +11,8 @@ import type { ChatSystemPrompts } from "./chat-prompts";
  * This is a cheap deterministic backstop, not the delivery guarantee: it catches
  * a rule body modulo ordinary formatting (the forms folded below). Arbitrary
  * markup or a word-level paraphrase is not a fold the guard can enumerate. A
- * hybrid draft that slips past it reaches the paid reviewer (and is refused
- * when no reviewer is wired); an ordinary draft that slips past it keeps the
- * existing pre-gate/no-provider path, which can deliver without a reviewer.
+ * draft that slips past it reaches the paid reviewer, and is refused with the
+ * product's own copy when no reviewer is wired or the call is skipped.
  */
 
 /**

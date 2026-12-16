@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
 import {
   ChatTraceFrameSchema,
-  DECISION_ESCALATION_REASONS,
+  DECISION_SCREEN_REASONS,
   type ChatTraceChunk,
   type Trace,
 } from "@app/contracts";
@@ -477,7 +477,7 @@ describe("the routing decision in the technical layer", () => {
 
 /**
  * The reviewer pre-gate's verdict is the persisted `decision` event projected,
- * never a client-side reading: a skip that cleared every citation, an escalate
+ * never a client-side reading: a cleared screen that passed every citation, an unclear one
  * that names its reason and leaves a citation unjudged, and — when the run never
  * entered the pre-gate — no block at all, because absence is not "cleared".
  */
@@ -486,8 +486,8 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     stage: "reviewer" | "router",
     detail: {
       purpose?: string;
-      outcome: "skip" | "escalate";
-      reason?: (typeof DECISION_ESCALATION_REASONS)[number];
+      outcome: "cleared" | "unclear";
+      reason?: (typeof DECISION_SCREEN_REASONS)[number];
       threshold?: number;
       items: { index: number; key: string; score?: number }[];
       unattested?: string[];
@@ -501,13 +501,13 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       at,
     }) satisfies Trace["events"][number];
 
-  it("projects a skip: outcome, threshold, and the per-citation scores", () => {
+  it("projects a cleared screen: outcome, threshold, and the per-citation scores", () => {
     const frame = deriveTraceFrame({
       trace: traceOf(
         [{ id: "c1" }],
         [
           decisionEvent("reviewer", {
-            outcome: "skip",
+            outcome: "cleared",
             threshold: 0.5,
             items: [
               { index: 0, key: "QS. 2:255", score: 0.93 },
@@ -521,7 +521,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       citedSources: [],
     });
     expect(frame.technical.reviewer).toEqual({
-      outcome: "skip",
+      outcome: "cleared",
       threshold: 0.5,
       items: [
         { index: 0, key: "QS. 2:255", score: 0.93 },
@@ -531,13 +531,13 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
   });
 
-  it("projects an escalate with its reason and an unjudged citation left unscored", () => {
+  it("projects an unclear screen with its reason and an unjudged citation left unscored", () => {
     const frame = deriveTraceFrame({
       trace: traceOf(
         [{ id: "c1" }],
         [
           decisionEvent("reviewer", {
-            outcome: "escalate",
+            outcome: "unclear",
             reason: "malformed_answer",
             threshold: 0.5,
             items: [{ index: 0, key: "QS. 2:255" }],
@@ -549,7 +549,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       citedSources: [],
     });
     expect(frame.technical.reviewer).toEqual({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "malformed_answer",
       threshold: 0.5,
       items: [{ index: 0, key: "QS. 2:255" }],
@@ -568,7 +568,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
         [{ id: "c1" }],
         [
           decisionEvent("reviewer", {
-            outcome: "escalate",
+            outcome: "unclear",
             reason: "no_passage",
             threshold: 0.5,
             items: [
@@ -584,7 +584,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       citedSources: [],
     });
     expect(frame.technical.reviewer).toEqual({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_passage",
       threshold: 0.5,
       items: [
@@ -621,14 +621,14 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
         [
           decisionEvent(
             "reviewer",
-            { outcome: "escalate", reason: "below_threshold", threshold: 0.5, items: [] },
+            { outcome: "unclear", reason: "below_threshold", threshold: 0.5, items: [] },
             7,
           ),
-          decisionEvent("router", { outcome: "escalate", threshold: 0.9, items: [] }, 8),
-          decisionEvent("reviewer", { outcome: "skip", threshold: 0.5, items: [] }, 9),
+          decisionEvent("router", { outcome: "unclear", threshold: 0.9, items: [] }, 8),
+          decisionEvent("reviewer", { outcome: "cleared", threshold: 0.5, items: [] }, 9),
           decisionEvent(
             "router",
-            { purpose: "citation_support", outcome: "skip", threshold: 0.9, items: [] },
+            { purpose: "citation_support", outcome: "cleared", threshold: 0.9, items: [] },
             10,
           ),
         ],
@@ -637,7 +637,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       chunksById: new Map<string, DocChildById>(),
       citedSources: [],
     });
-    expect(frame.technical.reviewer).toEqual({ outcome: "skip", threshold: 0.5, items: [] });
+    expect(frame.technical.reviewer).toEqual({ outcome: "cleared", threshold: 0.5, items: [] });
   });
 
   it("ignores another screen's decision recorded inside the reviewer stage", () => {
@@ -650,12 +650,12 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
         [
           decisionEvent(
             "reviewer",
-            { outcome: "escalate", reason: "below_threshold", threshold: 0.5, items: [] },
+            { outcome: "unclear", reason: "below_threshold", threshold: 0.5, items: [] },
             7,
           ),
           decisionEvent(
             "reviewer",
-            { purpose: "answer_completeness", outcome: "skip", threshold: 0.9, items: [] },
+            { purpose: "answer_completeness", outcome: "cleared", threshold: 0.9, items: [] },
             8,
           ),
         ],
@@ -665,7 +665,7 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
       citedSources: [],
     });
     expect(frame.technical.reviewer).toEqual({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "below_threshold",
       threshold: 0.5,
       items: [],
@@ -679,14 +679,14 @@ describe("the reviewer pre-gate verdict in the technical layer", () => {
     const frame = deriveTraceFrame({
       trace: traceOf(
         [{ id: "c1" }],
-        [decisionEvent("reviewer", { outcome: "escalate", reason: "no_items", items: [] })],
+        [decisionEvent("reviewer", { outcome: "unclear", reason: "no_items", items: [] })],
       ),
       messageId: "m1",
       chunksById: new Map<string, DocChildById>(),
       citedSources: [],
     });
     expect(frame.technical.reviewer).toEqual({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_items",
       items: [],
     });

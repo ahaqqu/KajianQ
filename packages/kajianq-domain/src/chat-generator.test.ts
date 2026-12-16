@@ -671,16 +671,21 @@ describe("createKajianQGenerator — the addressed-evidence reread", () => {
 describe("createKajianQReviewer — the deterministic gate", () => {
   const draft = (text: string): { text: string } => ({ text });
 
-  it("passes a grounded answer through, adding only the ulama disclaimer", async () => {
+  it("refuses a grounded draft when no reviewer is wired (a draft never ships unreviewed)", async () => {
     const reviewer = createKajianQReviewer({ provider: null, applyProductRules: false });
     const out = await runStage<{ text: string }>(
       reviewer.review(draft("Menurut QS. 2:255 …"), context([chunk("QS. 2:255")])),
     );
-    expect(out.text).toBe("Menurut QS. 2:255 …");
+    expect(out.text).toBe("tidak menemukan dalil yang memadai");
+    expect(out.text).not.toContain("QS. 2:255");
   });
 
-  it("adds the ulama disclaimer to a passed draft (product rule)", async () => {
-    const reviewer = createKajianQReviewer({ provider: null });
+  it("adds the ulama disclaimer to a reviewer-passed draft (product rule)", async () => {
+    const reviewer = createKajianQReviewer({
+      provider: {
+        generate: () => Effect.succeed({ text: '{"verdict":"pass"}', cost: cost("reviewer", 3) }),
+      },
+    });
     const out = await runStage<{ text: string }>(
       reviewer.review(draft("Menurut QS. 2:255 …"), context([chunk("QS. 2:255")])),
     );
@@ -822,7 +827,7 @@ describe("createKajianQReviewer — the deterministic gate", () => {
     expect(review?.detail?.grounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
-  it("flags an unreadable reviewer verdict on the trace instead of silently passing (A3)", async () => {
+  it("refuses an unreadable reviewer verdict and flags it on the trace (A3)", async () => {
     const events: { kind: string; detail?: { verdictParseFailed?: boolean } }[] = [];
     const { RunContext } = await import("@app/rag-core");
     const reviewer = createKajianQReviewer({
@@ -842,9 +847,10 @@ describe("createKajianQReviewer — the deterministic gate", () => {
         { config: {}, now: () => 1, record: (e: never) => events.push(e) } as never,
       ) as never,
     )) as { text: string };
-    // The answer is still delivered (the deterministic gate passed), but the trace must
-    // distinguish "unreadable" from "reviewer passed".
-    expect(out.text).toContain("QS. 2:255");
+    // Fail closed: no draft ships without an affirmative, readable pass, and
+    // the trace still distinguishes "unreadable" from "reviewer passed".
+    expect(out.text).not.toContain("QS. 2:255");
+    expect(out.text).toBe("jawaban tidak didukung oleh dalil yang ditemukan");
     const review = events.find((e) => e.kind === "review");
     expect(review?.detail?.verdictParseFailed).toBe(true);
   });

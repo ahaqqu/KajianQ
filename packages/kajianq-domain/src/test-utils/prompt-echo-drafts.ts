@@ -173,3 +173,34 @@ export function emphasizeSentenceInPrompt(
   if (!prompt.includes(sentence)) throw new Error(`the prompt does not carry "${sentence}"`);
   return prompt.replace(sentence, emphasizeFirstWord(sentence, marker));
 }
+
+/** Insert markup after the canonical sentence's first word where it sits in a prompt. */
+export function hideMarkupInSentence(
+  prompt: string,
+  sentence: string,
+  markup = "<script>y</script>",
+): string {
+  if (!prompt.includes(sentence)) throw new Error(`the prompt does not carry "${sentence}"`);
+  const [first = "", ...rest] = sentence.split(" ");
+  return prompt.replace(sentence, `${first} ${markup}${rest.join(" ")}`);
+}
+
+/** Entity-encode the first letter of the canonical sentence where it sits in a prompt. */
+export function entityEncodeSentenceFirstLetter(prompt: string, sentence: string): string {
+  if (!prompt.includes(sentence)) throw new Error(`the prompt does not carry "${sentence}"`);
+  return prompt.replace(sentence, `&${sentence[0]}fr;${sentence.slice(1)}`);
+}
+
+/** Hide-markup every rule body and the canonical sentence together. */
+export function hideMarkupInRulesAndSentence(
+  prompt: string,
+  sentence: string,
+  markup = "<script>y</script>",
+): string {
+  return hideMarkupInSentence(hideMarkupInRules(prompt, markup), sentence, markup);
+}
+
+/** Entity-encode every rule body's first letter and the canonical sentence's. */
+export function entityEncodeRulesAndSentence(prompt: string, sentence: string): string {
+  return entityEncodeSentenceFirstLetter(entityEncodeFirstLetterOfRules(prompt), sentence);
+}

@@ -217,9 +217,8 @@ export function createStubChatProviders(overrides: StubChatProviderOverrides = {
         ? null
         : {
             modelId: "stub-decider",
-            // Every question clears the support threshold, so the pre-gate skips
-            // the paid reviewer and the decision call is the reviewer stage's
-            // only spend.
+            // Every question clears the support threshold, so the screen records
+            // a clear; the paid reviewer still runs.
             decide: (spec) =>
               Effect.succeed({
                 answers: Object.fromEntries(

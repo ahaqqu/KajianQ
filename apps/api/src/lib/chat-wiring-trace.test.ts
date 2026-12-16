@@ -125,7 +125,7 @@ function spentMicroUsd(calls: readonly string[]): number {
 }
 
 describe("buildChatWiring — the embed call's cost rides the answer trace", () => {
-  it("sums the run's provider calls (router + generator + pre-gate + embed)", async () => {
+  it("sums the run's provider calls (router + generator + pre-gate + reviewer + embed)", async () => {
     const store = createMemoryRagStore();
     await seedAyatKursi(store);
     const calls: string[] = [];
@@ -145,20 +145,22 @@ describe("buildChatWiring — the embed call's cost rides the answer trace", () 
       { text: "Apa itu Ayat Kursi?" },
     );
 
-    // The path the sum covers: the pre-gate clears the citation, so the paid
-    // reviewer is never entered.
+    // The path the sum covers: the pre-gate screens the citation and the paid
+    // reviewer still runs, so every call is on the trace.
     expect([...new Set(calls.map((call) => call.split(".")[0]))]).toEqual([
       "router",
       "embed",
       "generator",
       "pregate",
+      "reviewer",
     ]);
     const expected = spentMicroUsd(calls);
     expect(expected).toBe(
       PROVIDER_COST_MICRO_USD.router +
         PROVIDER_COST_MICRO_USD.embed +
         PROVIDER_COST_MICRO_USD.generator +
-        PROVIDER_COST_MICRO_USD.pregate,
+        PROVIDER_COST_MICRO_USD.pregate +
+        PROVIDER_COST_MICRO_USD.reviewer,
     );
 
     // The invariant: the trace's recorded spend IS the sum of the provider calls.
@@ -297,13 +299,14 @@ describe("buildChatWiring — the rerank's decision call rides the answer trace"
     );
 
     // The retriever embeds, then ranks the fused survivors before the
-    // assembler; the pre-gate still clears the citation, so no paid reviewer.
+    // assembler; the pre-gate screens the citation and the paid reviewer runs.
     expect([...new Set(calls.map((call) => call.split(".")[0]))]).toEqual([
       "router",
       "embed",
       "rerank",
       "generator",
       "pregate",
+      "reviewer",
     ]);
     expect(totalCostMicroUsd(answer.trace)).toBe(spentMicroUsd(calls));
 

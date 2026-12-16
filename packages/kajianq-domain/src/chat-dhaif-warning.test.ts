@@ -118,8 +118,8 @@ const cost = (modelId: string) => ({
   costMicroUsd: 1,
 });
 
-/** The all-citations-cleared decision stub (ADR-0042 pre-gate skip path). */
-const SKIPPING_DECIDER = {
+/** The all-citations-cleared decision stub (the citation screen records `cleared`). */
+const CLEARING_DECIDER = {
   modelId: "stub-decider",
   decide: (spec: { questions: Record<string, unknown> }) =>
     Effect.succeed({
@@ -138,7 +138,7 @@ const SKIPPING_DECIDER = {
 function depsFor(
   store: ReturnType<typeof createMemoryRagStore>,
   answerText: string,
-  decider: null | typeof SKIPPING_DECIDER = null,
+  decider: null | typeof CLEARING_DECIDER = null,
 ) {
   return {
     ...createStubChatProviders({ answerText }),
@@ -151,7 +151,7 @@ function depsFor(
 async function answerFor(
   store: ReturnType<typeof createMemoryRagStore>,
   answerText: string,
-  decider: null | typeof SKIPPING_DECIDER = null,
+  decider: null | typeof CLEARING_DECIDER = null,
   language: "id" | "en" = "id",
 ) {
   return Effect.runPromise(
@@ -198,22 +198,22 @@ describe("#278 — the dhaif warning as the wiring runs it", () => {
     expect(assembly?.detail["chunkCount"]).toBe(ids.length);
   });
 
-  it("carries the warning on the pre-gate skip path (the path the failing trace took)", async () => {
+  it("carries the warning after a cleared citation screen (the path the failing trace took)", async () => {
     const store = createMemoryRagStore();
     await seedChild(store, DHAIF_METADATA, 0);
     await seedChild(store, SAHIH_METADATA, 1);
 
-    const answer = await answerFor(store, DHAIF_LABEL_DRAFT, SKIPPING_DECIDER);
+    const answer = await answerFor(store, DHAIF_LABEL_DRAFT, CLEARING_DECIDER);
     const text = (answer as { text: string }).text;
     const events = (answer as { trace: { events: readonly unknown[] } }).trace.events as {
       kind: string;
       detail: Record<string, unknown>;
     }[];
 
-    // The cheap screen cleared every citation, so the paid reviewer was skipped
-    // and no `review` event exists to hang the rule record on.
-    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("skip");
-    expect(events.some((e) => e.kind === "review")).toBe(false);
+    // The screen cleared every citation and the paid reviewer still ran; the
+    // rules decorate the draft the reviewer passed.
+    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("cleared");
+    expect(events.some((e) => e.kind === "review")).toBe(true);
     expect(text).toContain(dhaifWarning("id"));
   });
 
@@ -332,13 +332,12 @@ describe("#278 — the dhaif warning as the wiring runs it", () => {
  * exactly one `product_rules` event naming the rules that changed its text — on
  * every path that applies them — and no such event where they did not run.**
  *
- * The three rules-applying exits are `provider === null || skipLlm`, the
- * ADR-0042 pre-gate skip, and reviewer-passed, and the pre-gate skip records
- * **no `review` event at all** — so this event is the only trace evidence the
- * rules ran there. An empty `applied` is only "ran, changed nothing": it does
- * not separate "no rule had a trigger" from "a trigger matched and the rule was
- * already satisfied" (the exact-copy case that motivated the event), and both
- * empty-list paths are pinned below.
+ * The stage's only rules-applying exit is a draft the paid reviewer passed, so
+ * every product_rules event sits beside a `review` event; the event is the
+ * trace record of what the deterministic controls changed. An empty `applied`
+ * is only "ran, changed nothing": it does not separate "no rule had a trigger"
+ * from "a trigger matched and the rule was already satisfied" (the exact-copy
+ * case that motivated the event), and both empty-list paths are pinned below.
  */
 
 const eventsOf = (answer: unknown) =>
@@ -365,18 +364,18 @@ async function answerVia(
 }
 
 describe("#285 — the product_rules event on the wiring's delivery paths", () => {
-  it("records the rules that changed text on the pre-gate skip path (the #278 trace's path)", async () => {
+  it("records the rules that changed text after a cleared citation screen (the #278 trace's path)", async () => {
     const store = createMemoryRagStore();
     await seedChild(store, DHAIF_METADATA, 0);
 
     const answer = await answerVia(store, `Jawaban memakai [${DHAIF_CITATION}] saja.`, {
-      reviewerDecider: SKIPPING_DECIDER,
+      reviewerDecider: CLEARING_DECIDER,
     });
     const events = eventsOf(answer);
-    // The cheap screen cleared every citation, so the paid reviewer was skipped
-    // and no `review` event exists to hang the rule record on.
-    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("skip");
-    expect(events.some((e) => e.kind === "review")).toBe(false);
+    // The screen cleared every citation; the paid reviewer still ran and passed
+    // the draft, and the rules decorate what it passed.
+    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("cleared");
+    expect(events.some((e) => e.kind === "review")).toBe(true);
 
     const rules = productRulesEvents(answer);
     expect(rules).toHaveLength(1);
@@ -393,7 +392,7 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     const store = createMemoryRagStore();
     await seedChild(store, { ...DHAIF_METADATA, machineTranslated: true }, 0);
     const answer = await answerVia(store, `Jawaban memakai [${DHAIF_CITATION}] saja.`, {
-      reviewerDecider: SKIPPING_DECIDER,
+      reviewerDecider: CLEARING_DECIDER,
     });
     const rules = productRulesEvents(answer);
     expect(rules[0]?.detail["applied"]).toEqual([
@@ -417,14 +416,20 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     ["no reviewer provider wired", { reviewerProvider: null }],
     ["skipLlm", { skipReviewer: true }],
   ])(
-    "records the rules that changed text when the stage stops before the reviewer (%s)",
+    "refuses draft text without rules when the stage stops before the reviewer (%s)",
     async (_label, overrides) => {
       const store = createMemoryRagStore();
       await seedChild(store, DHAIF_METADATA, 0);
 
       const answer = await answerVia(store, `Jawaban memakai [${DHAIF_CITATION}] saja.`, overrides);
       expect(eventsOf(answer).some((e) => e.kind === "review")).toBe(false);
-      expect(productRulesEvents(answer)).toHaveLength(1);
+      // No reviewer means no delivered draft and no rules: the product's own
+      // refusal ships, under the reviewer-fail trigger.
+      expect(productRulesEvents(answer)).toHaveLength(0);
+      expect(eventsOf(answer).find((e) => e.kind === "refusal")?.detail["trigger"]).toBe(
+        "reviewer_fail",
+      );
+      expect((answer as { text: string }).text).toBe(refusalTextFor("id", "ungrounded"));
     },
   );
 
@@ -435,9 +440,9 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     // since only the event's PRESENCE separates either from "the rules never
     // ran".
     //
-    // The draft cites the retrieved dhaif chunk so the rules run on the pre-gate
-    // SKIP path; the `decision` assertion below keeps this test honest about the
-    // path it pins.
+    // The draft cites the retrieved dhaif chunk so the rules run after the
+    // cleared screen and the reviewer's pass; the assertions below keep this
+    // test honest about the path it pins.
     const store = createMemoryRagStore();
     await seedChild(store, DHAIF_METADATA, 0);
     const draft = [
@@ -446,10 +451,10 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
       ulamaDisclaimer("id"),
     ].join("\n\n");
 
-    const answer = await answerVia(store, draft, { reviewerDecider: SKIPPING_DECIDER });
+    const answer = await answerVia(store, draft, { reviewerDecider: CLEARING_DECIDER });
     const events = eventsOf(answer);
-    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("skip");
-    expect(events.some((e) => e.kind === "review")).toBe(false);
+    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("cleared");
+    expect(events.some((e) => e.kind === "review")).toBe(true);
     const rules = productRulesEvents(answer);
     expect(rules).toHaveLength(1);
     expect(rules[0]?.detail["applied"]).toEqual([]);
@@ -467,17 +472,17 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     // exact-copy test records. The two runs are separable only by reading the
     // context and the draft, never from the event.
     //
-    // The draft cites the sound chunk, so the decider skips the paid reviewer:
-    // this pins the pre-gate SKIP path, and the `decision` assertion below keeps
-    // the test honest about that path.
+    // The draft cites the sound chunk, so the screen clears it; the reviewer
+    // still runs, and the assertions below keep this test honest about the path
+    // it pins.
     const store = createMemoryRagStore();
     await seedChild(store, SAHIH_METADATA, 0, null);
     const draft = [`Jawaban memakai [${SAHIH_CITATION}].`, ulamaDisclaimer("id")].join("\n\n");
 
-    const answer = await answerVia(store, draft, { reviewerDecider: SKIPPING_DECIDER });
+    const answer = await answerVia(store, draft, { reviewerDecider: CLEARING_DECIDER });
     const events = eventsOf(answer);
-    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("skip");
-    expect(events.some((e) => e.kind === "review")).toBe(false);
+    expect(events.find((e) => e.kind === "decision")?.detail["outcome"]).toBe("cleared");
+    expect(events.some((e) => e.kind === "review")).toBe(true);
     const rules = productRulesEvents(answer);
     expect(rules).toHaveLength(1);
     expect(rules[0]?.stage).toBe("reviewer");
@@ -490,7 +495,7 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
     await seedChild(store, DHAIF_METADATA, 0);
 
     const answer = await answerVia(store, refusalFloorText("id"), {
-      reviewerDecider: SKIPPING_DECIDER,
+      reviewerDecider: CLEARING_DECIDER,
     });
     expect(eventsOf(answer).some((e) => e.kind === "refusal")).toBe(true);
     expect(productRulesEvents(answer)).toHaveLength(0);
@@ -509,9 +514,9 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
  *
  * The invariant: **whatever text the run delivers, the grade flag and the
  * disclaimer are computed for it.** The refusal classification may skip the paid
- * reviewer for a pure refusal (ADR-0009 cost discipline); a hybrid is reviewed
- * first, and neither path may skip a deterministic rule SPECS §2.2 makes
- * unconditional.
+ * reviewer for a pure refusal (ADR-0009 cost discipline); a hybrid is a draft
+ * and is reviewed first, and no path may skip a deterministic rule SPECS §2.2
+ * makes unconditional.
  *
  * `isRefusalDraft` is a substring match on the canonical sentence, so a draft
  * that quotes retrieved, graded evidence and THEN runs into that sentence is
@@ -577,7 +582,7 @@ describe("#439 — a hybrid refusal still runs the Always rules", () => {
       `Sisanya mohon maaf, ${DEFAULT_REFUSALS.id}.`,
     ].join("\n\n");
 
-    const answer = await answerVia(store, draft, { reviewerDecider: SKIPPING_DECIDER });
+    const answer = await answerVia(store, draft, { reviewerDecider: CLEARING_DECIDER });
     const text = (answer as { text: string }).text;
     expect(text).not.toContain(dhaifWarning("id"));
     expect(hasWeakWarning(text)).toBe(false);
@@ -750,11 +755,12 @@ describe("the disclaimer's one canonical close on the wiring's path", () => {
       "Jawaban ini bukan fatwa; untuk keputusan hukum, silakan merujuk kepada ulama.",
     ].join("\n\n");
 
-    const answer = await answerVia(store, draft, { reviewerDecider: SKIPPING_DECIDER });
+    const answer = await answerVia(store, draft, { reviewerDecider: CLEARING_DECIDER });
     const text = (answer as { text: string }).text;
-    // The pre-gate skip path records no `review` event; the rules run anyway.
-    expect(eventsOf(answer).find((e) => e.kind === "decision")?.detail["outcome"]).toBe("skip");
-    expect(eventsOf(answer).some((e) => e.kind === "review")).toBe(false);
+    // The screen clears the citations and the paid reviewer passes the draft;
+    // the rules run on what it passed.
+    expect(eventsOf(answer).find((e) => e.kind === "decision")?.detail["outcome"]).toBe("cleared");
+    expect(eventsOf(answer).some((e) => e.kind === "review")).toBe(true);
     expect(text).not.toContain("silakan merujuk kepada ulama");
     expect(text.startsWith(`Jawaban memakai [${SAHIH_CITATION}].`)).toBe(true);
     expect(text.split(ulamaDisclaimer("id")).length - 1).toBe(1);

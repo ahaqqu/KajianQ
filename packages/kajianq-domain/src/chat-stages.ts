@@ -23,6 +23,7 @@ export function createChatTailStages(deps: {
   language: ChatLanguage;
   /** The decline seam. Absent = the domain's own content-free decline. */
   decliner?: Decliner<import("./filters").KajianQFilters>;
+  /** Skip the paid reviewer; every draft text is then refused with product copy. */
   skipReviewer?: boolean;
   /** Streamed-delta observation hook (the HTTP edge forwards to SSE). */
   onDelta?: (delta: string) => void;

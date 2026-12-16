@@ -220,7 +220,7 @@ describe("trace contract", () => {
         kind: "decision",
         detail: {
           purpose: "citation_support",
-          outcome: "skip",
+          outcome: "cleared",
           threshold: 0.5,
           items: [
             { index: 0, key: "citation-1", score: 0.94 },
@@ -376,7 +376,7 @@ describe("trace contract", () => {
           kind: "decision",
           detail: {
             purpose: "citation_support",
-            outcome: "skip",
+            outcome: "cleared",
             threshold: 0.5,
             items: [{ index: 0, key: "citation-1", score: 0.94 }],
           },
@@ -424,8 +424,34 @@ describe("trace contract", () => {
     ).toBe(false);
   });
 
-  it("rejects a decision escalation reason outside the fail-open vocabulary", () => {
-    // The reason vocabulary is closed on purpose: escalations are counted by
+  it("reads the pre-rename decision outcomes into the current ones", () => {
+    // Persisted rows predate the honest names; they stay readable and parse as
+    // the current vocabulary rather than failing every reader of the trace.
+    const trace = parseTrace({
+      id: "t",
+      createdAt: 1,
+      events: [
+        {
+          stage: "reviewer",
+          kind: "decision",
+          detail: { outcome: "skip", items: [] },
+          at: 1,
+        },
+        {
+          stage: "reviewer",
+          kind: "decision",
+          detail: { outcome: "escalate", reason: "below_threshold", items: [] },
+          at: 2,
+        },
+      ],
+    });
+    expect(
+      trace.events.map((event) => (event.kind === "decision" ? event.detail.outcome : null)),
+    ).toEqual(["cleared", "unclear"]);
+  });
+
+  it("rejects a decision screen reason outside the closed vocabulary", () => {
+    // The reason vocabulary is closed on purpose: unclear outcomes are counted by
     // reason, so a free string would make the failure modes uncountable.
     expect(
       v.safeParse(TraceSchema, {
@@ -435,7 +461,7 @@ describe("trace contract", () => {
           {
             stage: "reviewer",
             kind: "decision",
-            detail: { outcome: "escalate", reason: "felt-wrong", items: [] },
+            detail: { outcome: "unclear", reason: "felt-wrong", items: [] },
             at: 1,
           },
         ],
@@ -453,7 +479,7 @@ describe("trace contract", () => {
             stage: "reviewer",
             kind: "decision",
             detail: {
-              outcome: "escalate",
+              outcome: "unclear",
               reason: "vendor_failure",
               threshold: 0.5,
               items: [{ index: 0, key: "citation-1" }],

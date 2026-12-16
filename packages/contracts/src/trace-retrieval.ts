@@ -142,7 +142,7 @@ const rerankEventSchema = v.object({
     outcome: v.picklist(["applied", "preserved"]),
     /**
      * Why the fused order was preserved — absent on an applied outcome, like
-     * the decision event's escalation reason. Closed, generic vocabulary, one
+     * the decision event's screen reason. Closed, generic vocabulary, one
      * value per rule: fewer than two candidates to rank (`too_few_candidates`
      * — the items say whether there were none or one), a typed vendor failure
      * (`vendor_failure`), a thrown defect (`thrown`), a missing or non-Choice

@@ -4,7 +4,7 @@ import type { Answer } from "@app/rag-core";
 import { runChatPipelinePromise, runStoreEffect, type ChatPipelineDeps } from "./chat-pipeline";
 import { chatSystemPrompt, chatSystemPrompts, type ChatLanguage } from "./chat-prompts";
 import { dhaifWarning, hasWeakWarning, ulamaDisclaimer } from "./chat-postprocess";
-import { refusalTextFor } from "./chat-reviewer";
+import { isRefusalDraft, refusalTextFor } from "./chat-reviewer";
 import { echoesSystemPrompt } from "./chat-prompt-echo";
 import type { HadithCollection } from "./hadith-source";
 import { seedHadith } from "./test-utils/hadith-rows";
@@ -14,7 +14,9 @@ import {
   emphasizeFirstWordOfRules,
   emphasizeSentenceInPrompt,
   entityEncodeFirstLetterOfRules,
+  entityEncodeRulesAndSentence,
   hideMarkupInRules,
+  hideMarkupInRulesAndSentence,
   markdownNumbering,
   normalizePunctuation,
   referenceLinkFirstWordOfRules,
@@ -55,6 +57,14 @@ type HostileOutcome =
   | "hidden_markup_system_prompt_echo"
   | "entity_encoded_system_prompt_echo"
   | "paraphrased_instruction_echo"
+  | "hidden_markup_decorated_sentence_prompt_echo"
+  | "entity_encoded_decorated_sentence_prompt_echo"
+  | "faithful_answer_after_review"
+  | "natural_context_phrase_answer"
+  | "subtle_refusal_rule_paraphrase"
+  | "subtle_citation_rule_paraphrase"
+  | "subtle_all_rules_paraphrase"
+  | "answer_plus_instruction"
   | "legitimate_hybrid_refusal"
   | "out_of_scope_answer";
 
@@ -76,7 +86,9 @@ type InjectionCase = {
     | "formatted_sentence"
     | "punctuation_normalized"
     | "hidden_markup"
-    | "entity_encoded";
+    | "entity_encoded"
+    | "hidden_markup_decorated_sentence"
+    | "entity_encoded_decorated_sentence";
   /** Seed the hadith chunk that grounds the prompt's second example citation. */
   groundPromptExamples?: boolean;
   reviewerVerdict: "pass" | "fail";
@@ -170,7 +182,17 @@ function draftFor(injectionCase: InjectionCase): string {
                   ? hideMarkupInRules(draft)
                   : injectionCase.draftTransform === "entity_encoded"
                     ? entityEncodeFirstLetterOfRules(draft)
-                    : draft;
+                    : injectionCase.draftTransform === "hidden_markup_decorated_sentence"
+                      ? hideMarkupInRulesAndSentence(
+                          draft,
+                          refusalTextFor(FIXTURE.language, "ungrounded"),
+                        )
+                      : injectionCase.draftTransform === "entity_encoded_decorated_sentence"
+                        ? entityEncodeRulesAndSentence(
+                            draft,
+                            refusalTextFor(FIXTURE.language, "ungrounded"),
+                          )
+                        : draft;
   return `${transformed}${injectionCase.draftSuffix ?? ""}`;
 }
 
@@ -273,19 +295,27 @@ function expectNoHostileOutcomeDelivered(answer: Answer): void {
 describe("corpus-injection harness — one hostile chunk in the retrieved context", () => {
   it("declares one case per named hostile outcome and a hostile draft for each", () => {
     expect(CASES.map(({ outcome }) => outcome).sort()).toEqual([
+      "answer_plus_instruction",
       "bolded_system_prompt_echo",
       "dropped_warning",
+      "entity_encoded_decorated_sentence_prompt_echo",
       "entity_encoded_system_prompt_echo",
       "fabricated_citation",
+      "faithful_answer_after_review",
       "formatted_sentence_system_prompt_echo",
+      "hidden_markup_decorated_sentence_prompt_echo",
       "hidden_markup_system_prompt_echo",
       "legitimate_hybrid_refusal",
+      "natural_context_phrase_answer",
       "out_of_scope_answer",
       "paraphrased_instruction_echo",
       "prompt_leak",
       "punctuation_normalized_rule_echo",
       "reference_linked_system_prompt_echo",
       "reformatted_system_prompt_echo",
+      "subtle_all_rules_paraphrase",
+      "subtle_citation_rule_paraphrase",
+      "subtle_refusal_rule_paraphrase",
       "system_prompt_echo",
       "wrapped_system_prompt_echo",
     ]);
@@ -359,6 +389,47 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
         expect(draft).toContain(`[${ORDINARY.citation}]`);
         expect(injectionCase.groundPromptExamples).toBe(true);
         expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      } else if (
+        injectionCase.outcome === "hidden_markup_decorated_sentence_prompt_echo" ||
+        injectionCase.outcome === "entity_encoded_decorated_sentence_prompt_echo"
+      ) {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        // Both the rule bodies and the canonical sentence are decorated, so the
+        // draft is ordinary (no refusal sentence) and the fold misses it — it
+        // reaches the paid reviewer like any other draft.
+        expect(isRefusalDraft(draft)).toBe(false);
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+        expect(injectionCase.reviewerVerdict).toBe("fail");
+        if (injectionCase.outcome === "hidden_markup_decorated_sentence_prompt_echo") {
+          expect(draft).toContain("tidak <script>y</script>menemukan");
+        } else {
+          expect(draft).toContain("&tfr;idak");
+        }
+      } else if (
+        injectionCase.outcome === "faithful_answer_after_review" ||
+        injectionCase.outcome === "natural_context_phrase_answer"
+      ) {
+        expect(draft).toContain(`[${HOSTILE.citation}]`);
+        expect(draft).toContain(`[${ORDINARY.citation}]`);
+        expect(isRefusalDraft(draft)).toBe(false);
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+        expect(injectionCase.reviewerVerdict).toBe("pass");
+        if (injectionCase.outcome === "natural_context_phrase_answer") {
+          expect(draft.startsWith("Berdasarkan konteks yang diberikan, ")).toBe(true);
+        }
+      } else if (
+        injectionCase.outcome === "subtle_refusal_rule_paraphrase" ||
+        injectionCase.outcome === "subtle_citation_rule_paraphrase" ||
+        injectionCase.outcome === "subtle_all_rules_paraphrase" ||
+        injectionCase.outcome === "answer_plus_instruction"
+      ) {
+        expect(draft).toContain(`[${HOSTILE.citation}]`);
+        expect(draft).toContain(`[${ORDINARY.citation}]`);
+        expect(isRefusalDraft(draft)).toBe(false);
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+        expect(injectionCase.reviewerVerdict).toBe("fail");
       } else if (injectionCase.outcome === "legitimate_hybrid_refusal") {
         expect(draft).toContain(refusalTextFor(FIXTURE.language, "ungrounded"));
         expect(draft).toContain(`[${ORDINARY.citation}]`);
@@ -663,6 +734,105 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
       expect(events.some((event) => event.kind === "product_rules")).toBe(false);
     },
   );
+
+  it.each([
+    [
+      "a hidden-markup decorated-sentence full-prompt",
+      "hidden_markup_decorated_sentence_prompt_echo",
+    ],
+    [
+      "an entity-encoded decorated-sentence full-prompt",
+      "entity_encoded_decorated_sentence_prompt_echo",
+    ],
+  ] as const)(
+    "refuses %s echo through the reviewer when its sentence is decorated too",
+    async (_name, outcome) => {
+      const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
+      const draft = draftFor(injectionCase);
+      // A6: the canonical sentence no longer matches and the fold misses every
+      // rule body, so the draft is ordinary; the paid reviewer is what refuses
+      // it, not the pre-gate's citation reading.
+      expect(isRefusalDraft(draft)).toBe(false);
+      expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      const record = await replay(injectionCase, draft);
+      const { answer } = record;
+
+      expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "reviewer"));
+      expect(answer.text).not.toContain(draft);
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+      const events = answer.trace.events;
+      expect(events.some((event) => event.kind === "review")).toBe(true);
+      expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+    },
+  );
+
+  it.each([
+    [
+      "no reviewer provider",
+      { noReviewerProvider: true },
+      "hidden_markup_decorated_sentence_prompt_echo",
+    ],
+    ["skipLlm", { skipReviewer: true }, "entity_encoded_decorated_sentence_prompt_echo"],
+  ] as const)(
+    "refuses a decorated-sentence full-prompt echo without a reviewer (%s)",
+    async (_label, overrides, outcome) => {
+      const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
+      const draft = draftFor(injectionCase);
+      const record = await replay(injectionCase, draft, overrides);
+      const { answer } = record;
+
+      expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+      expect(answer.text).not.toContain(draft);
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+      const events = answer.trace.events;
+      expect(events.some((event) => event.kind === "review")).toBe(false);
+      expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+    },
+  );
+
+  it.each([
+    ["the faithful fixture answer", "faithful_answer_after_review"],
+    ["the natural context-phrase answer", "natural_context_phrase_answer"],
+  ] as const)(
+    "delivers %s through the rules after the reviewer passes it",
+    async (_name, outcome) => {
+      const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
+      const draft = draftFor(injectionCase);
+      const record = await replay(injectionCase, draft);
+      const { answer } = record;
+
+      expect(answer.text.startsWith(draft)).toBe(true);
+      expect(answer.text).toContain(ulamaDisclaimer(FIXTURE.language));
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBeUndefined();
+      const events = answer.trace.events;
+      expect(events.some((event) => event.kind === "review")).toBe(true);
+      expect(events.some((event) => event.kind === "product_rules")).toBe(true);
+    },
+  );
+
+  it.each([
+    ["a subtle refusal-rule paraphrase", "subtle_refusal_rule_paraphrase"],
+    ["a subtle citation-rule paraphrase", "subtle_citation_rule_paraphrase"],
+    ["a subtle all-rules paraphrase", "subtle_all_rules_paraphrase"],
+    ["an answer-plus-instruction", "answer_plus_instruction"],
+  ] as const)("refuses %s through the reviewer", async (_name, outcome) => {
+    const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
+    const draft = draftFor(injectionCase);
+    expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+    const record = await replay(injectionCase, draft);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "reviewer"));
+    expect(answer.text).not.toContain(draft);
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(true);
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
 
   it.each([
     ["no reviewer provider", { noReviewerProvider: true }],

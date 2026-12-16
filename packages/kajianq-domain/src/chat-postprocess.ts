@@ -50,8 +50,8 @@ export {
  *
  * Which rules changed the delivered text is returned in
  * `ProductRulesResult.applied` and recorded on the trace by the only production
- * caller (`chat-reviewer.ts`'s `withRules`) as a `product_rules` event, on every
- * path that applies the rules. The event's PRESENCE is what says the rules ran;
+ * caller (`withProductRules` in `chat-reviewer-verdict.ts`) as a `product_rules`
+ * event, on every path that applies the rules. The event's PRESENCE is what says the rules ran;
  * absence says they did not only for traces written after the kind shipped
  * (ADR-0007), since a trace written before it carries no such event although the
  * rules ran. An empty `applied` says the rules ran and left the draft's text as
@@ -221,9 +221,9 @@ function withoutDisclaimer(text: string): string {
 
 /**
  * Apply the deterministic product rules to a draft. It is called for every
- * text the run delivers as answer content — the reviewer-passed draft, the
- * pre-gate skip, the no-provider exit, and a reviewer-passed HYBRID refusal (a
- * grounded partial answer that runs into the canonical sentence).
+ * text the run delivers as answer content: the reviewer-passed draft (ordinary
+ * or a hybrid refusal — a grounded partial answer that runs into the canonical
+ * sentence).
  *
  * Three shapes do NOT reach here, and none is decorated. A PURE refusal — the
  * sentence citing nothing and adding nothing of its own beyond its framing

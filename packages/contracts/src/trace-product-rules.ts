@@ -17,10 +17,10 @@ import { CostRecordSchema } from "./trace-primitives";
  * exists.
  *
  * **Why a dedicated kind rather than a field on `review`.** The rules apply on
- * three exits from the reviewer stage — no reviewer configured/`skipLlm`, the
- * ADR-0042 pre-gate skip, and reviewer-passed — and the pre-gate skip records
- * **no `review` event at all**. Folding the rules into `review` would leave
- * that path unobservable.
+ * the reviewer stage's delivery path — a draft the paid reviewer affirmatively
+ * passed, ordinary or hybrid — and this event carries what they changed. A
+ * separate kind keeps the rule record readable on its own, beside the review
+ * event, rather than folded into the reviewer's verdict.
  *
  * **Reading it.** `applied` names the rule ids whose application changed the
  * delivered text, in application order. An EMPTY array is a meaningful value,

@@ -148,7 +148,8 @@ describe("reviewer evidence rendering", () => {
  * passes. The classification may skip the paid reviewer only for the earned
  * refusal shape (ADR-0009 cost discipline); it may not skip a deterministic
  * rule — SPECS §2.2 marks the dhaif warning "Always". The exemption is keyed to
- * the earned refusal shape: the sentence with no grounded span.
+ * the earned refusal shape: the sentence with no grounded span; every other
+ * draft is reviewed.
  */
 describe("generator-emitted refusal short-circuit", () => {
   async function runRefusalReview(
@@ -228,7 +229,7 @@ describe("generator-emitted refusal short-circuit", () => {
   it("honours a disabled-rules wiring on the hybrid path: no event, no append (#285's other half)", async () => {
     // `applyProductRules: false` is how an eval or test wiring turns the rules
     // off. The reviewed hybrid exit must honour it and record no event claiming
-    // they ran — the same contract the pre-gate skip path is pinned to.
+    // they ran — the same contract every reviewer-passed draft is pinned to.
     const hybrid = [
       "Allah Mahahidup dalam [QS. 2:255].",
       "Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.",
@@ -289,7 +290,7 @@ describe("generator-emitted refusal short-circuit", () => {
   });
 
   it("refuses the asserting shape even with the rules disabled: the refusal is not a decoration (#443)", async () => {
-    // The trap for a "fix" that ran `withRules` on the asserting shape: with
+    // The trap for a "fix" that ran `withProductRules` on the asserting shape: with
     // `applyProductRules: false` such a fix would ship the draft's assertions
     // verbatim. The backstop's delivered text does not depend on the rules flag
     // — it replaces the draft, it never appends to it.
