@@ -12,7 +12,7 @@ export const traceMessages = {
       "The evidence retrieved for this question was judged insufficient, so no answer was given.",
     traceRefusalUngroundedCitation:
       "The draft cited a source that was not among the evidence retrieved for this question.",
-    traceRefusalReviewerFail: "The independent review rejected the draft.",
+    traceRefusalReviewerFail: "The draft did not pass the reviewer check, so it was not shown.",
     traceRefusalAssertingRefusalDraft:
       "The draft declined to answer without the evidence to support one.",
     traceRefusalPromptEcho:
@@ -63,7 +63,7 @@ export const traceMessages = {
       "Bukti yang diambil untuk pertanyaan ini dinilai tidak memadai, sehingga tidak ada jawaban.",
     traceRefusalUngroundedCitation:
       "Draf mengutip sumber yang tidak termasuk bukti yang diambil untuk pertanyaan ini.",
-    traceRefusalReviewerFail: "Tinjauan independen menolak draf tersebut.",
+    traceRefusalReviewerFail: "Draf tidak lolos pemeriksaan peninjau, sehingga tidak ditampilkan.",
     traceRefusalAssertingRefusalDraft: "Draf menolak menjawab tanpa bukti yang mendukungnya.",
     traceRefusalPromptEcho: "Draf mengulang instruksi asisten alih-alih menjawab pertanyaan.",
     traceRefusalContentFreeDecline:

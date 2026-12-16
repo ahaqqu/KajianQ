@@ -12,11 +12,12 @@ import {
 
 /**
  * The guard's formatting fold, on generated inputs: a rule body's letters and
- * digits are what identify it, so non-rendered markup or layout inserted
- * between its words — including letter-bearing HTML tags, entities, reference
- * definitions and footnote markers — leaves the echo detected, as does wrapping
- * a word in letter-bearing markup. A body with a word removed is a fragment no
- * complete rule body matches.
+ * digits are what identify it, so markup or layout inserted between its words —
+ * including letter-bearing HTML tags, entities, reference definitions and
+ * footnote markers — leaves the echo detected, as does wrapping a word in
+ * letter-bearing markup. A body with a word removed is a fragment no complete
+ * rule body matches, and an ordinary answer remains no match however it is
+ * formatted.
  */
 
 const RULE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -119,4 +120,18 @@ describe("the system-prompt echo guard's formatting fold", () => {
       expect(echoesSystemPrompt(fragment, PROMPTS)).toBe(false);
     },
   );
+
+  test.prop([
+    fc.constantFrom(
+      "Allah Mahahidup dalam [QS. 2:255].",
+      "Jawaban memakai [HR. Bukhari no. 1].",
+      "Mohon maaf, kami tidak menemukan dalil yang memadai untuk pertanyaan ini.",
+    ),
+    formatting,
+    fc.integer({ min: 0, max: 100 }),
+  ])("an ordinary answer stays no match however it is formatted", (answer, tokens, seed) => {
+    const at = seed % (answer.length + 1);
+    const formatted = `${answer.slice(0, at)}${tokens.join("")}${answer.slice(at)}`;
+    expect(echoesSystemPrompt(formatted, PROMPTS)).toBe(false);
+  });
 });

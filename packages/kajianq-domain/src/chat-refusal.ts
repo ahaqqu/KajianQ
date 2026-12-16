@@ -156,12 +156,11 @@ export function isRefusalOnly(text: string): boolean {
  * draft declines"; reading `grounded` alone would mean the weaker "no grounded
  * span", which is why `refusalDraftDecision` reads the ungrounded half first.
  *
- * The classification may skip the PAID reviewer (ADR-0009); it may not skip a
- * rule the spec makes `Always` (SPECS §2.2), which is why a HYBRID — the
- * sentence riding an answer that cites something — funnels through the stage's
- * `withRules` instead, nor the reader's ability to tell a refusal from prose
- * (#443), which is why the shape that cites nothing but asserts ships the
- * product's own refusal. The shape vocabulary is normative in `CONTEXT.md`.
+ * The classification may skip the PAID reviewer (ADR-0009) for the earned shape;
+ * it may not skip a rule the spec makes `Always` (SPECS §2.2), so a HYBRID is
+ * reviewed by the stage's paid reviewer before it funnels through `withRules`,
+ * nor the reader's ability to tell a refusal from prose (#443). The shape
+ * vocabulary is normative in `CONTEXT.md`.
  */
 export function isEarnedRefusal(
   text: string,
@@ -177,12 +176,13 @@ export function isEarnedRefusal(
 
 /**
  * The `refusal` event's machine-readable trigger vocabulary, one home for every
- * value — `content_free_decline` included, the one that is not a Refusal: it
- * records the product's canned copy for a route carrying no question at all
- * (the Content-free decline, `CONTEXT.md`). `generator_refusal` covers both
- * sentence-carrying shapes that return the draft; every other trigger REPLACES
- * the delivered text with product copy — the invariant `traceRefused` in
- * `apps/api/src/lib/chat-trace.ts` relies on.
+ * value — `content_free_decline` included, the one not a Refusal: the product's
+ * canned copy for a route carrying no question. `generator_refusal` records the
+ * delivered sentence-carrying shapes that return the draft (a pure refusal, or a
+ * hybrid after the paid reviewer passed it) and is recorded only at that
+ * delivery, so the trace carries exactly one refusal event. Every other trigger
+ * REPLACES the delivered text with product copy — `reviewer_fail` also covers a
+ * hybrid refused for want of a reviewer — the invariant `traceRefused` relies on.
  */
 export type RefusalTrigger =
   | "generator_refusal"
@@ -223,10 +223,9 @@ export type RefusalDraftDecision = {
 /**
  * The decision rows. `ungrounded_citation` is the gate's own, first and
  * independent of the sentence; `prompt_echo` is also independent of the
- * sentence; `pure_refusal` ships the draft verbatim and `hybrid_refusal`
- * through the product rules without the paid reviewer; `asserting_refusal`
- * and `prompt_echo` deliver the product's refusal, so no rule is invented for
- * a text that is not an answer.
+ * sentence. `pure_refusal` ships the draft verbatim; `hybrid_refusal` through the
+ * product rules once the paid reviewer passes it (product copy when none is
+ * wired); `asserting_refusal` and `prompt_echo` deliver product refusal.
  */
 export const REFUSAL_DRAFT_DECISIONS = {
   ungrounded_citation: {
@@ -275,9 +274,11 @@ export const REFUSAL_DRAFT_DECISIONS = {
  * and a MIXED partition cannot take the hybrid row and ship the fabrication.
  * `systemPrompts` is the generator's full prompt set: a draft that reproduces a
  * complete rule body of any language's prompt is an instruction echo and takes
- * the prompt-echo backstop before the sentence is read, so the guard holds
- * whether or not the canonical sentence survives formatting and on every
- * delivery path (including a run with no reviewer provider).
+ * the prompt-echo backstop before the sentence is read, so a verbatim or
+ * ordinarily formatted echo is refused cheaply on every path, a no-reviewer run
+ * included. The fold is a backstop, not the delivery guarantee: a decorated,
+ * hidden or paraphrased echo that slips past it is answer content and reaches
+ * the paid reviewer, or is refused by the stage when no reviewer is wired.
  */
 export function refusalDraftDecision(
   text: string,

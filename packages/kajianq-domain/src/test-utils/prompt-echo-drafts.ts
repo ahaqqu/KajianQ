@@ -126,6 +126,44 @@ export function referenceLinkFirstWordOfRules(prompt: string): string {
   ].join("\n");
 }
 
+/**
+ * Insert a non-rendered HTML element after the first word of every numbered
+ * rule body, the way a model can decorate its echo with markup a renderer hides.
+ */
+export function hideMarkupInRules(prompt: string, markup = "<script>x</script>"): string {
+  return prompt
+    .split("\n")
+    .map((line) => {
+      const rule = /^(\d+)\.\s+(.*)$/.exec(line);
+      if (rule === null) return line;
+      const [first = "", ...rest] = (rule[2] as string).split(" ");
+      return `${rule[1]}. ${first}${markup}${rest.length > 0 ? ` ${rest.join(" ")}` : ""}`;
+    })
+    .join("\n");
+}
+
+/**
+ * Replace the first letter of every numbered rule body with an HTML5 named
+ * entity that NFKC-normalizes to that letter (MATHEMATICAL FRAKTUR CAPITAL). The
+ * entity is a letter to a renderer; the guard's hand-written entity map does
+ * not know it.
+ */
+export function entityEncodeFirstLetterOfRules(prompt: string): string {
+  return prompt
+    .split("\n")
+    .map((line) => {
+      const rule = /^(\d+)\.\s+(.*)$/.exec(line);
+      if (rule === null) return line;
+      const body = rule[2] as string;
+      const first = body[0] ?? "";
+      if (!/[A-Z]/.test(first)) {
+        throw new Error(`the rule body does not start with an uppercase letter: ${body}`);
+      }
+      return `${rule[1]}. &${first}fr;${body.slice(1)}`;
+    })
+    .join("\n");
+}
+
 /** Emphasize the first word of a canonical sentence where it sits in a prompt. */
 export function emphasizeSentenceInPrompt(
   prompt: string,

@@ -534,6 +534,24 @@ describe("#168 reviewer pre-gate — order, absence and cost discipline", () => 
     expect(out.totalMicroUsd).toBe(0);
   });
 
+  it("never spends on the pre-gate for a hybrid refusal — the reviewer reviews it", async () => {
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+    const reviewer = countingReviewer();
+    const hybrid = [
+      "Allah Mahahidup dalam [QS. 2:255].",
+      "Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.",
+    ].join("\n\n");
+    const out = await review(
+      { provider: reviewer.provider as never, decider: pregate.decider },
+      hybrid,
+      [chunk("QS. 2:255")],
+    );
+    expect(pregate.calls).toHaveLength(0);
+    expect(reviewer.calls()).toBe(1);
+    expect(out.events.some((e) => e.kind === "decision")).toBe(false);
+    expect(out.events.find((e) => e.kind === "refusal")?.detail?.trigger).toBe("generator_refusal");
+  });
+
   it("never spends on the pre-gate for a generator-emitted refusal", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({})));
     const reviewer = countingReviewer();

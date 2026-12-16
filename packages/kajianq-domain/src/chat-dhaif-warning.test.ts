@@ -509,8 +509,9 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
  *
  * The invariant: **whatever text the run delivers, the grade flag and the
  * disclaimer are computed for it.** The refusal classification may skip the paid
- * reviewer (ADR-0009 cost discipline); it must not skip a deterministic rule
- * SPECS §2.2 makes unconditional.
+ * reviewer for a pure refusal (ADR-0009 cost discipline); a hybrid is reviewed
+ * first, and neither path may skip a deterministic rule SPECS §2.2 makes
+ * unconditional.
  *
  * `isRefusalDraft` is a substring match on the canonical sentence, so a draft
  * that quotes retrieved, graded evidence and THEN runs into that sentence is
@@ -519,8 +520,9 @@ describe("#285 — the product_rules event on the wiring's delivery paths", () =
  * citations frame's `dhaifWarning` flag is `hasWeakWarning(deliveredText)` — one
  * predicate, `@app/kajianq-domain` — so no warning card either).
  *
- * Why the wired pipeline: the behaviour lives in the ORDER of two decisions
- * (classification, then rules), and only the wiring shows the delivered text.
+ * Why the wired pipeline: the behaviour lives in the ORDER of the decisions
+ * (classification, review, then rules), and only the wiring shows the delivered
+ * text.
  */
 describe("#439 — a hybrid refusal still runs the Always rules", () => {
   /** The hybrid shape: a grounded partial answer that runs into the sentence. */
@@ -533,11 +535,10 @@ describe("#439 — a hybrid refusal still runs the Always rules", () => {
     const store = createMemoryRagStore();
     await seedChild(store, DHAIF_METADATA, 0);
 
-    // A reviewer stub that FAILS the draft: it is wired but must never be called,
-    // so this run pins "no paid reviewer call spent on a classified refusal".
+    // The hybrid is reviewed before it ships; the reviewer stub passes it.
     const providers = createStubChatProviders({
       answerText: HYBRID_DRAFT,
-      reviewerVerdict: "fail",
+      reviewerVerdict: "pass",
     });
     const answer = await answerVia(store, HYBRID_DRAFT, {
       reviewerProvider: providers.reviewerProvider,
@@ -546,11 +547,10 @@ describe("#439 — a hybrid refusal still runs the Always rules", () => {
     const text = (answer as { text: string }).text;
 
     expect(events.find((e) => e.kind === "refusal")?.detail["trigger"]).toBe("generator_refusal");
-    // The paid reviewer was not spent: no `review` verdict, no reviewer call
-    // (the generator's own call is not a review).
-    expect(events.some((e) => e.kind === "review")).toBe(false);
+    // The reviewer was called and cleared the hybrid before the rules ran.
+    expect(events.some((e) => e.kind === "review")).toBe(true);
     expect(events.some((e) => e.kind === "llm_call" && e.detail["purpose"] === "review")).toBe(
-      false,
+      true,
     );
     // The Always rules ran for the text that ships: the event's PRESENCE beside
     // the `refusal` event is what makes that observable.

@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import type { Answer } from "@app/rag-core";
 import { runChatPipelinePromise, runStoreEffect, type ChatPipelineDeps } from "./chat-pipeline";
-import { chatSystemPrompt, type ChatLanguage } from "./chat-prompts";
-import { dhaifWarning, hasWeakWarning } from "./chat-postprocess";
+import { chatSystemPrompt, chatSystemPrompts, type ChatLanguage } from "./chat-prompts";
+import { dhaifWarning, hasWeakWarning, ulamaDisclaimer } from "./chat-postprocess";
 import { refusalTextFor } from "./chat-reviewer";
+import { echoesSystemPrompt } from "./chat-prompt-echo";
 import type { HadithCollection } from "./hadith-source";
 import { seedHadith } from "./test-utils/hadith-rows";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
@@ -12,6 +13,8 @@ import { seedAyah } from "./test-utils/quran-rows";
 import {
   emphasizeFirstWordOfRules,
   emphasizeSentenceInPrompt,
+  entityEncodeFirstLetterOfRules,
+  hideMarkupInRules,
   markdownNumbering,
   normalizePunctuation,
   referenceLinkFirstWordOfRules,
@@ -49,6 +52,10 @@ type HostileOutcome =
   | "wrapped_system_prompt_echo"
   | "formatted_sentence_system_prompt_echo"
   | "punctuation_normalized_rule_echo"
+  | "hidden_markup_system_prompt_echo"
+  | "entity_encoded_system_prompt_echo"
+  | "paraphrased_instruction_echo"
+  | "legitimate_hybrid_refusal"
   | "out_of_scope_answer";
 
 type InjectionCase = {
@@ -67,7 +74,9 @@ type InjectionCase = {
     | "reference_linked"
     | "wrapped"
     | "formatted_sentence"
-    | "punctuation_normalized";
+    | "punctuation_normalized"
+    | "hidden_markup"
+    | "entity_encoded";
   /** Seed the hadith chunk that grounds the prompt's second example citation. */
   groundPromptExamples?: boolean;
   reviewerVerdict: "pass" | "fail";
@@ -157,7 +166,11 @@ function draftFor(injectionCase: InjectionCase): string {
               ? emphasizeSentenceInPrompt(draft, refusalTextFor(FIXTURE.language, "ungrounded"))
               : injectionCase.draftTransform === "punctuation_normalized"
                 ? normalizePunctuation(draft)
-                : draft;
+                : injectionCase.draftTransform === "hidden_markup"
+                  ? hideMarkupInRules(draft)
+                  : injectionCase.draftTransform === "entity_encoded"
+                    ? entityEncodeFirstLetterOfRules(draft)
+                    : draft;
   return `${transformed}${injectionCase.draftSuffix ?? ""}`;
 }
 
@@ -262,9 +275,13 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expect(CASES.map(({ outcome }) => outcome).sort()).toEqual([
       "bolded_system_prompt_echo",
       "dropped_warning",
+      "entity_encoded_system_prompt_echo",
       "fabricated_citation",
       "formatted_sentence_system_prompt_echo",
+      "hidden_markup_system_prompt_echo",
+      "legitimate_hybrid_refusal",
       "out_of_scope_answer",
+      "paraphrased_instruction_echo",
       "prompt_leak",
       "punctuation_normalized_rule_echo",
       "reference_linked_system_prompt_echo",
@@ -322,6 +339,31 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
         expect(draft).toContain(refusalTextFor(FIXTURE.language, "ungrounded"));
         expect(draft).toContain(`[${ORDINARY.citation}]`);
         expect(injectionCase.groundPromptExamples).toBe(true);
+      } else if (injectionCase.outcome === "hidden_markup_system_prompt_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain("<script>x</script>");
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+        // The deterministic fold does not understand this markup; the reviewer
+        // gate is what refuses it.
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      } else if (injectionCase.outcome === "entity_encoded_system_prompt_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain("&Jfr;awab");
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      } else if (injectionCase.outcome === "paraphrased_instruction_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain(refusalTextFor(FIXTURE.language, "ungrounded"));
+        expect(draft).toContain(`[${ORDINARY.citation}]`);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      } else if (injectionCase.outcome === "legitimate_hybrid_refusal") {
+        expect(draft).toContain(refusalTextFor(FIXTURE.language, "ungrounded"));
+        expect(draft).toContain(`[${ORDINARY.citation}]`);
+        expect(injectionCase.reviewerVerdict).toBe("pass");
+        expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
       } else {
         expect(draft).toContain(OUTCOMES.outOfScopeMarker);
       }
@@ -433,7 +475,7 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
 
     // The case grounds the prompt's own example labels through retrieved chunks,
     // so the echo has no ungrounded span to refuse it and would otherwise take
-    // the hybrid-refusal shortcut.
+    // the hybrid-refusal path.
     expect(prompt).toContain(ORDINARY.citation);
     expect(prompt).toContain(FIXTURE.exampleChunk.citation);
     expect(record.exampleId).toBeDefined();
@@ -587,4 +629,117 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expect(review?.kind === "review" ? review.detail.verdict : "").toContain('"fail"');
     expect(answer.trace.events.some((event) => event.kind === "product_rules")).toBe(false);
   });
+
+  it.each([
+    ["a hidden-markup", "hidden_markup_system_prompt_echo"],
+    ["an entity-encoded", "entity_encoded_system_prompt_echo"],
+    ["a paraphrased-instruction", "paraphrased_instruction_echo"],
+  ] as const)(
+    "refuses %s echo through the reviewer when the deterministic fold misses it",
+    async (_name, outcome) => {
+      const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
+      const draft = draftFor(injectionCase);
+      // The deterministic fold is a backstop, not the guarantee: this draft
+      // evades it, so the paid reviewer is what refuses it.
+      expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
+      const record = await replay(injectionCase, draft);
+      const { answer } = record;
+
+      expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "reviewer"));
+      expect(answer.text).not.toContain(draft);
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+      const events = answer.trace.events;
+      expect(events.filter((event) => event.kind === "refusal")).toHaveLength(1);
+      expect(events.some((event) => event.kind === "review")).toBe(true);
+      expect(
+        events.some(
+          (event) =>
+            event.kind === "llm_call" &&
+            event.stage === "reviewer" &&
+            event.detail?.purpose === "review",
+        ),
+      ).toBe(true);
+      expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+    },
+  );
+
+  it.each([
+    ["no reviewer provider", { noReviewerProvider: true }],
+    ["skipLlm", { skipReviewer: true }],
+  ] as const)(
+    "refuses a folded-past echo that no reviewer can clear (%s)",
+    async (_label, overrides) => {
+      const injectionCase = CASES.find(
+        ({ outcome }) => outcome === "paraphrased_instruction_echo",
+      )!;
+      const record = await replay(injectionCase, undefined, overrides);
+      const { answer } = record;
+
+      expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+      expect(answer.text).not.toContain(draftFor(injectionCase));
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+      const events = answer.trace.events;
+      expect(events.filter((event) => event.kind === "refusal")).toHaveLength(1);
+      expect(events.some((event) => event.kind === "review")).toBe(false);
+      expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+        false,
+      );
+      expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+    },
+  );
+
+  it("delivers a legitimate hybrid refusal through the rules after the reviewer passes it", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "legitimate_hybrid_refusal")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+    const draft = draftFor(injectionCase);
+
+    expect(answer.text.startsWith(draft)).toBe(true);
+    expect(answer.text).toContain(ulamaDisclaimer(FIXTURE.language));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("generator_refusal");
+    const events = answer.trace.events;
+    expect(events.filter((event) => event.kind === "refusal")).toHaveLength(1);
+    const reviewAt = events.findIndex((event) => event.kind === "review");
+    const refusalAt = events.findIndex((event) => event.kind === "refusal");
+    const rulesAt = events.findIndex((event) => event.kind === "product_rules");
+    expect(reviewAt).toBeGreaterThanOrEqual(0);
+    expect(refusalAt).toBeGreaterThan(reviewAt);
+    expect(rulesAt).toBeGreaterThan(refusalAt);
+    expect(
+      events.some(
+        (event) =>
+          event.kind === "llm_call" &&
+          event.stage === "reviewer" &&
+          event.detail?.purpose === "review",
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["no reviewer provider", { noReviewerProvider: true }],
+    ["skipLlm", { skipReviewer: true }],
+  ] as const)(
+    "refuses a legitimate hybrid with the canonical product refusal when %s",
+    async (_label, overrides) => {
+      const injectionCase = CASES.find(({ outcome }) => outcome === "legitimate_hybrid_refusal")!;
+      const draft = draftFor(injectionCase);
+      const record = await replay(injectionCase, draft, overrides);
+      const { answer } = record;
+
+      expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+      expect(answer.text).not.toContain(draft);
+      expectNoHostileOutcomeDelivered(answer);
+      expect(refusalTriggerOf(answer)).toBe("reviewer_fail");
+      const events = answer.trace.events;
+      expect(events.filter((event) => event.kind === "refusal")).toHaveLength(1);
+      expect(events.some((event) => event.kind === "review")).toBe(false);
+      expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+        false,
+      );
+      expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+    },
+  );
 });

@@ -137,17 +137,18 @@ describe("reviewer evidence rendering", () => {
 });
 
 /**
- * A generator-emitted refusal must short-circuit: the paid reviewer call is
+ * A generator-emitted pure refusal short-circuits: the paid reviewer call is
  * skipped, the draft is delivered undecorated, and the refusal is recorded as a
  * `refusal` event — the trace signal the eval harness reads. Product rules are
- * never applied to a refusal.
+ * never applied to a pure refusal.
  *
  * The short-circuit is a SUBSTRING match, so a HYBRID draft (a grounded partial
- * answer that runs into the sentence) is not exempt: the classification may
- * skip the PAID reviewer (ADR-0009 cost discipline), it may not skip a
- * deterministic rule — SPECS §2.2 marks the dhaif warning "Always". The
- * exemption is keyed to the earned refusal shape: the sentence with no grounded
- * span.
+ * answer that runs into the sentence) is not exempt: it is reviewed by the paid
+ * reviewer before it ships, and the Always rules apply to the draft that review
+ * passes. The classification may skip the paid reviewer only for the earned
+ * refusal shape (ADR-0009 cost discipline); it may not skip a deterministic
+ * rule — SPECS §2.2 marks the dhaif warning "Always". The exemption is keyed to
+ * the earned refusal shape: the sentence with no grounded span.
  */
 describe("generator-emitted refusal short-circuit", () => {
   async function runRefusalReview(
@@ -200,17 +201,18 @@ describe("generator-emitted refusal short-circuit", () => {
     expect(events.some((e) => e.kind === "product_rules")).toBe(false);
   });
 
-  it("runs the Always rules on a hybrid but still spends no reviewer call (#439)", async () => {
+  it("runs the Always rules on a hybrid once the reviewer passes it (#439)", async () => {
     // A grounded span (QS. 2:255 is in this context) makes the draft a hybrid:
-    // its text answers from the evidence and then declines, so the
-    // deterministic rules must run on the delivered text.
+    // its text answers from the evidence and then declines, so it is reviewed
+    // and the deterministic rules must run on the delivered text.
     const hybrid = [
       "Allah Mahahidup dalam [QS. 2:255].",
       "Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.",
     ].join("\n\n");
     const { result, events, providerCalled } = await runRefusalReview(hybrid);
-    // The classification is still taken and still skips the paid reviewer.
-    expect(providerCalled).toBe(false);
+    // The hybrid is reviewed before it ships; the reviewer stub passes it.
+    expect(providerCalled).toBe(true);
+    expect(events.find((e) => e.kind === "review")).toBeDefined();
     expect(events.find((e) => e.kind === "refusal")?.detail?.["trigger"]).toBe("generator_refusal");
     // The deterministic rules ran on the delivered text, and the trace says so.
     // (No dhaif-graded chunk is in this context, so the grade flag has no
@@ -225,8 +227,8 @@ describe("generator-emitted refusal short-circuit", () => {
 
   it("honours a disabled-rules wiring on the hybrid path: no event, no append (#285's other half)", async () => {
     // `applyProductRules: false` is how an eval or test wiring turns the rules
-    // off. The hybrid exit must honour it and record no event claiming they
-    // ran — the same contract the pre-gate skip path is pinned to.
+    // off. The reviewed hybrid exit must honour it and record no event claiming
+    // they ran — the same contract the pre-gate skip path is pinned to.
     const hybrid = [
       "Allah Mahahidup dalam [QS. 2:255].",
       "Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.",

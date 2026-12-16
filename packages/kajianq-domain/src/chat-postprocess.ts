@@ -222,8 +222,8 @@ function withoutDisclaimer(text: string): string {
 /**
  * Apply the deterministic product rules to a draft. It is called for every
  * text the run delivers as answer content — the reviewer-passed draft, the
- * pre-gate skip, the no-provider exit, and a HYBRID refusal (a grounded partial
- * answer that runs into the canonical sentence).
+ * pre-gate skip, the no-provider exit, and a reviewer-passed HYBRID refusal (a
+ * grounded partial answer that runs into the canonical sentence).
  *
  * Three shapes do NOT reach here, and none is decorated. A PURE refusal — the
  * sentence citing nothing and adding nothing of its own beyond its framing

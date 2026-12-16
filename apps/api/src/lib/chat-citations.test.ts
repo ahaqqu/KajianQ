@@ -601,7 +601,7 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
     ]);
   });
 
-  it("a hybrid draft that carries the warning line reports it (the shortcut froze this flag too)", () => {
+  it("a hybrid draft that carries the warning line reports it (the hybrid path computed this flag too)", () => {
     // `dhaifWarning` is the postprocess's own predicate on the delivered text,
     // refusal-bearing trace or not: the frame cannot disagree with the answer.
     const text =

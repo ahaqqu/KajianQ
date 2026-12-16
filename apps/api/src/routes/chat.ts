@@ -186,10 +186,10 @@ export const chatRoutes = newRouter().post("/v1/chat", CHAT_OPENAPI_DESCRIPTION,
   // "was the settled text replaced?", asked through the trace's own refusal
   // decision, which has ONE owner (`traceRefused`, chat-trace.ts) so the flag
   // below and this branch cannot drift apart; the trigger→delivery map is stated
-  // there, not re-enumerated here. A `generator_refusal` — the HYBRID shape (a
-  // refusal sentence inside a partial answer) or the pure refusal alone —
-  // returns the draft, with the `Always` rules applied for the hybrid, so this
-  // path chunks the very text the user is shown, chips and all; every other
+  // there, not re-enumerated here. A `generator_refusal` — the pure refusal, or
+  // a HYBRID (refusal sentence inside a partial answer) once the paid reviewer
+  // passed it — returns the draft, with the `Always` rules applied for the
+  // hybrid, so this path chunks the very text shown, chips and all; every other
   // trigger replaces the text, so the vendor's delta sequence is not replayed
   // and the settled text is chunked instead. Which citations that text earns is
   // the frame derivation's decision, never this flag's. Otherwise the vendor's

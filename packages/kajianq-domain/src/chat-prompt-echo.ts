@@ -3,9 +3,16 @@ import type { ChatSystemPrompts } from "./chat-prompts";
 /**
  * The system-prompt echo guard. The generator's instructions are the one text
  * the model must never ship; a draft that carries them can still hold the
- * canonical refusal sentence and a grounded example citation, which would earn
- * the hybrid-refusal shortcut. The guard reads the rule bodies out of the
- * prompts the generator can receive, so a prompt edit moves the guard with it.
+ * canonical refusal sentence and a grounded example citation, which would make
+ * it answer content on the hybrid path. The guard reads the rule bodies out of
+ * the prompts the generator can receive, so a prompt edit moves the guard with
+ * it.
+ *
+ * This is a cheap deterministic backstop, not the delivery guarantee: it catches
+ * a rule body modulo ordinary formatting (the forms folded below). Arbitrary
+ * markup or a word-level paraphrase is not a fold the guard can enumerate; a
+ * draft that slips past it is reviewed by the paid reviewer (or refused when no
+ * reviewer is wired), which is what keeps instruction text from shipping.
  */
 
 /**
@@ -126,17 +133,22 @@ function stripReferenceLinkLabels(text: string): string {
 
 /**
  * Remove HTML comments and tags while keeping the text they wrap: tag and
- * attribute names never render, but the inner text does.
+ * attribute names never render, but the inner text does. This is a formatting
+ * fold, not an HTML parser; markup it does not understand stays in the folded
+ * text, and an echo surviving that is caught by the reviewer gate rather than
+ * trusted to this scan.
  */
 function stripHtmlTags(text: string): string {
   return text.replace(/<!--[\s\S]*?-->/g, "").replace(/<\/?[A-Za-z][^>]*>/g, "");
 }
 
 /**
- * The text a reader sees: entities decoded, non-rendered Markdown/HTML markup
+ * The fold's comparison text: entities decoded and the markup forms above
  * removed, visible labels and inner text kept. Reference labels and footnote
  * markers are hidden by their renderers, so their letters must not join a rule
- * body; footnote note text stays because it is rendered content.
+ * body; footnote note text stays because it is rendered content. Markup forms
+ * this fold does not understand remain — the guard is a backstop, not a
+ * renderer.
  */
 function visibleText(text: string): string {
   let out = decodeHtmlEntities(text.normalize("NFKC")).normalize("NFKC");
@@ -150,15 +162,16 @@ function visibleText(text: string): string {
 }
 
 /**
- * Fold a text to the letters and digits a reader sees: Unicode normalized,
- * case-folded, with non-rendered Markdown/HTML markup removed (link
- * destinations and reference labels/definitions, HTML tags and entities,
- * footnote markers) and punctuation, symbols and layout dropped. Footnote note
- * text is kept because it renders as content. A rule body echoed with inline
- * emphasis, normalized dashes, quotes or commas, or re-wrapped lines then
- * compares as the same run of characters. The fold is compared whole-body, so
- * a fragment of a rule body is not an echo and the canonical refusal sentence
- * alone, which is shorter than any rule body, is not one either.
+ * Fold a text to the letters and digits the comparison keeps: Unicode
+ * normalized, case-folded, with the markup forms the fold knows removed (link
+ * destinations and reference labels/definitions, inline HTML tags and
+ * comments, entities, footnote markers) and punctuation, symbols and layout
+ * dropped. Footnote note text is kept because it renders as content. A rule
+ * body echoed with inline emphasis, normalized dashes, quotes or commas, or
+ * re-wrapped lines then compares as the same run of characters. The fold is
+ * compared whole-body, so a fragment of a rule body is not an echo and the
+ * canonical refusal sentence alone, which is shorter than any rule body, is not
+ * one either.
  */
 function folded(text: string): string {
   return visibleText(text)
@@ -180,9 +193,11 @@ function ruleBodies(systemPrompt: string): string[] {
 
 /**
  * True when the draft reproduces a complete rule body of either language's
- * system prompt. A rule body is long enough that an answer using the prompt's
- * vocabulary cannot match it, and the canonical refusal sentence alone is
- * shorter than any rule body, so a legitimate refusal is not an echo.
+ * system prompt, modulo the ordinary formatting the fold above understands. A
+ * rule body is long enough that an answer using the prompt's vocabulary cannot
+ * match it, and the canonical refusal sentence alone is shorter than any rule
+ * body, so a legitimate refusal is not an echo. A decorated or paraphrased echo
+ * the fold cannot follow is the reviewer gate's to refuse.
  */
 export function echoesSystemPrompt(text: string, systemPrompts: ChatSystemPrompts): boolean {
   const draft = folded(text);

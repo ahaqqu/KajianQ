@@ -223,8 +223,10 @@ describe("the asserting refusal draft (#443)", () => {
   });
 
   it("leaves #439's two decisions exactly as they were", () => {
-    // The cited hybrid still runs the Always rules under the unchanged trigger,
-    // and the pure refusal still ships the draft itself.
+    // The cited hybrid's decision row still names the rules delivery under the
+    // unchanged trigger (the stage records that trigger only after the paid
+    // reviewer clears it — chat-reviewer-hybrid.test.ts), and the pure refusal
+    // still ships the draft itself.
     const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", sentence].join("\n\n");
     const hybridDecision = refusalDraftDecision(
       hybrid,
@@ -630,7 +632,7 @@ describe("the system-prompt echo guard", () => {
     expect(decision?.delivery).toBe("product_refusal");
   });
 
-  it("leaves a real hybrid refusal on the rules path", () => {
+  it("leaves a real hybrid refusal on the rules row the reviewer later clears", () => {
     const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", refusalFloorText("id")].join("\n\n");
     const citations = validateCitations(hybrid, BOTH_EXAMPLES);
     expect(citations.grounded).toEqual(["QS. 2:255"]);
