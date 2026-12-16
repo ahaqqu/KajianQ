@@ -341,13 +341,15 @@ gs-v0-010 retrieval residual).
 The E1/E2 `gs-v0-010` miss **stands**; the live staging QA probe #891 confirmed it at merge
 `ee833ba` on 2026-12-16 at 22:19 UTC: no quran chunk in any of the eight `search_hits` top-10
 lists, the target absent from the 47-chunk context and the persisted trace, and an answer with
-no Quran label. The earlier #875 re-probe hit (19:43 UTC) is **not** a corpus-state correction:
-the follow-up embedding-only probe at 22:30 UTC, with the same four live sub-queries and the
-pipeline's exact embed options, retrieved `QS. 2:275` at caller-fallback rank 1. The same-input
-embedding output varied across calls and times (84 tokens/13 µUSD for the AC3 strings at
-12:02/12:09 UTC vs 19:43 UTC; 67 tokens/11 µUSD for the live strings 11 minutes apart); the
-deployed key/model version is unpinned (the deployed env is root-only; the repo records the local
-paid key as the serving key); code, corpus, stored target vectors, SQL and filters are unchanged
-from `65ff1d6` to `ee833ba`. The earlier "stale-corpus" reading is withdrawn. The follow-up
-probes cost 13 + 11 µUSD; they are separate from the AC3 measurement (140,596 µUSD; 143,784 µUSD
-including E3) and from QA #891 (16,861 µUSD). The AC3 tables and recorded numbers are unchanged.
+no Quran label. The earlier #875 re-probe hit (19:43 UTC) was obtained with the local paid
+`GEMINI_PAID_API_KEY` and is **not** evidence of a stale corpus; the earlier "stale-state if it
+retrieves" correction is withdrawn. The 22:30 embedding-only follow-up, also run with the local
+paid key and the same four live sub-queries and embed options, retrieved `QS. 2:275` at
+caller-fallback rank 1. The owner's fingerprint comparison found the deployed serving
+`GOOGLE_EMBEDDING_API_KEY` differs from the local paid key used by the AC3/probe work — a
+confirmed variable and a candidate explanation for the live-vs-probe difference. Whether the
+provider itself returns different vectors for identical input is under test and unresolved.
+Corpus, code, SQL, filters and the catalog are unchanged as far as established (the
+implementer's catalog check is in flight); the target vectors exist. The follow-up probes cost
+13 + 11 µUSD; they are separate from the AC3 measurement (140,596 µUSD; 143,784 µUSD including
+E3) and from QA #891 (16,861 µUSD). The AC3 tables and recorded numbers are unchanged.
