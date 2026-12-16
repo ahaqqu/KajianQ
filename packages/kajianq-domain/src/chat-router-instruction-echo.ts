@@ -167,12 +167,12 @@ const DOMAIN_SCHEMA_FIELDS = new Set(["madzhab", "grade"]);
  * can be an ordinary word in a question ("reasoning", "confidence"); the schema
  * listing names several at once.
  */
-const GENERIC_FIELD_MARKERS = REPLY_SCHEMA_FIELDS.map((name) => name.toLowerCase())
-  .filter(
+const GENERIC_FIELD_NAMES = new Set(
+  REPLY_SCHEMA_FIELDS.map((name) => name.toLowerCase()).filter(
     (name) =>
       !DOMAIN_SCHEMA_FIELDS.has(name) && !MACHINERY_MARKERS.some((marker) => marker.test(name)),
-  )
-  .map((name) => new RegExp(`\\b${name}\\b`));
+  ),
+);
 const GENERIC_FIELD_THRESHOLD = 3;
 
 /**
@@ -204,8 +204,10 @@ export function isRouterInstructionEcho(text: string): boolean {
   ) {
     return true;
   }
-  const words = spaced(text);
-  return (
-    GENERIC_FIELD_MARKERS.filter((marker) => marker.test(words)).length >= GENERIC_FIELD_THRESHOLD
+  const listed = new Set(
+    spaced(text)
+      .split(" ")
+      .filter((word) => GENERIC_FIELD_NAMES.has(word)),
   );
+  return listed.size >= GENERIC_FIELD_THRESHOLD;
 }
