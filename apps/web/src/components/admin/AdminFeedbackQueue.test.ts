@@ -201,6 +201,42 @@ describe("admin feedback queue", () => {
     );
   });
 
+  it("offers the live write categories in the filter, never the retired one", async () => {
+    stubFeedbackApi();
+    await openQueue();
+
+    const select = (await screen.findByTestId(
+      "admin-feedback-filter-category",
+    )) as HTMLSelectElement;
+    expect(
+      [...select.options].map((option) => ({ value: option.value, label: option.textContent })),
+    ).toEqual([
+      { value: "", label: "apa saja" },
+      { value: "wrong_citation", label: "Sitasi salah" },
+      { value: "irrelevant_chunk", label: "Cuplikan tidak relevan" },
+      { value: "bad_translation", label: "Terjemahan buruk" },
+      { value: "questionable_grade", label: "Derajat dipertanyakan" },
+    ]);
+  });
+
+  it("labels a report stored under the retired machine-translation category", async () => {
+    stubFeedbackApi({
+      reports: [
+        {
+          ...pendingReport,
+          category: "bad_machine_translation",
+          anchorType: "translation",
+        },
+      ],
+    });
+    await openQueue();
+
+    const row = await screen.findByTestId(`admin-feedback-${REPORT_ID}`);
+    // The retired value is no longer offered for new reports, but a stored row
+    // still reads under its own label — never as a blank cell or an unknown word.
+    expect(within(row).getByText("Terjemahan mesin buruk")).toBeTruthy();
+  });
+
   it("summarises the whole queue and moves the counts with a decision", async () => {
     stubFeedbackApi();
     await openQueue();

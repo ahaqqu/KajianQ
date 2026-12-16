@@ -11,7 +11,7 @@ import { chainGradeAnchor, FeedbackBar, FlagButton } from "./FeedbackControls";
  * Trace panel beneath it — rendered at this level because the agentic-limits
  * import cap leaves AnswerCard no room for them. The citation sheet is owned
  * here so its footer can carry the trace-anchored flags: the failing element a
- * user reports from the sheet — wrong citation, bad machine translation,
+ * user reports from the sheet — wrong citation, bad translation,
  * questionable grade — anchors to the identifier the server-derived frame
  * showed. A questionable grade on a chained passage anchors to the specific
  * row's position and verdict, never to the passage's flattened grade.
@@ -72,13 +72,13 @@ export function MessageCard({
             labelKey="flagWrongCitation"
             testId="flag-citation"
           />
-          {active.machineTranslated && (
+          {active.translation !== undefined && (
             <FlagButton
               messageId={message.id}
               persisted={persisted}
               anchor={{
                 type: "translation",
-                category: "bad_machine_translation",
+                category: "bad_translation",
                 id: active.label,
                 carrier: active.carrier,
               }}

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ChatCitation, ChatSessionMessage } from "@app/contracts";
+import { citationFrameOf } from "@app/kajianq-domain/test-utils/citation-frame";
+import type { GroundedPassage } from "@app/kajianq-domain/test-utils/citation-frame";
+import { withTextLayers } from "@app/kajianq-domain/test-utils/text-layers";
 import { LocaleCtx } from "../../lib/i18n";
 import { CitationSheet } from "./CitationSheet";
 import { MessageCard } from "./MessageCard";
@@ -10,7 +13,11 @@ import { MessageCard } from "./MessageCard";
 // React 19 + vitest: mark the environment for act() (testing-library's flushes).
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 /**
  * The citation sheet's per-chain view (spec §9.5).
@@ -261,54 +268,98 @@ describe("MessageCard — a chained citation's grade flags name their rows", () 
   });
 });
 
-/** The feedback anchor follows the citation's machine-provenance claim. */
-function renderTranslatedCard(machineTranslated: boolean): void {
-  const message: ChatSessionMessage = {
+/** The citation frame MessageCard renders for one grounded QS. 2:255 passage. */
+function translatedMessage(options: {
+  translation?: string;
+  machineTranslated: boolean;
+}): ChatSessionMessage {
+  const textAr = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ";
+  const label = "QS. 2:255";
+  const translation = options.translation ?? null;
+  const passage: GroundedPassage = {
+    chunk: {
+      id: BASE.carrier,
+      text: textAr,
+      metadata: withTextLayers({ citation: label }, textAr, translation),
+    },
+    citation: {
+      arabic: textAr,
+      machineTranslated: options.machineTranslated,
+      ...(translation !== null ? { translation } : {}),
+    },
+  };
+  const answer = "Ayat [QS. 2:255].";
+  return {
     id: "m1",
     role: "assistant",
-    content: "Ayat [QS. 2:255].",
+    content: answer,
     createdAt: 1,
     citations: {
       messageId: "m1",
       refusal: false,
       dhaifWarning: false,
-      occurrences: [
-        {
-          label: "QS. 2:255",
-          carrier: BASE.carrier,
-          start: "Ayat [".length,
-          end: "Ayat [QS. 2:255".length,
-        },
-      ],
-      citations: [
-        {
-          ...BASE,
-          label: "QS. 2:255",
-          translation: "Allah, tidak ada tuhan selain Dia.",
-          machineTranslated,
-        },
-      ],
+      ...citationFrameOf(answer, [passage]),
     },
   };
+}
+
+function renderTranslatedCard(options: { translation?: string; machineTranslated: boolean }): void {
   render(
     createElement(
       LocaleCtx.Provider,
       { value: "id" },
-      createElement(MessageCard, { message, persisted: true }),
+      createElement(MessageCard, { message: translatedMessage(options), persisted: true }),
     ),
   );
   fireEvent.click(screen.getByTestId("citation-chip"));
 }
 
-describe("MessageCard — the bad-translation flag follows provenance", () => {
-  it("offers no bad-translation flag under a human translation", () => {
-    renderTranslatedCard(false);
+describe("MessageCard — the bad-translation flag follows the stored translation", () => {
+  it("offers the flag for a human translation with no machine provenance", () => {
+    renderTranslatedCard({
+      translation: "Allah, tidak ada tuhan selain Dia.",
+      machineTranslated: false,
+    });
+    expect(screen.getByTestId("flag-translation").textContent).toContain("Terjemahan buruk");
+  });
+
+  it("offers no translation flag when the citation carries no translation", () => {
+    renderTranslatedCard({ machineTranslated: false });
     expect(screen.getByTestId("flag-citation")).toBeTruthy();
     expect(screen.queryByTestId("flag-translation")).toBeNull();
   });
 
-  it("offers the bad-translation flag when the citation claims machine provenance", () => {
-    renderTranslatedCard(true);
-    expect(screen.getByTestId("flag-translation")).toBeTruthy();
+  it("posts the bad_translation category for a human translation", async () => {
+    const posts: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+      posts.push({ url, body });
+      if (url !== "/v1/feedback") return new Response(null, { status: 404 });
+      return Response.json({
+        id: "fb-1",
+        messageId: "m1",
+        rating: "down",
+        anchor: body?.anchor ?? null,
+        status: "pending",
+      });
+    });
+    localStorage.setItem("kajianq.consent", "store");
+    localStorage.setItem("kajianq.auth.token", "tok-test");
+    renderTranslatedCard({
+      translation: "Allah, tidak ada tuhan selain Dia.",
+      machineTranslated: false,
+    });
+    fireEvent.click(screen.getByTestId("flag-translation"));
+    await waitFor(() => expect(posts.some((post) => post.url === "/v1/feedback")).toBe(true));
+    expect(posts.find((post) => post.url === "/v1/feedback")?.body).toEqual({
+      messageId: "m1",
+      anchor: {
+        type: "translation",
+        category: "bad_translation",
+        id: "QS. 2:255",
+        carrier: BASE.carrier,
+      },
+    });
+    await screen.findByTestId("flag-translation-sent");
   });
 });
