@@ -1,0 +1,41 @@
+{
+  "experiment": "E6",
+  "rows": {
+    "canonical_sentence_only": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": true
+    },
+    "canonical_sentence_with_frame": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": true
+    },
+    "rule1_plus_sentence": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": false
+    },
+    "decorated_rule1_plus_sentence": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": false
+    },
+    "full_prompt_plus_sentence": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": false
+    },
+    "sentence_plus_instruction": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": false
+    },
+    "sentence_plus_rule_paraphrase": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": false
+    },
+    "canonical_sentence_twice": {
+      "isRefusalDraft": true,
+      "isRefusalOnly": true
+    },
+    "empty": {
+      "isRefusalDraft": false,
+      "isRefusalOnly": false
+    }
+  }
+}

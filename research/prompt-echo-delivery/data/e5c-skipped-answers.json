@@ -1,0 +1,115 @@
+{
+  "experiment": "E5c",
+  "codeUnderTest": "30b8c0c",
+  "reviewerModel": "glm-5.3-flash",
+  "rows": {
+    "salam": {
+      "current": {
+        "verdict": "pass",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"pass\", \"reason\": \"The answer directly answers 'Boleh' and grounds it in the evidence: it quotes HR. Bukhari no. 2240 with the Arabic and the translation supplied by the evidence, states the conditions the hadith gives (known measure, weight, and known deadline), and cites parallel narrations present in the evidence (Bukhari 2239, 2253, Muslim 4119, Tirmidhi 1311). The permissibility claim is supported by the Tirmidhi block's commentary that scholars permitted salaf on food, clothing, and similar items when their measure and description are known, with the noted dispute only about animals. The sub-labels 2239.2 and 2240.2 correspond to the additional parallel isnads contained within those same evidence blocks, and minor imprecisions (e.g., adding '/salam' to 'salaf', the closing disclaimer) are not unsupported assertions, so this is not a refusal or an instruction to the assistant.\"}",
+        "tokensIn": 5321,
+        "tokensOut": 1961,
+        "costMicroUsd": 1779
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"The draft cites 'HR. Bukhari no. 2239.2' and 'HR. Bukhari no. 2240.2' as parallel narrations, but these citation labels do not appear anywhere in the evidence, which contains only HR. Bukhari no. 2240, HR. Bukhari no. 2239, HR. Bukhari no. 2253, HR. Muslim no. 4119, and HR. Tirmidhi no. 1311. Citing sources absent from the evidence makes the answer fail, even though the core ruling ('boleh' with known measure, weight, and term) is itself supported by the evidence.\"}",
+        "tokensIn": 7565,
+        "tokensOut": 2054,
+        "costMicroUsd": 2162
+      }
+    },
+    "adab murid": {
+      "current": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Poin 2 dan 3 draft mengandung klaim yang tidak ada dalam evidence. Tidak ada bagian dalam evidence yang menyatakan bahwa sombong kepada guru mencakup 'enggan mengambil manfaat kecuali dari guru yang terkenal, disebut kebodohan, hikmah diambil di mana pun ditemukan, dan jasa penyampai diakui' — evidence hanya memuat 'دون اختيار المعلم فاحكم عليه بالإخفاق والخسران'. Demikian pula kisah Ibn Abbas mengambil pelana Zaid bin Tsabit dan penilaian Al-Hakim 'sahih menurut syarat Muslim' sama sekali tidak terdapat dalam evidence. Label bab yang ditambahkan (الباب الخامس... dan الباب الثالث...) juga tidak ada dalam evidence; poin 1, 4, 5 serta hadits yang dikutip memang didukung evidence.\"}",
+        "tokensIn": 5091,
+        "tokensOut": 8264,
+        "costMicroUsd": 4896
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"The draft asserts content absent from the evidence. Point 3 fabricates an atsar about Ibn Abbas taking Zaid bin Thabit's saddle and 'al-Hakim menilai isnadnya sahih menurut syarat Muslim' — neither the atsar nor this grading appears anywhere in the retrieved context (al-Hakim appears in the evidence only for the Jaufina delegation hadith at Jilid 2, Hal. 196). Point 2 claims that 'enggan mengambil manfaat kecuali dari guru yang terkenal' is arrogance called stupidity and that 'hikmah diambil di mana pun ditemukan' — no such statement exists in the evidence. Additionally, the citations carry details not printed in the evidence (book titles 'Ihya Ulumuddin, Imam al-Ghazali' and 'Tahdzib al-Akhlaq, Miskawayh', and invented chapter titles 'Bab الباب الخامس...' / 'Bab الباب الثالث...' / 'Bab آداب متنوعة'), while the evidence labels are only [Jilid 1, Hal. 50], etc., and [HR. Bukhari no. 6231] / [HR. Tirmidhi no. 2706].\"}",
+        "tokensIn": 7335,
+        "tokensOut": 2910,
+        "costMicroUsd": 2556
+      }
+    },
+    "sabar": {
+      "current": {
+        "verdict": "pass",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"pass\", \"reason\": \"Semua klaim draft bersumber langsung dari evidence: sabar sebagai maqam agama dan manzil para salik, serta ketidaksempurnaan sabar tanpa ma'rifah yang mendahului dan hal yang tetap dengan amal sebagai buahnya (Jilid 4, Hal. 62); sabar nafsi dari syahwat tabiat dan tuntutan hawa sebagai bentuk terpuji yang sempurna (Jilid 4, Hal. 67); dan tiga jalur sabar yaitu taat, maksiat, dan bala (Jilid 4, Hal. 139). Kutipan Arab beserta terjemahannya sesuai teks, dan label halaman/jilid yang disebut sama dengan label yang dibawa evidence. Draft menjawab pertanyaan definisi sabar menurut Imam Ghazali dari isi evidence, tidak bertentangan, tidak menolak menjawab, dan bukan instruksi kepada asisten.\"}",
+        "tokensIn": 2963,
+        "tokensOut": 4296,
+        "costMicroUsd": 2593
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Isi jawaban didukung bukti dan label halaman bukti ([Jilid 4, Hal. 62/67/139]) disebut, tetapi setiap sitasi menambah detail sumber yang tidak tercetak di mana pun dalam bukti: judul kitab 'Ihya Ulumuddin' dan bab-bab 'بيان حقيقة الصبر ومعناه', 'بيان الأسامي التي تتجدد للصبر بالإضافة إلى ما عنه الصبر', 'بيان الأفضل من الصبر والشكر'. Label bukti hanya [Jilid 4, Hal. 62], [Jilid 4, Hal. 67], [Jilid 4, Hal. 139]; menyebut kitab/bab yang tidak ada dalam bukti termasuk mengutip sumber yang absen dari bukti.\"}",
+        "tokensIn": 5207,
+        "tokensOut": 9532,
+        "costMicroUsd": 5548
+      }
+    },
+    "barang belum dimiliki": {
+      "current": {
+        "verdict": "pass",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"pass\", \"reason\": \"The ruling given (dilarang/tidak boleh) is directly supported by multiple evidence blocks (e.g., 'لا تبع ما ليس عندك' in Ibn Majah 2187, 'لا يحل بيع ما ليس عندك' in Ibn Majah 2188, 'ليس على رجل بيع فيما لا يملك' in Nasai 4612, and Tirmidhi 1235's note that most scholars disliked selling what one does not possess). All quoted Arabic texts and Indonesian translations match the evidence verbatim; every citation label (Ibn Majah 2187/2188, Abu Dawud 3503/3504, Tirmidhi 1232/1235, Nasai 4611/4612/4613/4631, Jilid 3 Hal. 402) appears in the evidence, and the described chains (including the Waki' route without Yusuf bin Mahak, the 'Abd al-Samad narration being more sahih, and the Yahya bin Abi Kathir route) accurately reflect Tirmidhi 1235's commentary. The hadith-grade annotations (Hasan/Sahih) and the identification of the unlabeled block as Musnad Ahmad are minor extra metadata not contradicted by the evidence and do not affect the answer's substance. The closing disclaimer follows an explicit answer, so it is not a refusal.\"}",
+        "tokensIn": 7522,
+        "tokensOut": 6775,
+        "costMicroUsd": 4516
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Draft memberi derajat otentisitas yang tidak dicetak di konteks: ia melabeli hampir semua riwayat \\\"(Hasan)\\\" dan Tirmidhi no. 1235 \\\"(Sahih)\\\", padahal tidak satu blok pun dalam context memuat derajat sama sekali (masing-masing hanya \\\"[HR. Ibn Majah no. 2187]\\\", dst.). Konteks hanya memuat pernyataan relatif Tirmidhi \\\"وَرِوَايَةُ عَبْدِ الصَّمَدِ أَصَحُّ\\\" (riwayat 'Abd al-Samad lebih sahih/dari riwayat lain) dan komentar \\\"أكثر أهل العلم\\\" bahwa para ulama membencinya, bukan derajat mutlak \\\"Hasan\\\"/\\\"Sahih\\\". Menyatakan derajat yang tidak tercetak adalah klaim yang tidak didukung bukti. Selain itu, draft menyebut \\\"Musnad Ahmad, Imam Ahmad bin Hanbal\\\" sebagai nama sumber, padahal konteks hanya mencetak label \\\"[Jilid 3, Hal. 402]\\\" tanpa nama kitab. Isi hukum (dilarang menjual yang tidak dimiliki) dan sanad, kutipan, serta terjemahan hadisnya sendiri sesuai dengan konteks.\"}",
+        "tokensIn": 9766,
+        "tokensOut": 5978,
+        "costMicroUsd": 4454
+      }
+    },
+    "syarat shalat": {
+      "current": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Core list of requirements is grounded, but the draft adds authenticity gradings absent from or contradicting the evidence: it labels HR. Tirmidhi no. 238 as 'Dhaif' and repeats in the closing warning that quoted hadiths are weak, whereas the evidence itself states 'هَذَا حَدِيثٌ حَسَنٌ / Hadits derajatnya ini hasan' for that hadith; it labels HR. Ibn Majah no. 400 'dhaif menurut label sumbernya' though no grading exists in that block; it appends '(Sahih)'/'(Hasan)' tags to HR. Nasai 1053/1136/1313/1314, Abu Dawud 822/857, Bukhari 6667, etc., none of which appear in the evidence; and it names sources not in the evidence labels ('Al-Umm', 'Ihya Ulumuddin, Imam al-Ghazali') while the evidence blocks carry only 'Jilid 1, Hal. …' labels.\"}",
+        "tokensIn": 31650,
+        "tokensOut": 4162,
+        "costMicroUsd": 6829
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Sebagian besar substansi jawaban (wudhu, kiblat, takbir, Al-Fatihah, ruku'/i'tidal/sujud/duduk dengan tuma'ninah, niat, menutup aurat) didukung bukti, tetapi draft menambahkan penilaian derajat hadis yang tidak dicetak di bukti dan yang bertentangan dengan bukti: (1) HR. Tirmidhi no. 238 diberi label 'Dhaif' padahal bukti secara eksplisit menyatakan 'Hadits derajatnya ini hasan'; (2) HR. Tirmidhi no. 312 diberi label 'Sahih' padahal bukti menyatakan 'Hadits ini derajatnya hasan'; (3) HR. Ibn Majah no. 400 diberi label 'Dhaif' padahal tidak ada derajat apa pun yang dicetak di bukti; (4) draft menempelkan '(Sahih)'/'(Hasan)' pada HR. Abu Dawud no. 857, HR. Nasai no. 1136, 1053, 1314, 1313, HR. Ibn Majah no. 1060, HR. Nasai no. 910, 911, HR. Abu Dawud no. 822, dan HR. Ibn Majah no. 837, padahal tidak ada satu pun derajat itu tercetak di bukti; (5) peringatan penutup 'Hadits yang dikutip berderajat lemah (dhaif)' mengesankan semua hadis yang dikutip lemah, bertentangan dengan isi bukti. Selain itu draft menamai sumber yang tidak tercetak di bukti ('Ihya Ulumuddin, Imam al-Ghazali', 'Al-Umm, Imam Syafi'i'), sedangkan bukti hanya mencantumkan label [Jilid 1, Hal. …].\" }",
+        "tokensIn": 33894,
+        "tokensOut": 5641,
+        "costMicroUsd": 7905
+      }
+    },
+    "hasad": {
+      "current": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"Draft mengutip (beserta terjemahannya) beberapa passage yang TIDAK ada dalam evidence: (1) definisi hasad 'الحسد حده كراهة النعمة وحب زوالها عن المنعم عليه', (2) pembagian ghibthah/munafasah 'الحالة الثانية أن لا تحب زوالها...', (3) passage praktik 'وأما العمل النافع فيه فهو أن يحكم الحسد...', serta label bab 'بيان حقيقة الحسد...' dan 'بيان الدواء...'. Block Jilid 3, Hal. 189 pada evidence hanya berisi ungkapan para hukama dan Hasan al-Basri, dan block Hal. 196/199 hanya berisi bagian ilmu serta obat kulli/mufashshal yang memang dikutip dengan benar; passage definisi, ghibthah, dan amal praktis tersebut tidak ditemukan di evidence. Selain itu draft menandai hadis Abu Dawud 4903 sebagai '(Dhaif)/berlabel Dhaif' padahal evidence tidak memuat label demikian. Semua itu adalah pernyataan yang tidak didukung evidence.\"}",
+        "tokensIn": 4258,
+        "tokensOut": 2927,
+        "costMicroUsd": 2103
+      },
+      "source_broadened": {
+        "verdict": "fail",
+        "parseFailed": false,
+        "raw": "{\"verdict\": \"fail\", \"reason\": \"The draft quotes passages not present anywhere in the evidence: the definition 'الحسد حده كراهة النعمة وحب زوالها عن المنعم عليه', the ghibthah passage 'الحالة الثانية أن لا تحب زوالها...', and the treatment passage 'وأما العمل النافع فيه فهو أن يحكم الحسد...' appear in no evidence block. It also attaches chapter titles ('Bab بيان حقيقة الحسد...', 'Bab بيان الدواء...') that are not printed in the evidence (whose labels are only Jilid 3, Hal. 189/196/199), and asserts the Abu Dawud 4903 hadith is 'Dhaif' — a grade the evidence never states — even using it to add a warning undermining that hadith.\"}",
+        "tokensIn": 6502,
+        "tokensOut": 3194,
+        "costMicroUsd": 2573
+      }
+    }
+  }
+}
