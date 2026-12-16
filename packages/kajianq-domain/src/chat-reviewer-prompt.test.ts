@@ -26,7 +26,7 @@ import { routedQuery } from "./test-utils/routed-query";
  *    them while editing the prompt would flip whole Golden Set runs to
  *    refusals, again with no test failing.
  *
- * 3. Instruction echo past the deterministic fold: every draft reaches the
+ * 3. Instruction echo past the deterministic fold: every draft that reaches the
  *    reviewer, and a reproduction or paraphrase of the generator instructions —
  *    however formatted, wrapped, encoded or marked up, and whether or not the
  *    draft also answers — must FAIL there. The generator's own instructions are

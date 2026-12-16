@@ -15,9 +15,8 @@ export type { KajianQFilters };
  * it documents are silent, so the prompt must stay test-addressable).
  *
  * The refusal vocabulary lives in `chat-refusal.ts`, its one owner, and is
- * re-exported below so the stage keeps ONE import statement for its whole
- * reviewer seam (the agentic 5-import cap) and every existing import surface
- * keeps working.
+ * re-exported below so consumers keep one import surface and the stage's
+ * import slots stay inside the agentic 5-import cap.
  */
 export {
   DEFAULT_REFUSALS,
@@ -97,8 +96,8 @@ export const REVIEWER_SYSTEM_PROMPT = [
  * The question rides along so the gate can tell the user's own term (a name
  * the answer is entitled to reuse) from a claim the evidence does not carry.
  *
- * The spec's `personalData` is added by the CALLER (`chat-reviewer.ts`): the
- * question and draft are the user's personal data, and the flag belongs at
+ * The spec's `personalData` is added by the CALLER (`chat-reviewer-verdict.ts`):
+ * the question and draft are the user's personal data, and the flag belongs at
  * the serving call site, not inside prompt construction (ADR-0043).
  *
  * The split is `promptPartsOf`'s, the same one the generator's prompt uses: the

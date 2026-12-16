@@ -715,7 +715,7 @@ describe("#443 — a citation-free asserting refusal draft ships the product's r
     expect(hasWeakWarning(text)).toBe(false);
   });
 
-  it("ships a terminal-mark run with the draft, as the boundary decision it is (review N1)", async () => {
+  it("ships a terminal-mark run with the draft, as the boundary decision it is", async () => {
     // The run is the sentence boundary `SENTENCE_BOUNDARIES` reads, not a segment
     // residue, so the reader receives the draft with its marks and no rule is
     // invented for a text that cites nothing. The predicate and decision pins live

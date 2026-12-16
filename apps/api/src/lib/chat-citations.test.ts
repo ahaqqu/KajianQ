@@ -135,7 +135,7 @@ const PURE_REFUSAL_FRAME = {
   dhaifWarning: false,
 };
 
-describe("deriveCitationsFrame — a grounded range gets its chip (#274 A1)", () => {
+describe("deriveCitationsFrame — a grounded range gets its chip (#274)", () => {
   it("emits the range the gate accepts, with the range as written as its label", () => {
     // With `QS. 3:1` and `QS. 3:2` retrieved the gate grounds the range, so the frame
     // must emit a chip for it: matching each span against the chunk's EXACT label
@@ -194,7 +194,7 @@ describe("deriveCitationsFrame — a grounded range gets its chip (#274 A1)", ()
     expect(frameOf(traceWithChunks(["c2"]), answer, chunks).citations).toEqual([]);
   });
 
-  it("follows the gate into the range's interior (the #274 A2 rule)", () => {
+  it("follows the gate into the range's interior (the #274 rule)", () => {
     const answer = "Dalilnya QS. 2:255-257 tentang hal ini.";
     const partial = [chunk("c255", "QS. 2:255"), chunk("c257", "QS. 2:257")];
     expect(validateCitations(answer, partial.map(asChunk)).ungrounded).toEqual(["QS. 2:255-257"]);
@@ -748,7 +748,7 @@ describe("deriveCitationsFrame — the invariant, adversarial shapes", () => {
   });
 });
 
-describe("answerFramesFor — the live route's entry (one shared store read, thermo-review B1)", () => {
+describe("answerFramesFor — the live route's entry (one shared store read)", () => {
   it("resolves display rows ONCE for both frames", async () => {
     const fetchChunks = vi.fn(async (ids: readonly string[]) =>
       ids.map((id) => chunk(id, "QS. 2:255")),

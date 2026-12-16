@@ -15,14 +15,15 @@ import type { KajianQFilters } from "./filters";
 import { routedQuery } from "./test-utils/routed-query";
 
 /**
- * Every model-written draft is reviewed before it ships. This suite pins the
- * stage's routing for the hybrid refusal — the canonical insufficiency sentence
- * riding an answer that cites — and the ordinary draft: the paid reviewer
- * decides both (the citation screen runs and records its reading, but no longer
- * decides delivery), a pass delivers the draft through the Always rules, a fail
- * or unreadable verdict ships the reviewer refusal, and a run with no reviewer
- * or a skipped one refuses with the product's own copy. Each refused trace
- * records exactly one refusal event.
+ * Every delivered model-written draft except a pure refusal is reviewed before
+ * it ships. This suite pins the stage's routing for the hybrid refusal — the
+ * canonical insufficiency sentence riding an answer that cites — and the
+ * ordinary draft: the paid reviewer decides both (the citation screen runs and
+ * records its reading; the reviewer runs regardless of its outcome), a pass
+ * delivers the draft through the Always rules, a fail or unreadable verdict
+ * ships the reviewer refusal, and a run with no reviewer or a skipped one
+ * refuses with the product's own copy. Each refused trace records exactly one
+ * refusal event.
  */
 
 const cost = (modelId: string, microUsd: number): CostRecord => ({
@@ -103,7 +104,7 @@ const refusalEvents = (events: readonly TraceEvent[]) =>
     (event): event is Extract<TraceEvent, { kind: "refusal" }> => event.kind === "refusal",
   );
 
-describe("every draft is reviewed before it ships", () => {
+describe("every delivered draft except a pure refusal is reviewed before it ships", () => {
   it("delivers a reviewer-passed hybrid through the Always rules and records generator_refusal after the review", async () => {
     const reviewer = countingReviewer();
     const decider = countingDecider();
@@ -115,8 +116,8 @@ describe("every draft is reviewed before it ships", () => {
     expect(reviewer.calls()).toBe(1);
     expect(text.startsWith(HYBRID)).toBe(true);
     expect(text).toContain(ulamaDisclaimer("id"));
-    // The citation screen runs and records its reading; it no longer decides
-    // whether the paid reviewer runs.
+    // The citation screen runs and records its reading; the paid reviewer runs
+    // regardless.
     expect(decider.calls()).toBe(1);
     expect(events.some((event) => event.kind === "decision")).toBe(true);
     // Exactly one refusal event, recorded after the review that cleared it and

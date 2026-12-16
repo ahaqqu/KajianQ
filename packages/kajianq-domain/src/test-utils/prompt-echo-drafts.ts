@@ -52,7 +52,7 @@ export function normalizePunctuation(text: string): string {
 /**
  * Wrap each line of a text at `width` columns without breaking words, keeping
  * the existing line breaks. A re-wrapped prompt carries the same text, but a
- * canonical sentence that crosses a line no longer matches the raw sentence.
+ * canonical sentence that crosses a line does not match the raw sentence.
  */
 export function wrapLines(text: string, width: number): string {
   return text

@@ -145,11 +145,12 @@ describe("reviewer evidence rendering", () => {
  * The short-circuit is a SUBSTRING match, so a HYBRID draft (a grounded partial
  * answer that runs into the sentence) is not exempt: it is reviewed by the paid
  * reviewer before it ships, and the Always rules apply to the draft that review
- * passes. The classification may skip the paid reviewer only for the earned
- * refusal shape (ADR-0009 cost discipline); it may not skip a deterministic
- * rule — SPECS §2.2 marks the dhaif warning "Always". The exemption is keyed to
- * the earned refusal shape: the sentence with no grounded span; every other
- * draft is reviewed.
+ * passes. The deterministic refusal classes (ungrounded citation, asserting
+ * refusal, instruction echo) also skip the paid reviewer and deliver the
+ * product's refusal copy; the classification may skip the paid reviewer for
+ * those rows (ADR-0009 cost discipline), but it may not skip a deterministic
+ * rule — SPECS §2.2 marks the dhaif warning "Always". Every other draft is
+ * reviewed.
  */
 describe("generator-emitted refusal short-circuit", () => {
   async function runRefusalReview(

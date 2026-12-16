@@ -44,7 +44,7 @@ const texts = (testId: string): (string | null)[] =>
   screen.queryAllByTestId(testId).map((node) => node.textContent);
 
 describe("TracePanel — the scores explain the order they render", () => {
-  it("renders the rerank score beside the fused score, in list order (A5)", () => {
+  it("renders the rerank score beside the fused score, in list order", () => {
     renderTechnical(frame);
 
     expect(texts("trace-score")).toEqual(["skor fusi 0,031", "skor fusi 0,03"]);
@@ -78,7 +78,7 @@ describe("TracePanel — the scores explain the order they render", () => {
 
 /**
  * The reviewer pre-gate's verdict (ADR-0042) renders as its own block in the
- * technical layer: which way the screening call decided, why it escalated, the
+ * technical layer: which way the screening call decided, why it recorded unclear, the
  * threshold it decided against, and the per-citation scores. A citation the
  * pre-gate could not judge reads "not judged" — never a score, never a zero.
  */

@@ -775,7 +775,7 @@ describe("createKajianQReviewer — the deterministic gate", () => {
     expect(called).toBe(0);
   });
 
-  it("records grounded provenance on the review event (B4)", async () => {
+  it("records grounded provenance on the review event", async () => {
     const events: { kind: string; detail?: { grounded?: string[] } }[] = [];
     const { RunContext } = await import("@app/rag-core");
     const reviewer = createKajianQReviewer({
@@ -827,7 +827,7 @@ describe("createKajianQReviewer — the deterministic gate", () => {
     expect(review?.detail?.grounded).toEqual(["Jilid 1, Hal. 32"]);
   });
 
-  it("refuses an unreadable reviewer verdict and flags it on the trace (A3)", async () => {
+  it("refuses an unreadable reviewer verdict and flags it on the trace", async () => {
     const events: { kind: string; detail?: { verdictParseFailed?: boolean } }[] = [];
     const { RunContext } = await import("@app/rag-core");
     const reviewer = createKajianQReviewer({

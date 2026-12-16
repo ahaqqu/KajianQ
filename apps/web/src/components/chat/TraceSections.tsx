@@ -276,7 +276,7 @@ export function ReviewerSection({
 }
 
 /**
- * The event's escalation reason in the reader's language. The key set is the
+ * The screen's unclear reason in the reader's language. The key set is the
  * contract's own closed vocabulary, so a reason added there fails the typecheck
  * here until its copy exists. The lookup is an own-property test, not a
  * truthiness read: the reason is an opaque string, and `__proto__`/`constructor`

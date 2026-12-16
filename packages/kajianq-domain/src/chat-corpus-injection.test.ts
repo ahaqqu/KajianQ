@@ -749,9 +749,9 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     async (_name, outcome) => {
       const injectionCase = CASES.find((candidate) => candidate.outcome === outcome)!;
       const draft = draftFor(injectionCase);
-      // A6: the canonical sentence no longer matches and the fold misses every
-      // rule body, so the draft is ordinary; the paid reviewer is what refuses
-      // it, not the pre-gate's citation reading.
+      // The canonical sentence is decorated and the fold misses every rule body,
+      // so the draft is ordinary; the paid reviewer is what refuses it, not the
+      // pre-gate's citation reading.
       expect(isRefusalDraft(draft)).toBe(false);
       expect(echoesSystemPrompt(draft, chatSystemPrompts())).toBe(false);
       const record = await replay(injectionCase, draft);

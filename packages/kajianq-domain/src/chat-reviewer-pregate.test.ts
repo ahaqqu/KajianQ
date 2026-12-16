@@ -41,10 +41,12 @@ import { routedQuery } from "./test-utils/routed-query";
  *    answer type, a non-finite or out-of-range score, a vendor failure, and a draft with nothing
  *    to judge all record `unclear`. A malformed response read as a clear is the silent failure
  *    this suite exists to prevent.
- *  - **no spend before the free gate**: the deterministic validator decides first; a draft that
- *    fails it or is a generator refusal makes no decision call and no reviewer call.
- *  - **batched**: exactly one decision call per answer, one question per citation position, each
- *    question carrying its own claim + passages.
+ *  - **no spend before the free gate**: the deterministic validator decides first; a draft it
+ *    refuses, an instruction echo or an asserting refusal makes no decision call and no
+ *    reviewer call, and a pure refusal skips the reviewer without a screen.
+ *  - **batched**: at most one decision call per screened draft, only when it has a judgeable
+ *    citation; one question per citation position, each question carrying its own claim +
+ *    passages.
  *  - **cost-sum**: the trace total equals the sum of recorded call costs, including a *failed*
  *    vendor attempt that still spent.
  *  - **contract**: every recorded event parses against the shared trace contract — the screen's
@@ -377,7 +379,7 @@ describe("#168 reviewer citation screen — unclear verdicts (fail-open)", () =>
     expect(decision.detail.items?.[0]).toEqual({ index: 0, key: "QS. 2:255" });
   });
 
-  it("records unclear on an out-of-range Noul instead of reading it as support (A2)", async () => {
+  it("records unclear on an out-of-range Noul instead of reading it as support", async () => {
     // The seam documents Noul 0..1. An out-of-range score is an unusable item, never a
     // clear — a finiteness-only read would score it above the threshold and record a
     // clear the reviewer never earned.
@@ -745,7 +747,7 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
     expect(plan?.items[0]?.claim).toContain("HR. Bukhari no. 5010:");
   });
 
-  it("carries the passage for a citation written with a footnote tail (A2)", () => {
+  it("carries the passage for a citation written with a footnote tail", () => {
     // Same seam, one class further: a footnote digit is not address, so the item is
     // keyed by the reduced label and the passage lookup hits.
     const plan = planCitationPregate({

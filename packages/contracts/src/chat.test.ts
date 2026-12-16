@@ -603,7 +603,7 @@ describe("ChatSessionMessagesSchema", () => {
     expect(parsed.messages[1]?.citations?.citations[0]?.label).toBe("QS. 2:255");
   });
 
-  it("rejects a transcript whose truncated marker is missing (the tail must be visible, thermo-review A4)", () => {
+  it("rejects a transcript whose truncated marker is missing (the tail must be visible)", () => {
     expect(v.safeParse(ChatSessionMessagesSchema, { sessionId: "s1", messages: [] }).success).toBe(
       false,
     );
@@ -656,7 +656,7 @@ describe("ChatTraceFrameSchema", () => {
     expect(parsed.technical.intent).toBeUndefined();
   });
 
-  it("parses a frame persisted before `origin` existed (A1 backward compatibility)", () => {
+  it("parses a frame persisted before `origin` existed (backward compatibility)", () => {
     // A frame whose chunks carry no origin label must still parse: the field is
     // additive and optional.
     const parsed = v.parse(ChatTraceFrameSchema, FRAME);

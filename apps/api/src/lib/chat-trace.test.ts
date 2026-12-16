@@ -291,7 +291,7 @@ describe("deriveTraceFrame — the technical layer", () => {
     expect("intent" in frame.technical).toBe(false);
   });
 
-  it("projects a chunk ref's `origin` label into the technical layer (A1)", () => {
+  it("projects a chunk ref's `origin` label into the technical layer", () => {
     // An expansion chunk has no score or ranks, so this label is the only "why" on the frame.
     const frame = derive(
       traceOf([
@@ -308,7 +308,7 @@ describe("deriveTraceFrame — the technical layer", () => {
     expect(frame.sources).toEqual([]);
   });
 
-  it("projects a chunk ref's rerankScore beside the fused score (A5)", () => {
+  it("projects a chunk ref's rerankScore beside the fused score", () => {
     // The list is in reranked order, so the number that explains the order must
     // reach the panel: the fused score alone would contradict it.
     const frame = derive(

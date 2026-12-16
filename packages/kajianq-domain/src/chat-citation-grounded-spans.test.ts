@@ -402,10 +402,10 @@ describe("the refusal decision reads the one-rule grounded set", () => {
         PROMPTS,
       ),
     ).toBeNull();
-    // The same glued citation under the canonical refusal sentence is no longer a
-    // hybrid (which a containment-grounded label made it). It cites nothing the
-    // gate can verify and is not a pure decline, so the product's own refusal
-    // ships in place of the draft's words — the fail-closed delivery.
+    // The same glued citation under the canonical refusal sentence is not a
+    // hybrid (a containment-grounded label would make it one). It cites nothing
+    // the gate can verify and is not a pure decline, so the product's own
+    // refusal ships in place of the draft's words — the fail-closed delivery.
     const asserting = refusalDraftDecision(
       `${sentence} Lihat XHR. Bukhari no. 5010.`,
       validateCitations(`${sentence} Lihat XHR. Bukhari no. 5010.`, [retrieved]),

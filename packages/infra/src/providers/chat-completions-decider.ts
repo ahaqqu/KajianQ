@@ -62,7 +62,7 @@ export function createChatCompletionsDecider(opts: ChatCompletionsDeciderOptions
     authorization: `Bearer ${apiKey}`,
   };
 
-  /** Estimated input cost of a vendor-reaching failed attempt (C2, ADR-0022). */
+  /** Estimated input cost of a vendor-reaching failed attempt (ADR-0022). */
   const attemptCost = (startedAt: number, promptChars: number) =>
     computeCost(
       modelId,

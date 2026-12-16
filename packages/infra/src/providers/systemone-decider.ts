@@ -107,7 +107,7 @@ export function createSystemOneDecider(opts: SystemOneDeciderOptions): Decider {
     authorization: `Bearer ${apiKey}`,
   };
 
-  /** Estimated input cost of a vendor-reaching failed attempt (C2, ADR-0022). */
+  /** Estimated input cost of a vendor-reaching failed attempt (ADR-0022). */
   const attemptCost = (startedAt: number, promptChars: number) =>
     computeCost(
       modelId,
@@ -158,7 +158,7 @@ export function createSystemOneDecider(opts: SystemOneDeciderOptions): Decider {
       const bodyText = await res.text().catch(() => "");
       // 5xx maps to `server` via errorKindForStatus, so the retry policy backs off
       // like any 5xx. The vendor was reached, so the attempt's estimated input spend
-      // rides on the error (C2).
+      // rides on the error.
       throw withAttemptCost(
         new ProviderError({
           kind: errorKindForStatus(res.status),

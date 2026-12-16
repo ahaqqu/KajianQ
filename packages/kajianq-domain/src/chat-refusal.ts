@@ -62,10 +62,10 @@ export function isRefusalDraft(text: string): boolean {
 /**
  * What ends a sentence for the refusal-only test: terminal punctuation in either script
  * (`[.!?؟۔]+`), a blank line, a list item's own line. A RUN of marks is ONE such boundary:
- * structure that ships with the draft, a recorded decision pinned in `chat-refusal.test.ts`
- * (review N1 of #452). An intra-paragraph WRAP is not one — the pinned wrapped floor stays
- * ONE sentence — and reading every newline as one once let an unterminated assertion, a list
- * body and an Arabic line keep the exemption (review A1 of #443).
+ * structure that ships with the draft, a recorded decision pinned in `chat-refusal.test.ts`.
+ * An intra-paragraph WRAP is not one — the pinned wrapped floor stays ONE sentence — so
+ * reading every newline as one would let an unterminated assertion, a list body and an Arabic
+ * line keep the exemption.
  */
 const SENTENCE_BOUNDARIES = /[.!?؟۔]+|\r?\n[ \t]*\r?\n|^[ \t]*(?:[-*•]|\d+[.)])[ \t]+/mu;
 
@@ -75,7 +75,7 @@ const SENTENCE_BOUNDARIES = /[.!?؟۔]+|\r?\n[ \t]*\r?\n|^[ \t]*(?:[-*•]|\d+[.
  * floor's head or tail, or the frame entire (`"Mohon maaf."` and `"kami …"` are
  * one floor's frame split by a sentence boundary). Ordered runs, not word
  * membership: `"We question this."` uses only the frame's own words and still
- * asserts — the shape review A1 of #452 measured shipping verbatim.
+ * asserts.
  */
 const FRAME_RESIDUES = new Set(
   Object.values(REFUSAL_FLOORS).flatMap(({ head, tail }) => [
@@ -106,7 +106,7 @@ function frameRuns(part: string): string[] {
  * residue must be one of the floors' own ordered runs. An empty residue passes
  * only when the segment itself carried a canonical occurrence — a symbol-only
  * segment (`"—"`, `"🤲🤲"`) leaves no words either, and neither is the
- * product's frame (review A2 of #452).
+ * product's frame.
  */
 function isRefusalSegment(sentence: string): boolean {
   const lower = sentence.toLowerCase();
@@ -125,7 +125,7 @@ function isRefusalSegment(sentence: string): boolean {
  * own frame read in the floor's order — never a claim of the model's. This is the
  * DETERMINISTIC signal the earned-refusal exemption was missing: the decline
  * backstop, symmetric to the reviewer's "declines to answer" case, and the
- * reason a citation-free draft that asserts can no longer pass as a decline.
+ * reason a citation-free draft that asserts does not pass as a decline.
  *
  * It is a SHAPE test, deliberately not a claim classifier: anything it does not
  * recognise takes the refusal backstop — the product's own refusal, never worse
@@ -156,11 +156,11 @@ export function isRefusalOnly(text: string): boolean {
  * draft declines"; reading `grounded` alone would mean the weaker "no grounded
  * span", which is why `refusalDraftDecision` reads the ungrounded half first.
  *
- * The classification may skip the PAID reviewer (ADR-0009) for the earned shape;
- * it may not skip a rule the spec makes `Always` (SPECS §2.2), so a HYBRID is
- * reviewed by the stage's paid reviewer before it funnels through
+ * The classification may skip the PAID reviewer (ADR-0009) for the earned shape
+ * and the deterministic refusal classes; it may not skip a rule the spec makes
+ * `Always` (SPECS §2.2), so a HYBRID is reviewed before it funnels through
  * `withProductRules` (`chat-reviewer-verdict.ts`) — nor the reader's ability to
- * tell a refusal from prose (#443). The shape vocabulary is normative in `CONTEXT.md`.
+ * tell a refusal from prose (#443). Shape vocabulary: `CONTEXT.md`.
  */
 export function isEarnedRefusal(
   text: string,
@@ -199,13 +199,14 @@ export type RefusalTrigger =
  */
 export type RefusalDraftDecision = {
   /**
-   * The row's shape, in `CONTEXT.md`'s Refusal vocabulary. Three shapes share the
-   * canonical sentence (`pure_refusal`, `hybrid_refusal`, `asserting_refusal`);
-   * `ungrounded_citation` is the deterministic gate's own refusal and is read
-   * without the sentence — a fabricated citation is refused whether or not the
-   * draft also declines.
+   * The row's shape label: the three refusal shapes that share the canonical
+   * sentence (`pure_refusal`, `hybrid_refusal`, `asserting_refusal`) and the
+   * deterministic gate's own `ungrounded_citation` refusal, read without the
+   * sentence — a fabricated citation is refused whether or not the draft also
+   * declines. Absent for the instruction-echo backstop, which is instruction
+   * text rather than a refusal shape.
    */
-  shape: "pure_refusal" | "hybrid_refusal" | "asserting_refusal" | "ungrounded_citation";
+  shape?: "pure_refusal" | "hybrid_refusal" | "asserting_refusal" | "ungrounded_citation";
   /** The `refusal` event's machine-readable trigger (see `RefusalTrigger`). */
   trigger: RefusalTrigger;
   /** The `refusal` event's human-readable reason. */
@@ -255,7 +256,6 @@ export const REFUSAL_DRAFT_DECISIONS = {
     delivery: "product_refusal",
   },
   prompt_echo: {
-    shape: "asserting_refusal",
     trigger: "prompt_echo",
     reason: "the draft echoes the generator's system prompt",
     delivery: "product_refusal",

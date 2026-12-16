@@ -48,7 +48,7 @@ describe("the earned refusal shape (#439)", () => {
   ] as never;
   const sentence = refusalFloorText("id");
 
-  it("owns the floors: the pinned #285 copy is the frame the rule reads (review B1)", () => {
+  it("owns the floors: the pinned #285 copy is the frame the rule reads", () => {
     // The floor text is spelled out ONCE, here. `REFUSAL_FLOORS` is what the
     // exemption's rule derives from and every floor draft in this suite renders
     // through `refusalFloorText`, so a copy edit reddens on this pin instead of
@@ -93,24 +93,25 @@ describe("the earned refusal shape (#439)", () => {
 });
 
 /**
- * The ASSERTING refusal draft (#443) — the residual #439 deliberately left, and
- * the fold #452 closed inside it.
+ * The ASSERTING refusal draft (#443): the canonical sentence attached to text
+ * that cites nothing and is not a decline.
  *
- * `isRefusalDraft` reads the SENTENCE, and the earned shape used to read "cites
- * nothing" as "declines". A draft whose own sentences assert something and
- * which cites nothing at all satisfied both, so it shipped verbatim: the reader
- * got assertions with neither the refusal's own framing nor the product's
- * unconditional copy, and the trace recorded no `product_rules` event because
- * no rule ever ran. The failure is silent — no gate scores the delivered text.
+ * `isRefusalDraft` reads the SENTENCE; "cites nothing" is not "declines". A
+ * draft whose own sentences assert something and which cites nothing at all
+ * satisfies both readings, and would ship verbatim: the reader would get
+ * assertions with neither the refusal's own framing nor the product's
+ * unconditional copy, and the trace would record no `product_rules` event
+ * because no rule ran. The failure is silent — no gate scores the delivered
+ * text.
  *
  * The signal is `isRefusalOnly`: the refusal plus the framing the product
  * itself pins, and nothing else — a positive vocabulary, not a claim
  * classifier. An unrecognised text takes the SAFE direction (the product's own
- * refusal rather than the model's words); #452 closed the one shape that failed
- * OPEN instead, an assertion folded into the refusal's own sentence, which no
- * sentence boundary can see. Both directions of that closure are pinned at the
- * bottom of this file: the fold leaving the exemption, and the legitimate
- * declines that must keep shipping their own text.
+ * refusal rather than the model's words). The one shape that fails OPEN is an
+ * assertion folded into the refusal's own sentence, which no sentence boundary
+ * can see; both directions of that closure are pinned at the bottom of this
+ * file: the fold leaving the exemption, and the legitimate declines that keep
+ * shipping their own text.
  */
 describe("the asserting refusal draft (#443)", () => {
   const CHUNKS = [
@@ -131,12 +132,10 @@ describe("the asserting refusal draft (#443)", () => {
     expect(isRefusalOnly(DEFAULT_REFUSALS.id)).toBe(true);
     expect(isRefusalOnly(`${DEFAULT_REFUSALS.id}.`)).toBe(true);
     const { head, tail } = REFUSAL_FLOORS.id;
-    // BOTH wrap spellings the round-1 review certified, each with its own pin
-    // again: this round's input broke the line after `kami`, and the reviewed
-    // head's spelling — the SPACE there — was uncovered once that input moved,
-    // because only the UNWRAPPED floor renders from `refusalFloorText` (review
-    // N4). The literal below is the reviewed byte string, the pattern the B1
-    // floor pin already uses; the template above must render it.
+    // Both wrap spellings are pinned: the head's spelling keeps the space after
+    // the comma, the other breaks the line after `kami`. Only the UNWRAPPED
+    // floor renders from `refusalFloorText`, so the literal below pins the byte
+    // string the floor pin uses; the template above must render it.
     const wrappedAfterKami = `${head.replace(", ", ",\n")}\n${DEFAULT_REFUSALS.id}\n${tail}.`;
     const wrappedAfterComma = `${head.replace(", ", ",\n")} ${DEFAULT_REFUSALS.id}\n${tail}.`;
     expect(wrappedAfterComma).toBe(
@@ -160,7 +159,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(isRefusalOnly([sentence, `- ${assertion}`].join("\n\n"))).toBe(false);
   });
 
-  it("closes the boundary for every shape a sentence split can see (review A1)", () => {
+  it("closes the boundary for every shape a sentence split can see", () => {
     // Reviewer A1's rows: a newline is not a sentence boundary, so without the
     // paragraph / list-item / non-Latin-terminator split each of these took the
     // exemption and shipped the model's own words with the record claiming the
@@ -188,8 +187,7 @@ describe("the asserting refusal draft (#443)", () => {
       );
     }
     // The control that must not move: the same assertion with its terminal
-    // period already left the exemption before this round — the split may not
-    // change it back.
+    // period already leaves the exemption; the split may not change it back.
     const terminated = `Haditsnya sahih dan wajib diamalkan.\n\nKami ${DEFAULT_REFUSALS.id}.`;
     expect(isRefusalOnly(terminated)).toBe(false);
   });
@@ -256,14 +254,13 @@ describe("the asserting refusal draft (#443)", () => {
   });
 
   /**
-   * The ORDER, as the table's own first row (review A2). The stage used to
-   * refuse an ungrounded span in a branch above the classification, which made
-   * the order a convention split across two call sites: reordered, an ordinary
-   * fabricated-citation draft (no refusal sentence) returned `null` from the
-   * decision and fell through to the paid reviewer / the rules — whose text
-   * still carried the fabrication. Reading the ungrounded half first, inside
-   * the decision and independently of `isRefusalDraft`, is what makes a reorder
-   * unable to ship it.
+   * The ORDER, as the table's own first row. Reading the ungrounded half first,
+   * inside the decision and independently of `isRefusalDraft`, is what makes a
+   * reorder unable to ship a fabrication: a branch above the classification
+   * would split the order across two call sites, and a reordered ordinary
+   * fabricated-citation draft (no refusal sentence) would return `null` from
+   * the decision and fall through to the paid reviewer / the rules, whose text
+   * would still carry the fabrication.
    */
   it("refuses a fabricated citation from the decision's first row, sentence or not", () => {
     const fabricated = "Haditsnya [HR. Bukhari no. 99999].";
@@ -363,13 +360,12 @@ describe("the asserting refusal draft (#443)", () => {
     }
   });
 
-  it("closes the frame-as-word-bag: a claim in the frame's own words leaves the exemption (review A1)", () => {
-    // Review A1's rows, reproduced at head ca581b9 before the fix: every word is
-    // one the floor's frame pins, so a rule that read the frame as an unordered
-    // bag admitted them and shipped the model's own sentence verbatim
-    // (`generator_refusal`, no `product_rules` event). The frame is read as
-    // ORDERED runs now, so a permutation of its words is content. These rows are
-    // the gate on that closure.
+  it("closes the frame-as-word-bag: a claim in the frame's own words leaves the exemption", () => {
+    // Every word is one the floor's frame pins, so reading the frame as an
+    // unordered bag would admit these and ship the model's own sentence
+    // verbatim (`generator_refusal`, no `product_rules` event). The frame is
+    // read as ORDERED runs, so a permutation of its words is content; these
+    // rows are the gate on that closure.
     const rows = [
       "We question this. Kami tidak menemukan dalil yang memadai.",
       "Ini pertanyaan kami. Kami tidak menemukan dalil yang memadai.",
@@ -386,16 +382,15 @@ describe("the asserting refusal draft (#443)", () => {
     }
   });
 
-  it("reads a symbol-only segment as content, not framing (review A2)", () => {
-    // A residue with no word run at all used to satisfy `[].every(...)`, so any
-    // emoji, dash or punctuation-only segment shipped inside the pure refusal.
-    // Two mechanisms refuse them now: a non-word residue matches no frame run
-    // (the emoji and dash rows — review A2's own evidence), and an EMPTY residue
-    // needs the segment itself to have carried the canonical sentence (the
-    // separator row: `,` is no sentence boundary, so `,,,` survives as its own
-    // segment and normalises away to nothing — exactly the case `[].every`
-    // answered `true`). The bare sentence, whose segment does carry it, is
-    // pinned above.
+  it("reads a symbol-only segment as content, not framing", () => {
+    // A residue with no word run at all would satisfy `[].every(...)`, so any
+    // emoji, dash or punctuation-only segment would ship inside the pure
+    // refusal. Two mechanisms refuse them: a non-word residue matches no frame
+    // run (the emoji and dash rows), and an EMPTY residue needs the segment
+    // itself to have carried the canonical sentence (the separator row: `,` is
+    // no sentence boundary, so `,,,` survives as its own segment and normalises
+    // away to nothing — exactly the case `[].every` answers `true`). The bare
+    // sentence, whose segment does carry it, is pinned above.
     const rows = [
       `Mohon maaf, kami ${DEFAULT_REFUSALS.id} untuk pertanyaan ini. 🤲🤲`,
       `🤲🤲. Kami tidak menemukan dalil yang memadai.`,
@@ -411,7 +406,7 @@ describe("the asserting refusal draft (#443)", () => {
     }
   });
 
-  it("reads a terminal-mark run as the sentence boundary, not a residue (review N1)", () => {
+  it("reads a terminal-mark run as the sentence boundary, not a residue", () => {
     // `SENTENCE_BOUNDARIES` consumes a RUN of terminal marks (`!!!`, `...`, `؟؟`)
     // as the boundary, so the run is structure and ships with the draft rather
     // than being read as a segment residue. That is a DECISION the record states
@@ -467,7 +462,7 @@ describe("the system-prompt echo guard", () => {
     expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
     const decision = refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS);
     expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.prompt_echo);
-    expect(decision?.shape).toBe("asserting_refusal");
+    expect(decision?.shape).toBeUndefined();
     expect(decision?.trigger).toBe("prompt_echo");
     expect(decision?.delivery).toBe("product_refusal");
   });

@@ -424,7 +424,7 @@ describe("trace contract", () => {
     ).toBe(false);
   });
 
-  it("reads the pre-rename decision outcomes into the current ones", () => {
+  it("reads the legacy decision outcomes into the current ones", () => {
     // Persisted rows predate the honest names; they stay readable and parse as
     // the current vocabulary rather than failing every reader of the trace.
     const trace = parseTrace({

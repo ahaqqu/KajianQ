@@ -38,22 +38,25 @@ import { runPaidReview, withProductRules } from "./chat-reviewer-verdict";
  * warning appended to a fabricated answer still ships the fabrication to the
  * user.
  *
- * **Every draft is reviewed (ADR-0076):** a model-written draft — an ordinary
- * answer or a hybrid refusal carrying the canonical sentence beside answer
- * content — is delivered only after the paid reviewer's affirmative, readable
- * pass. A pure refusal is the deterministic exception: its shape ships without
- * a reviewer call. With no reviewer wired or the call skipped, every draft is
- * refused with the product's own copy, and an unreadable verdict refuses it
- * too (fail closed). The deterministic instruction-echo guard runs first and
- * stays a cheap backstop for its own refusals, not the guarantee.
+ * **Every delivered draft is reviewed (ADR-0076):** an ordinary answer or a
+ * hybrid refusal carrying the canonical sentence beside answer content is
+ * delivered only after the paid reviewer's affirmative, readable pass. A pure
+ * refusal is the deterministic exception: its shape ships without a reviewer
+ * call, and the deterministic refusal classes ship product copy before any
+ * call. With no reviewer wired or the call skipped, every draft that would
+ * reach the reviewer is refused with the product's own copy, and an unreadable
+ * verdict refuses it too (fail closed). The deterministic instruction-echo
+ * guard runs first and stays a cheap backstop for its own refusals, not the
+ * guarantee.
  *
- * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, one
- * batched decision call screens the citations of every draft the stage reviews.
- * Its verdict is recorded on the trace — the screen's reading, `cleared` or
- * `unclear` with the per-item scores — and it no longer decides delivery: the
- * paid reviewer runs on the draft either way. A vendor failure is classified
- * inside the screen (fail-open) and never throws. With no `Decider` wired (no
- * key bound) the stage reviews without the screen.
+ * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, the
+ * citation screen runs on every draft the stage reviews — at most one batched
+ * decision call, only when the draft has a judgeable citation. Its verdict is
+ * recorded on the trace — the screen's reading, `cleared` or `unclear` with the
+ * per-item scores — as trace content, never a delivery decision: the paid
+ * reviewer runs on the draft either way. A vendor failure is classified inside
+ * the screen (fail-open) and never throws. With no `Decider` wired (no key
+ * bound) the stage reviews without the screen.
  */
 
 /** The serving name for the reviewer LLM seam (ADR-0043 `personalData` flag). */
@@ -61,9 +64,10 @@ export type ReviewerProvider = ReviewerLlmSeam;
 
 export type KajianQReviewerDeps = {
   /**
-   * Null means no reviewer is wired: the stage still refuses every draft text
-   * with product copy (the deterministic validator and pure-refusal shape run
-   * first). Production wiring requires a reviewer.
+   * Null means no reviewer is wired: the stage still refuses every draft that
+   * would be reviewed with product copy (the deterministic validator, the
+   * refusal classification and the pure-refusal shape run first). Production
+   * wiring requires a reviewer.
    */
   provider: ReviewerProvider | null;
   /**
@@ -75,8 +79,9 @@ export type KajianQReviewerDeps = {
   /** Per-citation support threshold; product policy default (ADR-0042). */
   pregateThreshold?: number;
   /**
-   * Skip the LLM call (eval refusal cases, test/CLI runs). Every draft text is
-   * then refused with the product's own copy rather than delivered unreviewed.
+   * Skip the LLM call (eval refusal cases, test/CLI runs). Every draft that
+   * would be reviewed is then refused with the product's own copy rather than
+   * delivered unreviewed; a pure refusal still ships as written.
    */
   skipLlm?: boolean;
   /** Refusal text for the active answer language. */
@@ -100,8 +105,9 @@ export type KajianQReviewerDeps = {
  * product-rules helper in `chat-reviewer-verdict.ts`, and the refusal
  * vocabulary — sentence, predicates, decision table, trigger union — in
  * `chat-refusal.ts`. The vocabulary is re-exported so every existing import
- * surface keeps working and this file holds ONE import statement for its
- * reviewer seam, being at the agentic 5-import cap.
+ * surface keeps working. The seam is three modules — the citation screen, the
+ * prompt and its refusal vocabulary, the paid-call/verdict helpers — and the
+ * file's five import slots sit at the agentic cap.
  */
 export {
   DEFAULT_REFUSALS,

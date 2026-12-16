@@ -26,10 +26,10 @@ export const DECISION_SCREEN_REASONS = [
 ] as const;
 
 /**
- * The decision screen's outcome. `skip` and `escalate` are the pre-rename
- * spellings of `cleared` and `unclear`; persisted traces still carry them, so
- * the reader maps them into the current vocabulary and new events never write
- * the legacy names.
+ * The decision screen's outcome. `skip` and `escalate` are the legacy spellings
+ * of `cleared` and `unclear`; persisted traces still carry them, so the reader
+ * maps them into the current vocabulary and new events never write the legacy
+ * names.
  */
 const DecisionOutcomeSchema = v.pipe(
   v.picklist(["cleared", "unclear", "skip", "escalate"]),
