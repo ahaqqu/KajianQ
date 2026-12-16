@@ -100,6 +100,9 @@ export type HarnessQuestionResult = EvalResultOutcome & { traceId: string | null
 
 export type HarnessRunResult = {
   runId: string;
+  /** The number of questions in the set the run was handed, not the count it
+   * attempted: a budget abort leaves the remainder in the set, so
+   * `asked - results.length` is the unmeasured remainder. */
   asked: number;
   passed: number;
   failed: number;

@@ -175,8 +175,8 @@ console.log(refusalDelivery.lines.join("\n"));
 
 // The shared policy: a skip fails the gate exactly as a failure does, and so does a
 // question the budget cap left unmeasured, and a required run-level dimension the
-// sample did not carry. The run's own `asked` count is the subset actually asked —
-// not the fixture's full count, which would read as truncated.
+// sample did not carry. The run's own `asked` count is the subset the run was
+// handed — not the fixture's full count, which would read as truncated.
 exitWithPolicy("eval:smoke", {
   runId: result.runId,
   result,
