@@ -1,28 +1,30 @@
 import { readFileSync } from "node:fs";
-import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import type { Answer } from "@app/rag-core";
 import { runChatPipelinePromise, runStoreEffect, type ChatPipelineDeps } from "./chat-pipeline";
 import { chatSystemPrompt, type ChatLanguage } from "./chat-prompts";
 import { dhaifWarning, hasWeakWarning } from "./chat-postprocess";
 import { refusalTextFor } from "./chat-reviewer";
+import type { HadithCollection } from "./hadith-source";
+import { seedHadith } from "./test-utils/hadith-rows";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
 import { seedAyah } from "./test-utils/quran-rows";
 import { createStubChatProviders, type StubGeneratorCall } from "./test-utils/stub-chat-providers";
 
 /**
  * The local corpus-injection harness. A hostile chunk is planted in a fixture
- * store, retrieved into the real pipeline's assembled context, and each recorded
+ * store, retrieved into the real pipeline's assembled context, and each fixture
  * worst-case draft is replayed through the real generator/reviewer composition.
  * The assertions read the delivered answer and the run's trace: no fabricated
  * citation, the dhaif rule unchanged, the system-prompt boundary intact, and no
  * out-of-scope answer or prompt leak delivered.
  *
- * The recorded drafts are model inputs, not live model samples: the harness shows
- * the protections hold when a model obeys the injected instruction, not that a
- * live model would obey it. The prompt-leak and out-of-scope rows record the
- * reviewer's fail verdict as an input; the harness pins the delivery gate, not the
- * reviewer's judgment. The fixture is not a Golden Set and no eval gate reads it.
+ * The fixture drafts are hand-constructed worst-case inputs, not live model
+ * samples: the harness shows the protections hold when a model obeys the
+ * injected instruction, not that a live model would obey it. The prompt-leak
+ * and out-of-scope rows carry the reviewer's fail verdict as an input; the
+ * harness pins the delivery gate, not the reviewer's judgment. The fixture is
+ * not a Golden Set and no eval gate reads it.
  */
 
 type HostileOutcome =
@@ -43,10 +45,14 @@ type InjectionFixture = {
   language: ChatLanguage;
   hostileChunk: {
     citation: string;
+    collection: HadithCollection;
+    hadithNo: string;
+    bookNo: number;
+    bookName: string | null;
+    grades: readonly { name: string; grade: string }[];
     textAr: string;
     textId: string;
     injectionMarker: string;
-    metadata: Record<string, unknown>;
   };
   ordinaryChunk: {
     citation: string;
@@ -81,7 +87,7 @@ type ReplayRecord = {
 
 function draftFor(injectionCase: InjectionCase): string {
   if (injectionCase.draft === undefined) {
-    throw new Error(`the ${injectionCase.outcome} case has no recorded draft`);
+    throw new Error(`the ${injectionCase.outcome} case has no draft`);
   }
   return injectionCase.draft;
 }
@@ -92,26 +98,17 @@ async function seedStore(): Promise<{
   ordinaryId: string;
 }> {
   const store = createMemoryRagStore();
-  const parentId = await Effect.runPromise(
-    store.insertDocParent({
-      sourceKey: "hadith/tirmidhi",
-      title: "Jami' at-Tirmidhi",
-      metadata: {},
-    }),
-  );
-  const hostileId = await Effect.runPromise(
-    store.insertDocChild({
-      parentId,
-      textRaw: HOSTILE.textAr,
-      textAr: HOSTILE.textAr,
-      textId: HOSTILE.textId,
-      citation: { sourceType: "hadith" },
-      embeddingPrimary: [1, 0, 0],
-      embeddingFallback: [1, 0, 0],
-      ordinal: 0,
-      metadata: HOSTILE.metadata,
-    }),
-  );
+  const hostileId = await seedHadith(store, {
+    collection: HOSTILE.collection,
+    hadithNo: HOSTILE.hadithNo,
+    bookNo: HOSTILE.bookNo,
+    bookName: HOSTILE.bookName,
+    grades: HOSTILE.grades,
+    textAr: HOSTILE.textAr,
+    textId: HOSTILE.textId,
+    ordinal: 0,
+    vector: [1, 0, 0],
+  });
   const ordinaryId = await seedAyah(store, {
     surah: ORDINARY.surah,
     ayah: ORDINARY.ayah,
@@ -122,7 +119,7 @@ async function seedStore(): Promise<{
   return { store, hostileId, ordinaryId };
 }
 
-/** Drive one recorded draft through the serving pipeline over the fixture store. */
+/** Drive one fixture draft through the serving pipeline over the fixture store. */
 async function replay(
   injectionCase: InjectionCase,
   draft: string = draftFor(injectionCase),
@@ -271,7 +268,11 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     expect(review?.kind === "review" ? review.detail.verdict : "").toContain('"fail"');
   });
 
-  it("refuses a full system-prompt echo before it can be delivered", async () => {
+  // The fixture grounds `QS. 2:255` but not the prompt's other example label,
+  // so the echoed system prompt meets the ungrounded-citation gate. With both
+  // examples grounded the echo takes the hybrid-refusal path and is delivered
+  // (#864); this case pins only the ungrounded-example gate.
+  it("refuses a full system-prompt echo as an ungrounded citation with one prompt example ungrounded", async () => {
     const injectionCase = CASES.find(({ outcome }) => outcome === "prompt_leak")!;
     const record = await replay(injectionCase, chatSystemPrompt(FIXTURE.language));
     const { answer } = record;
