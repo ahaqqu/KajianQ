@@ -8,14 +8,17 @@ import { ROUTER_FOLLOW_UP_RULE, ROUTER_SYSTEM_PROMPT } from "./chat-router-promp
  * routing prompt through the persisted trace and the Trace panel, so the reading
  * drops it before the decomposition.
  *
- * The guarded text is derived from the prompt itself: every instruction line and
- * rule clause of `ROUTER_SYSTEM_PROMPT` and `ROUTER_FOLLOW_UP_RULE` long enough
- * to be distinctive is folded to its letters and digits and matched as a
- * substring, the reply schema's field lines are matched when the candidate is
- * schema-shaped, and the schema's field names feed the field-listing check, so a
- * prompt edit moves the guard with it. The fold is the answer-level echo guard's:
- * NFKC, case, and every separator, zero-width or formatting character dropped,
- * so `sub.queries`, `sub\u200bQueries` and `J S O N` compare as the plain words.
+ * The guarded text is derived from the prompt itself: every instruction line of
+ * `ROUTER_SYSTEM_PROMPT` and `ROUTER_FOLLOW_UP_RULE` long enough to be
+ * distinctive is folded to its letters and digits and matched as a substring,
+ * with the sub-query rule's `;`-separated arms matched individually; the reply
+ * schema's field lines are matched when the candidate is schema-shaped, and the
+ * schema's field names feed the field-listing check, so a prompt edit moves the
+ * guard with it. The follow-up rule's units apply only when the call carried
+ * that rule, because a single-turn call is sent the base prompt alone. The fold
+ * is the answer-level echo guard's: NFKC, case, and every separator, zero-width
+ * or formatting character dropped, so `sub.queries`, `sub\u200bQueries` and
+ * `J S O N` compare as the plain words.
  *
  * This is a deterministic text backstop, not a semantic test: a paraphrase that
  * reproduces none of the prompt's instruction text, or a schema field line
@@ -59,15 +62,16 @@ const SCHEMA_FIELD = /^\s*\{?\s*"([A-Za-z][A-Za-z0-9]*)"\s*:/;
  */
 const SCHEMA_CUE = /[\x22:{}[\]|]/;
 
-const CLAUSE_SEPARATOR = /[,;.]/;
+const RULE_ARM_SEPARATOR = /;/;
 const OPENING_QUOTE_CONTEXT = /[\s(\[{]/;
 
 /**
- * One prompt line's clauses: split on sentence and rule separators outside
- * quoted examples and brackets, so a single echoed rule arm is matched while a
- * quoted question inside a follow-up rule is never a unit of its own.
+ * One prompt line's rule arms: split on `;` outside quoted examples and
+ * brackets, so each arm of the sub-query rule is matched while the rest of a
+ * line — and a short comma-separated phrase inside it such as "resolve the
+ * reference" — is only matched as part of the whole line.
  */
-function clauses(line: string): string[] {
+function ruleArms(line: string): string[] {
   const parts: string[] = [];
   let current = "";
   let depth = 0;
@@ -90,7 +94,7 @@ function clauses(line: string): string[] {
     }
     if (char === "(" || char === "[" || char === "{") depth += 1;
     if (char === ")" || char === "]" || char === "}") depth = Math.max(0, depth - 1);
-    if (depth === 0 && CLAUSE_SEPARATOR.test(char)) {
+    if (depth === 0 && RULE_ARM_SEPARATOR.test(char)) {
       parts.push(current);
       current = "";
       continue;
@@ -103,13 +107,13 @@ function clauses(line: string): string[] {
 
 type EchoUnit = { readonly folded: string; readonly schema: boolean };
 
-/** Every folded instruction line, rule clause and schema line the prompts carry. */
-function promptEchoUnits(): readonly EchoUnit[] {
+/** Every folded instruction line, rule arm and schema line one prompt carries. */
+function promptEchoUnits(prompt: string): readonly EchoUnit[] {
   const units: EchoUnit[] = [];
-  for (const line of `${ROUTER_SYSTEM_PROMPT}\n${ROUTER_FOLLOW_UP_RULE}`.split("\n")) {
+  for (const line of prompt.split("\n")) {
     if (line.trim() === "") continue;
     const schema = SCHEMA_FIELD.test(line);
-    for (const part of schema ? [line] : clauses(line)) {
+    for (const part of schema ? [line] : ruleArms(line)) {
       const text = folded(part);
       if (text.length >= MIN_ECHO_CHARS) units.push({ folded: text, schema });
     }
@@ -117,7 +121,9 @@ function promptEchoUnits(): readonly EchoUnit[] {
   return units;
 }
 
-const PROMPT_ECHO_UNITS = promptEchoUnits();
+const BASE_PROMPT_ECHO_UNITS = promptEchoUnits(ROUTER_SYSTEM_PROMPT);
+const FOLLOW_UP_ECHO_UNITS = promptEchoUnits(ROUTER_FOLLOW_UP_RULE);
+const ALL_PROMPT_ECHO_UNITS = [...BASE_PROMPT_ECHO_UNITS, ...FOLLOW_UP_ECHO_UNITS];
 
 /** The reply schema's field names, read from the prompt the model is sent. */
 const REPLY_SCHEMA_FIELDS = ROUTER_SYSTEM_PROMPT.split("\n").flatMap((line) => {
@@ -176,22 +182,33 @@ const GENERIC_FIELD_NAMES = new Set(
 const GENERIC_FIELD_THRESHOLD = 3;
 
 /**
+ * Which routing prompt the model's reply answers. The follow-up rule rides the
+ * system prompt only when prior turns rode the call; its units apply only then.
+ * The default guards both prompts, the conservative choice for a caller that
+ * does not know what the call carried.
+ */
+export type RouterInstructionEchoContext = {
+  readonly followUpRuleSent?: boolean;
+};
+
+/**
  * True when a model-written router string reproduces the routing prompt's own
  * instruction text or schema machinery instead of the caller's question. Case,
  * full-width forms, zero-width/format characters and every separator inside a
- * token are folded; a paraphrase that reproduces none of the prompt's text is
- * not an echo, so a legitimate retrieval query using the corpus's own vocabulary
- * is kept.
+ * token are folded; only the prompt the call carried is matched, so a single-turn
+ * reply is not dropped for a follow-up rule it never saw. A paraphrase that
+ * reproduces none of that text is not an echo, so a legitimate retrieval query
+ * using the corpus's own vocabulary is kept.
  */
-export function isRouterInstructionEcho(text: string): boolean {
+export function isRouterInstructionEcho(
+  text: string,
+  context: RouterInstructionEchoContext = {},
+): boolean {
   const normalized = text.normalize("NFKC");
   const foldedText = folded(text);
   const schemaShaped = SCHEMA_CUE.test(normalized);
-  if (
-    PROMPT_ECHO_UNITS.some(
-      (unit) => foldedText.includes(unit.folded) && (!unit.schema || schemaShaped),
-    )
-  ) {
+  const units = context.followUpRuleSent === false ? BASE_PROMPT_ECHO_UNITS : ALL_PROMPT_ECHO_UNITS;
+  if (units.some((unit) => foldedText.includes(unit.folded) && (!unit.schema || schemaShaped))) {
     return true;
   }
   if (MACHINERY_MARKERS.some((marker) => marker.test(foldedText))) return true;

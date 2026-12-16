@@ -60,6 +60,18 @@ describe("isRouterInstructionEcho", () => {
     }
   });
 
+  it("applies the follow-up rule only when the call carried it", () => {
+    const lines = ROUTER_FOLLOW_UP_RULE.split("\n").filter((line) => line.trim() !== "");
+    for (const line of lines) {
+      expect(isRouterInstructionEcho(line, { followUpRuleSent: true }), line).toBe(true);
+    }
+    // The sub-query rule line also names `subQuery`, which the base prompt's
+    // schema marker catches independently of the follow-up rule's units.
+    for (const line of lines.filter((line) => !line.toLowerCase().includes("subquery"))) {
+      expect(isRouterInstructionEcho(line, { followUpRuleSent: false }), line).toBe(false);
+    }
+  });
+
   it("keeps retrieval-shaped sub-queries over the corpus's own vocabulary", () => {
     const queries = [
       "hukum riba Al-Baqarah 275",
@@ -84,6 +96,8 @@ describe("isRouterInstructionEcho", () => {
       "what's the grade mutawatir sahih hasan dhaif",
       "Apa dalilnya?",
       "Jelaskan hadits itu",
+      "resolve the reference in this verse",
+      "resolve the reference of the pronoun in Al-Baqarah 275",
     ];
     for (const text of queries) {
       expect(isRouterInstructionEcho(text), text).toBe(false);

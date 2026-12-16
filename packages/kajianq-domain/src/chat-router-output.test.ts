@@ -227,4 +227,21 @@ describe("readRouterReply narrowing", () => {
       "the question asks why the rule is lenient",
     );
   });
+
+  it("keeps a follow-up rule line when the call did not carry the follow-up rule", () => {
+    const line =
+      "If the question is understandable on its own, ignore the earlier turns and route it from its own words.";
+    const raw = JSON.stringify({
+      intent: "factual",
+      reasoning: line,
+      subQueries: [{ text: line }],
+    });
+    const single = readRouterText(raw, {}, { followUpRuleSent: false });
+    expect(single?.reasoning).toBe(line);
+    expect(single?.modelSubQueries).toEqual([{ text: line }]);
+
+    const followUp = readRouterText(raw, {}, { followUpRuleSent: true });
+    expect(followUp?.reasoning).toBeUndefined();
+    expect(followUp?.modelSubQueries).toEqual([]);
+  });
 });

@@ -570,6 +570,33 @@ describe("createKajianQRouter", () => {
     expect(texts.some((text) => text.includes("ayat kursi"))).toBe(false);
   });
 
+  it("applies the follow-up rule's echo guard only when the call carried that rule", async () => {
+    const followUpLine =
+      "When the question is a follow-up that refers back to them ('Apa dalilnya?', 'Jelaskan hadits itu'), resolve the reference:";
+    const reply = JSON.stringify({
+      intent: "factual",
+      subQueries: [{ text: followUpLine, role: "factual" }],
+    });
+    const history = [
+      { role: "user", content: "Apa itu Ayat Kursi?" },
+      { role: "assistant", content: "Ayat Kursi adalah QS. 2:255." },
+    ];
+
+    const single = harness(reply);
+    const routedSingle = (await single.route({ text: "Apa hukum riba?" })) as {
+      subQueries: { text: string }[];
+    };
+    expect(single.captured[0]?.turns[0]?.content).toBe(ROUTER_SYSTEM_PROMPT);
+    expect(routedSingle.subQueries.map((sub) => sub.text)).toContain(followUpLine);
+
+    const followUp = harness(reply);
+    const routedFollowUp = (await followUp.route({ text: "Apa dalilnya?", history })) as {
+      subQueries: { text: string }[];
+    };
+    expect(followUp.captured[0]?.turns[0]?.content).toContain(ROUTER_FOLLOW_UP_RULE);
+    expect(routedFollowUp.subQueries.map((sub) => sub.text)).not.toContain(followUpLine);
+  });
+
   it("records the window when the reply is unusable, and asks nothing for a content-free text", async () => {
     const history = [
       { role: "user", content: "Apa itu Ayat Kursi?" },
