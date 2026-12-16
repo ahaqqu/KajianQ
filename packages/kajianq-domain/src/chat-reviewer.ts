@@ -50,13 +50,13 @@ import { runPaidReview, withProductRules } from "./chat-reviewer-verdict";
  * guarantee.
  *
  * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, the
- * citation screen runs on every draft the stage reviews — at most one batched
- * decision call, only when the draft has a judgeable citation. Its verdict is
- * recorded on the trace — the screen's reading, `cleared` or `unclear` with the
- * per-item scores — as trace content, never a delivery decision: the paid
- * reviewer runs on the draft either way. A vendor failure is classified inside
- * the screen (fail-open) and never throws. With no `Decider` wired (no key
- * bound) the stage reviews without the screen.
+ * citation screen runs on every draft that reaches the paid reviewer — at
+ * most one batched decision call, only when the draft has a judgeable
+ * citation. Its verdict is recorded on the trace — the screen's reading,
+ * `cleared` or `unclear` with the per-item scores — as trace content, never a
+ * delivery decision: the paid reviewer runs on the draft either way. A vendor
+ * failure is classified inside the screen (fail-open) and never throws. With
+ * no `Decider` wired (no key bound) the stage reviews without the screen.
  */
 
 /** The serving name for the reviewer LLM seam (ADR-0043 `personalData` flag). */
