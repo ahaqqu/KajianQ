@@ -14,12 +14,11 @@ than being coerced.
 The seam serves two adoptions, both active wherever the candidate's key is
 bound and with no enable switch:
 
-- **The reviewer pre-gate** — one batched decision call per draft the reviewer
-  receives, inside the existing reviewer stage; the deterministic validator
-  runs first and free, and a pure refusal never spends. Its outcome is trace
-  content — a citation screen, never a delivery decision: a cleared screen does
-  not skip the paid reviewer and an unclear or vendor-failed one does not stop
-  it (ADR-0076).
+- **The reviewer pre-gate** — at most one decision call per screened draft,
+  only when it has a judgeable citation; the deterministic validator runs
+  first and free, and a pure refusal never spends. Its outcome is trace
+  content, not a delivery decision: neither a cleared nor an unclear or
+  vendor-failed screen skips the paid reviewer (ADR-0076).
 - **The retrieval rerank** — one batched choice call over a retrieval's fused
   candidates; an ordering only — no candidate is added or dropped — and
   **fail-open**: a doubtful, missing or vendor-failed read leaves the fused
@@ -50,8 +49,9 @@ shape on the wire makes a candidate measurable by the same bench.
 - Every refused rerank read is persisted trace content — the rule and the item
   — never a silent reorder; the reviewer pre-gate is not a gate, so its clear,
   unclear and failed outcomes all ride the trace and the reviewer still runs.
-- An answered question pays the paid reviewer plus one input-priced citation
-  screen; the rerank adds one per retrieval with two or more fused candidates.
+- An answered question pays the paid reviewer plus, when the draft has a
+  judgeable citation, one input-priced citation screen; the rerank adds one per
+  retrieval with two or more fused candidates.
 - Spend and verdict are trace content — identity, tokens, latency, and cost per
   call, failed attempts included — totalling exactly its recorded calls.
 - Personal-data eligibility binds at the seam: a personal-data call never reaches

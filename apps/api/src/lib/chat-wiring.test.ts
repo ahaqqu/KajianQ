@@ -446,7 +446,7 @@ describe("createProvidersFromEnv", () => {
     // shipped decision vendor allows personal data, so nothing is excluded.
     expect(keyed.ineligibleKeys).toEqual([]);
     // An absent key is reported for ops visibility but is not a config
-    // failure: the reviewer's existing path is the fail-open fallback.
+    // failure: the reviewer runs with or without the citation screen.
     expect(createProvidersFromEnv({}).missingKeys).toContain(decisionKeyEnv);
   });
 });

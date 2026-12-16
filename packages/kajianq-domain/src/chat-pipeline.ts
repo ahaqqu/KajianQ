@@ -62,8 +62,8 @@ export type ChatPipelineDeps = {
   retrieval: ChatRetrievalTuning;
   /**
    * Skip the reviewer LLM call (eval refusal cases, test/CLI runs). Every draft
-   * text is then refused with the product's own copy; production wiring requires
-   * a reviewer.
+   * that would be reviewed is then refused with the product's own copy; a pure
+   * refusal still ships as written, and production wiring requires a reviewer.
    */
   skipReviewer?: boolean;
   /** The run's decline seam. Absent = the domain's own content-free decline, so a route the

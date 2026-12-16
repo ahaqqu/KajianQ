@@ -21,13 +21,12 @@ export { validateCitations } from "./chat-citation-validator";
 export { recordCitationResolutions } from "./chat-reviewer-resolutions";
 
 /**
- * The reviewer pre-gate (ADR-0042 adoption): one batched decision-model call
- * screens every citation of a draft answer before the paid LLM reviewer runs.
- * It is a **citation screen, not a delivery decision**: its verdict is recorded
- * on the trace as the screen's reading (`cleared` or `unclear`) and the paid
- * reviewer runs on the draft either way. This module is the **reference
- * implementation of the decision-model serving pattern** every later adoption
- * reuses:
+ * The reviewer pre-gate (ADR-0042 adoption): at most one batched decision call
+ * screens a draft's citations before the LLM reviewer runs, only when it has a
+ * judgeable citation. It is a **citation screen, not a delivery decision**: its
+ * verdict is recorded on the trace as the reading (`cleared` or `unclear`); the
+ * paid reviewer runs either way. This module is the **reference implementation
+ * of the decision-model serving pattern** every later adoption reuses:
  *
  *  1. the serving role's `Decider` is injected (never constructed here — the
  *     vendor is config, ADR-0009/ADR-0022), and its absence means the stage

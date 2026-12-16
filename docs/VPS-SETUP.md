@@ -477,9 +477,10 @@ The serving process reports its provider posture **once at startup**, as a
   faithfulness check is mandatory, so the route fails closed), and
   `missingKeys` names the env var to bind — normally `OLLAMA_API_KEY`.
 - `preGate: "active"` / `"not_wired"` — whether the reviewer pre-gate
-  (`OLLAMA_API_KEY`, #168 / ADR-0042) is wired. `not_wired` means the reviewer
-  runs on every answer, exactly as before adoption; it is fail-open, so
-  nothing else will complain.
+  (`OLLAMA_API_KEY`, #168 / ADR-0042) is wired. The screen is trace content: the
+  reviewer runs with or without it and its outcome never decides delivery, so
+  `not_wired` means only that the citation screen is absent, and nothing else
+  will complain.
 - `decisionGate: "provisional"` / `"committed"` — the ADR-0042 bench gate's
   adoption state from config: `provisional` = the serving head is in place
   pending the hand-run re-bench whose committed report adopts it;

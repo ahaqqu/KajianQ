@@ -223,7 +223,7 @@
       "chain": ["ollama-cloud-decisions:clef:27b"]
     },
     "decision": {
-      "$comment": "The decision-model SERVING role (ADR-0042 adoption): the candidate behind the reviewer pre-gate and the retrieval rerank, served on the typed System One wire. Always active wherever OLLAMA_API_KEY is bound; absent key = neither adoption is wired and the reviewer and retrieval behave as they did before adoption — no enable/disable flag exists. Batched: one call per answer for the pre-gate, one per retrieval whose fused set has two or more candidates for the rerank.",
+      "$comment": "The decision-model SERVING role (ADR-0042 adoption): the candidate behind the reviewer pre-gate and the retrieval rerank, served on the typed System One wire. Always active wherever OLLAMA_API_KEY is bound; absent key = neither adoption is wired: the reviewer reviews without the citation screen and the retrieval rerank is absent — no enable/disable flag exists. Batched: at most one call per screened draft, only when it has a judgeable citation, for the pre-gate; one per retrieval whose fused set has two or more candidates for the rerank.",
       "capability": "decide",
       "chain": ["ollama-cloud-decisions:clef:27b"],
       "benchAdoption": "committed",

@@ -68,8 +68,8 @@ export type ChatTraceReviewerItem = v.InferOutput<typeof ChatTraceReviewerItemSc
  * The reviewer pre-gate's citation-screen verdict (ADR-0042), projected from
  * the persisted `decision` event: `cleared` means every citation cleared the
  * support threshold, `unclear` means the screen could not clear every citation
- * and `reason` says why. The paid reviewer runs on every draft either way; the
- * verdict is trace content, not a delivery decision. `threshold` is the support
+ * and `reason` says why. The paid reviewer runs on every screened draft either
+ * way; the verdict is trace content, not a delivery decision. `threshold` is the support
  * score the outcome was computed against, present only when the event recorded
  * one — a verdict is shown without its number rather than dropped, so an
  * unclear result is never hidden. `items` are the per-citation judgements in

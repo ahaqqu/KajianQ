@@ -11,8 +11,8 @@ is delivered deterministically, without a reviewer call, under its own reread
 The pass must be readable. A failing verdict, an unreadable or malformed
 verdict, a run with no reviewer wired, and a reviewer call that is skipped all
 refuse draft text with the product's refusal copy. The citation pre-gate
-screens every draft the reviewer receives; its outcome is trace content and
-never decides delivery.
+screens each draft the reviewer receives at most once, only when it has a
+judgeable citation; its outcome is trace content, never a delivery decision.
 
 The reviewer receives the generator's instructions in both languages as
 reference, never as evidence, so it can recognize a reproduction or paraphrase.
@@ -51,7 +51,7 @@ from review (it can ride an instruction echo).
 ## Consequences
 
 - Every answered question pays the paid reviewer; the citation pre-gate keeps
-  its own spend beside it.
+  its own spend beside it, when the draft has a judgeable citation to screen.
 - A missing, skipped or unreadable review refuses draft text instead of
   delivering it, so availability depends on the reviewer being readable.
 - The reviewer's contract includes the generator's instructions as reference and

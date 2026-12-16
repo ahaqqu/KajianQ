@@ -167,9 +167,11 @@ ORDER BY (e->>'at')::bigint;
 
 Read the result against the outcome, not against the event you expected:
 
-- `outcome = 'skip'` — every citation cleared, the paid reviewer was skipped, and **no `review` event exists on that trace**. The `decision` event's `items` is the span-level evidence, and the absent `review` event is the pre-gate working as designed.
-- `outcome = 'escalate'` — a `review` event follows, whose `detail.grounded` names the retrieved labels the answer cited.
-- `reason = 'no_items'` — the draft carried no citation, so nothing could be judged (`items: []`). A probe written for the pre-gate picks a draft citing at least two labels and reads this `decision` event; a no-citation draft carries no spans to show.
+- `outcome = 'cleared'` — every citation cleared the threshold. The `review` event still follows: the screen's outcome is trace content, never a routing decision, and every screened draft goes on to the paid reviewer. The `decision` event's `items` is the span-level evidence.
+- `outcome = 'unclear'` — the screen could not clear every citation, and `reason` names the situation. A `review` event follows, whose `detail.grounded` names the retrieved labels the answer cited; a cleared and an unclear screen both reach the reviewer. A pure refusal is the one delivered shape that never reaches the screen.
+- `reason = 'no_items'` — the draft carried no citation, so nothing could be judged (`items: []`) and the screen made no call; the reviewer still runs. A probe written for the pre-gate picks a draft citing at least two labels and reads this `decision` event; a no-citation draft carries no spans to show.
+
+A persisted trace written with the earlier `skip`/`escalate` spellings reads as `cleared`/`unclear`: the contract maps the legacy names on read, and no current trace writes them.
 
 ### Corpus-injection belongs to a harness, not the QA role
 
