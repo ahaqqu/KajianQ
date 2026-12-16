@@ -188,6 +188,11 @@ describe("citationReferencesIn", () => {
       [`Bandingkan ${hadith} {Sahih, no. 736}.`, `${hadith} {Sahih, no. 736}`, "list"],
       [`Bandingkan ${hadith} “{no. 736}”.`, `${hadith} “{no. 736}”`, "list"],
       [`Bandingkan ${hadith} （[736]）.`, `${hadith} （[736]）`, "list"],
+      [`Bandingkan ${hadith} （Sahih; 736）.`, `${hadith} （Sahih; 736）`, "list"],
+      [`Bandingkan ${hadith} “Prophet’s no. 736”.`, `${hadith} “Prophet’s no. 736”`, "list"],
+      [`Bandingkan ${hadith} (Prophet’s no. 736).`, `${hadith} (Prophet’s no. 736)`, "list"],
+      [`Bandingkan ${hadith} ‘no. 736’.`, `${hadith} ‘no. 736’`, "list"],
+      [`Bandingkan ${hadith} "no. 736".`, `${hadith} "no. 736"`, "list"],
       [`Bandingkan ${hadith}; (Sahih) 736.`, `${hadith}; (Sahih) 736`, "list"],
       [`Bandingkan ${hadith}, [no. 736].`, `${hadith}, [no. 736]`, "list"],
     ] as const;
@@ -200,8 +205,9 @@ describe("citationReferencesIn", () => {
     // A decoration may sit between the joiner and the address it introduces; the
     // walk reads through it, so the head still belongs to a compound form.
     const hadith = formatHadithCitation({ collection: "bukhari", hadithNo: "735" });
+    const decorations = ["(Sahih)", "[Sahih]", "{Sahih}", "“Sahih”", "（Sahih）"];
     for (const separator of ["; ", ", ", " & ", " + ", " ~ ", " dan ", " atau "]) {
-      for (const decoration of ["(Sahih)", "[Sahih]", "{Sahih}", "“Sahih”", "（Sahih）"]) {
+      for (const decoration of decorations) {
         expect(citationLabelScan(`Bandingkan ${hadith}${separator}${decoration} 736.`)).toEqual({
           references: [],
           dropped: [{ label: `${hadith}${separator}${decoration} 736`, reason: "list" }],
@@ -209,10 +215,12 @@ describe("citationReferencesIn", () => {
       }
     }
     for (const joiner of [" — ", " / "]) {
-      expect(citationLabelScan(`Bandingkan ${hadith}${joiner}(Sahih) 736.`)).toEqual({
-        references: [],
-        dropped: [{ label: `${hadith}${joiner}(Sahih) 736`, reason: "range" }],
-      });
+      for (const decoration of decorations) {
+        expect(citationLabelScan(`Bandingkan ${hadith}${joiner}${decoration} 736.`)).toEqual({
+          references: [],
+          dropped: [{ label: `${hadith}${joiner}${decoration} 736`, reason: "range" }],
+        });
+      }
     }
   });
 
@@ -306,6 +314,23 @@ describe("citationReferencesIn", () => {
       " [Sahih [Bukhari]]",
       ":1",
       "¹",
+      " “Sahih”",
+      " （Sahih）",
+      " ‘Sahih’",
+      " “Prophet’s”",
+      " (the Prophet’s saying)",
+      " (Prophet’s)",
+      " “2 menit”",
+      " “no problem”",
+      ' "2 menit"',
+      ' "no problem"',
+      " “senyum :)”",
+      " “a < b”",
+      " “lihat (catatan”",
+      " < 736",
+      " <",
+      " <https://example.com/5>",
+      " <Sahih",
     ]) {
       expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
         references: [reference],
@@ -338,8 +363,11 @@ describe("citationReferencesIn", () => {
       " {Sahih",
       " {Sahih]",
       " （Sahih",
+      " （Sahih]",
       " “Sahih",
-      " <Sahih",
+      " “Sahih’",
+      " <736",
+      " <736]",
     ]) {
       expect(citationLabelScan(`${hadith}${tail}`)).toEqual({
         references: [],
@@ -563,6 +591,10 @@ describe("citationReferencesIn", () => {
       `Menurut ${hadith} <736>, …`,
       `Menurut ${hadith} （736）, …`,
       `Menurut ${hadith} “{no. 736}”, …`,
+      `Menurut ${hadith} {Sahih, no. 736}, …`,
+      `Menurut ${hadith} “Sahih; no. 736”, …`,
+      `Menurut ${hadith} （Sahih; 736）, …`,
+      `Menurut ${hadith} （[736]）, …`,
       `Menurut ${hadith}; (Sahih) 736, …`,
       `Menurut ${hadith}, [no. 736], …`,
     ]) {
@@ -577,6 +609,10 @@ describe("citationReferencesIn", () => {
       `Menurut ${ayah} <736>, …`,
       `Menurut ${ayah} （736）, …`,
       `Menurut ${ayah} “{no. 736}”, …`,
+      `Menurut ${ayah} {Sahih, no. 736}, …`,
+      `Menurut ${ayah} “Sahih; no. 736”, …`,
+      `Menurut ${ayah} （Sahih; 736）, …`,
+      `Menurut ${ayah} （[736]）, …`,
       `Menurut ${ayah}; (ayat kursi) 2:256, …`,
       `Menurut ${ayah}, [2:256], …`,
     ]) {
