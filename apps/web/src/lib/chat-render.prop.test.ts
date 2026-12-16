@@ -8,6 +8,7 @@ import {
   renderBodyBlocks,
   splitAnswerBlocks,
 } from "./chat-render";
+import { ulamaDisclaimer } from "../../../../packages/kajianq-domain/src/chat-postprocess";
 import { messages } from "./i18n-messages";
 
 /**
@@ -38,10 +39,10 @@ import { messages } from "./i18n-messages";
  *   rule paragraph — not embedded in the model's prose — renders its carried
  *   copy exactly once, never twice and never zero;
  * - the A2 guard: the card's warning value is a canonical copy or null, never
- *   marker prose, and every model/marker paragraph stays byte-identical in the
- *   body. The widened-collapse row pins the guard (any marker-opening paragraph
- *   becomes the card's copy): the widening would card the marker paragraph, and
- *   the peel does not.
+ *   marker prose, and the prose prefix and every model/marker paragraph stays
+ *   byte-identical in the body, counted as whole paragraph units with
+ *   multiplicity. The widened-collapse row pins it: widening would card the
+ *   marker paragraph, and the peel does not.
  *
  * One copy per card is the invariant: the card carries exactly one copy of the
  * canonical line. A text that carries both locales' copies can keep one locale
@@ -56,7 +57,7 @@ import { messages } from "./i18n-messages";
 
 const WARNING_ID = messages.id.dhaifWarningCard;
 const WARNING_EN = messages.en.dhaifWarningCard;
-const DISCLAIMER = "Jawaban ini bukan fatwa; rujuk ulama untuk keputusan hukum.";
+const DISCLAIMER = ulamaDisclaimer("id");
 const MT = `[${MACHINE_TRANSLATION_LABEL}]`;
 const PROSE = "Surat Al-Ikhlas menegaskan keesaan Allah.";
 const MARKER_PROSE = "[Peringatan] Sebagian ulama menilai riwayat ini lemah.";
@@ -239,9 +240,16 @@ describe("splitAnswerBlocks — the trailing-run shape space", () => {
       if (split.warning !== null && split.warning !== WARNING_ID && split.warning !== WARNING_EN) {
         failures.push(`${nameOf(run)} carded ${JSON.stringify(split.warning)}`);
       }
-      for (const token of run) {
-        if (token.whole === true && !bodyText(split.body).includes(token.text)) {
-          failures.push(`${nameOf(run)} dropped or rewrote ${token.name}`);
+      const expected = [
+        PROSE,
+        ...run.filter((token) => token.whole === true).map((token) => token.text),
+      ];
+      const rendered = bodyText(split.body).split("\n\n");
+      for (const paragraph of new Set(expected)) {
+        const want = expected.filter((unit) => unit === paragraph).length;
+        const got = rendered.filter((unit) => unit === paragraph).length;
+        if (got !== want) {
+          failures.push(`${nameOf(run)} rendered ${got} of ${want} × ${JSON.stringify(paragraph)}`);
         }
       }
     }

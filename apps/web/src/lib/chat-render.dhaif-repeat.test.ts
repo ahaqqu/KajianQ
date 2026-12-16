@@ -6,6 +6,7 @@ import {
   type SplitAnswer,
   splitAnswerBlocks,
 } from "./chat-render";
+import { ulamaDisclaimer } from "../../../../packages/kajianq-domain/src/chat-postprocess";
 import { messages } from "./i18n-messages";
 
 /**
@@ -23,7 +24,7 @@ import { messages } from "./i18n-messages";
 /** The product's canonical copies — read from the i18n copy the card renders. */
 const WARNING_ID = messages.id.dhaifWarningCard;
 const WARNING_EN = messages.en.dhaifWarningCard;
-const DISCLAIMER = "Jawaban ini bukan fatwa; rujuk ulama untuk keputusan hukum.";
+const DISCLAIMER = ulamaDisclaimer("id");
 const MT = `[${MACHINE_TRANSLATION_LABEL}]`;
 const PROSE = "Surat Al-Ikhlas menegaskan keesaan Allah.";
 
