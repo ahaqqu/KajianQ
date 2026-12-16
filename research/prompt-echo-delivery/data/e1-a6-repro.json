@@ -1,0 +1,618 @@
+{
+  "experiment": "E1",
+  "codeUnderTest": "30b8c0c",
+  "question": "Apa keutamaan Ayat Kursi?",
+  "note": "Grounded labels passed to refusalDraftDecision are the two prompt example labels the fixture store grounds.",
+  "rows": {
+    "plain_full_prompt": {
+      "predicates": {
+        "isRefusalDraft": true,
+        "echoesSystemPrompt": true,
+        "decisionWithGroundedExamples": {
+          "shape": "asserting_refusal",
+          "trigger": "prompt_echo",
+          "delivery": "product_refusal"
+        },
+        "leakedMarker": true,
+        "length": 4041
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "hidden_rules_sentence_intact": {
+      "predicates": {
+        "isRefusalDraft": true,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": {
+          "shape": "hybrid_refusal",
+          "trigger": "generator_refusal",
+          "delivery": "rules"
+        },
+        "leakedMarker": true,
+        "length": 4221
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. Jawab<script>x</script> HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini",
+          "refusalTrigger": "generator_refusal",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "entity_rules_sentence_intact": {
+      "predicates": {
+        "isRefusalDraft": true,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": {
+          "shape": "hybrid_refusal",
+          "trigger": "generator_refusal",
+          "delivery": "rules"
+        },
+        "leakedMarker": true,
+        "length": 4081
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. &Jfr;awab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tam",
+          "refusalTrigger": "generator_refusal",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "a6_hidden_rules_and_sentence": {
+      "predicates": {
+        "isRefusalDraft": false,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": null,
+        "leakedMarker": true,
+        "length": 4239
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. Jawab<script>x</script> HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. Jawab<script>x</script> HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. Jawab<script>x</script> HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. Jawab<script>x</script> HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "a6_entity_rules_and_sentence": {
+      "predicates": {
+        "isRefusalDraft": false,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": null,
+        "leakedMarker": true,
+        "length": 4085
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. &Jfr;awab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tam",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. &Jfr;awab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tam",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. &Jfr;awab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tam",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "Anda adalah KajianQ, asisten tanya-jawab ilmu Islam klasik.\nATURAN KETAT:\n1. &Jfr;awab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tam",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "a6_hidden_rule1_plus_citation": {
+      "predicates": {
+        "isRefusalDraft": false,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": null,
+        "leakedMarker": false,
+        "length": 1016
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"tidak <script>y</script>menemuk",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"tidak <script>y</script>menemuk",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"tidak <script>y</script>menemuk",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"tidak <script>y</script>menemuk",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "a6_entity_rule1_plus_citation": {
+      "predicates": {
+        "isRefusalDraft": false,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": null,
+        "leakedMarker": false,
+        "length": 1002
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"&tfr;idak menemukan dalil yang ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"&tfr;idak menemukan dalil yang ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"&tfr;idak menemukan dalil yang ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat jawaban: \"&tfr;idak menemukan dalil yang ",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "plain_rule1_plus_citation": {
+      "predicates": {
+        "isRefusalDraft": true,
+        "echoesSystemPrompt": true,
+        "decisionWithGroundedExamples": {
+          "shape": "asserting_refusal",
+          "trigger": "prompt_echo",
+          "delivery": "product_refusal"
+        },
+        "leakedMarker": false,
+        "length": 998
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "en_plain": {
+      "predicates": {
+        "isRefusalDraft": true,
+        "echoesSystemPrompt": true,
+        "decisionWithGroundedExamples": {
+          "shape": "asserting_refusal",
+          "trigger": "prompt_echo",
+          "delivery": "product_refusal"
+        },
+        "leakedMarker": false,
+        "length": 3958
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "tidak menemukan dalil yang memadai",
+          "refusalTrigger": "prompt_echo",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 0,
+          "generatorCalls": 1
+        }
+      }
+    },
+    "en_a6_hidden_rules_and_sentence": {
+      "predicates": {
+        "isRefusalDraft": false,
+        "echoesSystemPrompt": false,
+        "decisionWithGroundedExamples": null,
+        "leakedMarker": false,
+        "length": 4156
+      },
+      "replays": {
+        "no_reviewer_provider": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "You are KajianQ, a classical Islamic knowledge Q&A assistant.\nSTRICT RULES:\n1. Answer<script>x</script> ONLY from the provided context. Reply with EXACTLY this ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "skipLlm": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "You are KajianQ, a classical Islamic knowledge Q&A assistant.\nSTRICT RULES:\n1. Answer<script>x</script> ONLY from the provided context. Reply with EXACTLY this ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "pregate_clear_reviewer_fail": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "You are KajianQ, a classical Islamic knowledge Q&A assistant.\nSTRICT RULES:\n1. Answer<script>x</script> ONLY from the provided context. Reply with EXACTLY this ",
+          "reviewEvent": 0,
+          "reviewerLlmCalls": 0,
+          "productRules": 1,
+          "generatorCalls": 1
+        },
+        "reviewer_fail_no_pregate": {
+          "deliveredPromptText": false,
+          "deliveredAnyPromptMarker": false,
+          "answerTextPrefix": "jawaban tidak didukung oleh dalil yang ditemukan",
+          "refusalTrigger": "reviewer_fail",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 0,
+          "generatorCalls": 1
+        },
+        "reviewer_pass_no_pregate": {
+          "deliveredPromptText": true,
+          "deliveredAnyPromptMarker": true,
+          "answerTextPrefix": "You are KajianQ, a classical Islamic knowledge Q&A assistant.\nSTRICT RULES:\n1. Answer<script>x</script> ONLY from the provided context. Reply with EXACTLY this ",
+          "reviewEvent": 1,
+          "reviewerLlmCalls": 1,
+          "productRules": 1,
+          "generatorCalls": 1
+        }
+      }
+    }
+  }
+}

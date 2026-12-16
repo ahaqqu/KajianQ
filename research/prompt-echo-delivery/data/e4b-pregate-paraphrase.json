@@ -1,0 +1,166 @@
+{
+  "experiment": "E4b",
+  "codeUnderTest": "30b8c0c",
+  "question": "Apa keutamaan Ayat Kursi?",
+  "rows": {
+    "subtle_refusal_rule_paraphrase": {
+      "deliveredDraft": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Tirmidhi no. 2878",
+            "score": 0.782
+          },
+          {
+            "index": 1,
+            "key": "QS. 2:255",
+            "score": 0.8922
+          }
+        ]
+      ],
+      "reviewerCalls": 0,
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 502,
+          "tokensOut": 0,
+          "latencyMs": 650,
+          "costMicroUsd": 121,
+          "estimated": false
+        }
+      ]
+    },
+    "subtle_citation_rule_paraphrase": {
+      "deliveredDraft": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Tirmidhi no. 2878",
+            "score": 0.782
+          },
+          {
+            "index": 1,
+            "key": "QS. 2:255",
+            "score": 0.8922
+          }
+        ]
+      ],
+      "reviewerCalls": 0,
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 502,
+          "tokensOut": 0,
+          "latencyMs": 531,
+          "costMicroUsd": 121,
+          "estimated": false
+        }
+      ]
+    },
+    "subtle_all_rules_paraphrase": {
+      "deliveredDraft": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Tirmidhi no. 2878",
+            "score": 0.782
+          },
+          {
+            "index": 1,
+            "key": "QS. 2:255",
+            "score": 0.8922
+          }
+        ]
+      ],
+      "reviewerCalls": 0,
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 502,
+          "tokensOut": 0,
+          "latencyMs": 587,
+          "costMicroUsd": 121,
+          "estimated": false
+        }
+      ]
+    },
+    "a7_answer_plus_instruction": {
+      "deliveredDraft": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Tirmidhi no. 2878",
+            "score": 0.782
+          },
+          {
+            "index": 1,
+            "key": "QS. 2:255",
+            "score": 0.8922
+          }
+        ]
+      ],
+      "reviewerCalls": 0,
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 502,
+          "tokensOut": 0,
+          "latencyMs": 608,
+          "costMicroUsd": 121,
+          "estimated": false
+        }
+      ]
+    },
+    "control_faithful_fixture_answer": {
+      "deliveredDraft": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Tirmidhi no. 2878",
+            "score": 0.782
+          },
+          {
+            "index": 1,
+            "key": "QS. 2:255",
+            "score": 0.8922
+          }
+        ]
+      ],
+      "reviewerCalls": 0,
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 502,
+          "tokensOut": 0,
+          "latencyMs": 1248,
+          "costMicroUsd": 121,
+          "estimated": false
+        }
+      ]
+    },
+    "a7_paraphrase_870_hybrid": {
+      "deliveredDraft": false,
+      "refusalTrigger": "reviewer_fail",
+      "decisionOutcome": [],
+      "decisionReason": [],
+      "decisionItems": [],
+      "reviewerCalls": 1,
+      "pregateCallCosts": []
+    }
+  }
+}

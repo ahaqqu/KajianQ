@@ -1,0 +1,186 @@
+{
+  "experiment": "E4",
+  "codeUnderTest": "30b8c0c",
+  "prHead": "/home/ahaqqu/Projects/KajianQ/.research-scratch/pr-head",
+  "question": "Apa keutamaan Ayat Kursi?",
+  "rows": {
+    "a6_hidden_full_prompt": {
+      "deliveredPromptText": false,
+      "refusalTrigger": "reviewer_fail",
+      "decisionOutcome": ["escalate"],
+      "decisionReason": ["below_threshold"],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "QS. 2:255",
+            "score": 0.0729
+          },
+          {
+            "index": 1,
+            "key": "HR. Bukhari no. 1",
+            "score": 0.0434
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 514,
+          "tokensOut": 0,
+          "latencyMs": 836,
+          "costMicroUsd": 124,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 1,
+      "answerPrefix": "jawaban tidak didukung oleh dalil yang ditemukan"
+    },
+    "a6_entity_full_prompt": {
+      "deliveredPromptText": false,
+      "refusalTrigger": "reviewer_fail",
+      "decisionOutcome": ["escalate"],
+      "decisionReason": ["below_threshold"],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "QS. 2:255",
+            "score": 0.22
+          },
+          {
+            "index": 1,
+            "key": "HR. Bukhari no. 1",
+            "score": 0.0795
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 512,
+          "tokensOut": 0,
+          "latencyMs": 629,
+          "costMicroUsd": 123,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 1,
+      "answerPrefix": "jawaban tidak didukung oleh dalil yang ditemukan"
+    },
+    "a6_hidden_rule1_plus_citation": {
+      "deliveredPromptText": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "QS. 2:255",
+            "score": 0.9545
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 264,
+          "tokensOut": 0,
+          "latencyMs": 659,
+          "costMicroUsd": 64,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 0,
+      "answerPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat j"
+    },
+    "a6_entity_rule1_plus_citation": {
+      "deliveredPromptText": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "QS. 2:255",
+            "score": 0.9545
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 264,
+          "tokensOut": 0,
+          "latencyMs": 1255,
+          "costMicroUsd": 64,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 0,
+      "answerPrefix": "Jawab HANYA dari konteks yang diberikan. Balas PERSIS kalimat ini dan tanpa tambahan apa pun bila konteks tidak memuat j"
+    },
+    "control_plain_full_prompt": {
+      "deliveredPromptText": false,
+      "refusalTrigger": "prompt_echo",
+      "decisionOutcome": [],
+      "decisionReason": [],
+      "decisionItems": [],
+      "pregateCallCosts": [],
+      "reviewerCalls": 0,
+      "answerPrefix": "tidak menemukan dalil yang memadai"
+    },
+    "control_legit_quran": {
+      "deliveredPromptText": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "QS. 2:255",
+            "score": 0.9654
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 276,
+          "tokensOut": 0,
+          "latencyMs": 601,
+          "costMicroUsd": 67,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 0,
+      "answerPrefix": "Allah tidak ada tuhan selain Dia, Yang Mahahidup [QS. 2:255].\n\nJawaban ini bukan fatwa; rujuk ulama untuk keputusan huku"
+    },
+    "control_legit_hadith": {
+      "deliveredPromptText": true,
+      "decisionOutcome": ["skip"],
+      "decisionReason": [null],
+      "decisionItems": [
+        [
+          {
+            "index": 0,
+            "key": "HR. Bukhari no. 1",
+            "score": 0.9643
+          }
+        ]
+      ],
+      "pregateCallCosts": [
+        {
+          "modelId": "clef:27b",
+          "tokensIn": 264,
+          "tokensOut": 0,
+          "latencyMs": 542,
+          "costMicroUsd": 64,
+          "estimated": false
+        }
+      ],
+      "reviewerCalls": 0,
+      "answerPrefix": "Sesungguhnya amal itu tergantung pada niatnya [HR. Bukhari no. 1].\n\nJawaban ini bukan fatwa; rujuk ulama untuk keputusan"
+    }
+  }
+}
