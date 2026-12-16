@@ -31,7 +31,7 @@ Read the mechanism that makes the universal true: where it is a hand-written lis
 
 ## Prompt-only guarantees
 
-**A user-visible property a prompt asks for is a guarantee only when code enforces it** — answer language, refusal shape, tone, formatting. Read the prompt's request beside the acceptance criteria and the delivered output: the review names the deterministic backstop that enforces the property, or records the prompt-only risk as accepted. The answer language is the example — the generator prompt asks for the answer to match the question's language, the request's `language` field only selects the prompt and refusal copy, and no code checks the delivered prose.
+**A user-visible property a prompt asks for is a guarantee only when code enforces it** — answer language, refusal shape, tone, formatting. Read the prompt's request beside the acceptance criteria and the delivered output: the review names the deterministic backstop that enforces the property, or records the prompt-only risk as accepted. The answer language is the example — the generator prompt asks for the answer to match the question's language, the request's `language` field only selects which prompt and product copy the run uses, and no code checks the delivered prose.
 
 ## Philosophy alignment
 
