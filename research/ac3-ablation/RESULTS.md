@@ -345,8 +345,27 @@ no Quran label. The earlier #875 re-probe hit (19:43 UTC) was obtained with the 
 key as the AC3 run and is **not** evidence of a stale corpus; the earlier "stale-state if it
 retrieves" correction is withdrawn. The 22:30 embedding-only follow-up, also run with the same
 paid key and the same four live sub-queries and embed options, retrieved `QS. 2:275` at
-caller-fallback rank 1. The provider-output-variability explanation is under direct test and
-unresolved. Corpus and code are unchanged as far as established, subject to the implementer's
-catalog check; the target vectors exist. The follow-up probes cost 13 + 11 µUSD; they are
-separate from the AC3 measurement (140,596 µUSD; 143,784 µUSD including E3) and from QA #891
-(16,861 µUSD). The AC3 tables and recorded numbers are unchanged.
+caller-fallback rank 1.
+
+At 22:51 UTC, three embed calls for the four live #891 strings (caller single, live batch, batch
+again) returned bit-identical vectors (6/6 comparisons exact, cosine 1, equal norms), and a fresh
+caller embedding reproduces `QS. 2:275` (`9769425c-7700-436d-86cb-09ebb481bd03`) at
+caller-fallback rank 1 (quran-state top-10), while the 22:19 live QA's search stage had no Quran
+chunk. The serving `GOOGLE_EMBEDDING_API_KEY`, the local `.env` paid key and the corpus key are
+the same paid value; the four live strings are byte-identical to the trace; the options
+(`personalData: true`, no task type/prefix, 1536 dimensions, direct Google), the embedder catalog
+(`65ff1d6`→`ee833ba`), the corpus, filters, tracks and SQL are the same. The only unrecorded
+input to the search is the vector returned at 22:19. The provider is deterministic across those
+consecutive calls; the remaining inference (not proof) is a provider-side output difference at
+22:19 (time/source-dependent); the repo records only the model id `gemini-embedding-001`.
+
+AC3's context-level no-quran is weaker evidence: the artifact did not persist search-stage top-10
+ids, and the pipeline context/rerank could drop a quran chunk; AC3 used the same paid key. The
+final `data/results.json` for `gs-v0-010` records A filters `{}`, B
+`{sourceType:[quran,hadith,kitab]}`, C `{}`, and `filterRelaxations: []`; the filters are not the
+explanation for the AC3 context's no-quran (the old hadith-only B row with two relaxations is the
+E0 preflight of `gs-v0-021`, not `gs-v0-010`).
+
+The probe diagnostics cost 13 + 11 + 25 µUSD (49 µUSD total), separate from the AC3 measurement
+(140,596 µUSD; 143,784 µUSD including E3) and from QA #891 (16,861 µUSD). The AC3 tables and
+recorded numbers are unchanged.
