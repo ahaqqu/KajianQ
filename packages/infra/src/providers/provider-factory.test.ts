@@ -154,6 +154,50 @@ describe("fallback chain", () => {
     expect(calls).toBe(1);
   });
 
+  it("a maxCandidates budget wires the first keyed candidate only and never walks the rest", async () => {
+    let calls = 0;
+    const fetchImpl: FetchLike = async () => {
+      calls += 1;
+      throw new TypeError("network down");
+    };
+    const config = configWith(["test:m-chat", "alt:alt-chat"]);
+    const { provider } = resolveRole(config, "cheap", {
+      env: { TEST_KEY: "a", ALT_KEY: "b" },
+      fetchImpl,
+      retrySchedule: perKindRetrySchedule("1 millis", "1 millis", { faultRetries: 0 }),
+      maxCandidates: 1,
+    });
+    const err = await runFail(provider.generate({ turns: [{ role: "user", content: "hi" }] }));
+    expect(err.kind).toBe("exhausted");
+    expect(err.candidates).toEqual(["m-chat"]);
+    expect(calls).toBe(1);
+  });
+
+  it("rejects a non-positive maxCandidates as a config fault", () => {
+    expect(() =>
+      resolveRole(configWith(["test:m-chat"]), "cheap", {
+        env: { TEST_KEY: "a" },
+        maxCandidates: 0,
+      }),
+    ).toThrow(/maxCandidates/);
+  });
+
+  it("a role without a retry override keeps the default fault budget", async () => {
+    let calls = 0;
+    const fetchImpl: FetchLike = async () => {
+      calls += 1;
+      throw new TypeError("network down");
+    };
+    const { provider } = resolveRole(configWith(["test:m-chat"]), "cheap", {
+      env: { TEST_KEY: "a" },
+      fetchImpl,
+      retrySchedule: perKindRetrySchedule("1 millis", "1 millis"),
+    });
+    const err = await runFail(provider.generate({ turns: [{ role: "user", content: "hi" }] }));
+    expect(err.kind).toBe("exhausted");
+    expect(calls).toBe(4);
+  });
+
   it("a vendor-reaching failed attempt carries its estimated cost (C2)", async () => {
     // A vendor-reaching attempt's input spend must ride on the error for the
     // caller's trace sink: a failed attempt may never vanish from the cost trail.

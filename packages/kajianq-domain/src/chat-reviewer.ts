@@ -45,9 +45,9 @@ import { runPaidReview, withProductRules } from "./chat-reviewer-verdict";
  * call, and the deterministic refusal classes ship product copy before any
  * call. With no reviewer wired or the call skipped, every draft that would
  * reach the reviewer is refused with the product's own copy, and an unreadable
- * verdict refuses it too (fail closed). The deterministic instruction-echo
- * guard runs first and stays a cheap backstop for its own refusals, not the
- * guarantee.
+ * verdict or a failed reviewer call refuses it too (fail closed). The
+ * deterministic instruction-echo guard runs first and stays a cheap backstop
+ * for its own refusals, not the guarantee.
  *
  * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, the
  * citation screen runs on every draft that reaches the paid reviewer — at
@@ -116,7 +116,13 @@ export {
   type RefusalTrigger,
 } from "./chat-refusal";
 export { REVIEWER_SYSTEM_PROMPT, buildReviewMessages } from "./chat-reviewer-prompt";
-export { parseReviewerVerdict, type ReviewerVerdict } from "./chat-reviewer-verdict";
+export {
+  parseReviewerVerdict,
+  REVIEWER_MAX_OUTPUT_TOKENS,
+  withReviewerFailureReport,
+  type ReviewerProviderFailure,
+  type ReviewerVerdict,
+} from "./chat-reviewer-verdict";
 
 export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<KajianQFilters> {
   const refusal = deps.refusalText ?? ((reason) => refusalTextFor("id", reason));
@@ -199,7 +205,22 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
             });
           }
 
-          const verdict = yield* runPaidReview(deps.provider, context, draft, grounded, run);
+          const reviewed = yield* runPaidReview(deps.provider, context, draft, grounded, run);
+          if (reviewed.kind === "failed") {
+            recordRefusal(run, "reviewer_fail", reviewed.reason);
+            return { text: refusal("reviewer") };
+          }
+          const verdict = reviewed.verdict;
+          // A completion the provider cut at its output cap is not a readable
+          // verdict: fail closed instead of reading the prefix as the review.
+          if (verdict.truncated === true) {
+            recordRefusal(
+              run,
+              "reviewer_fail",
+              "reviewer: the reply was truncated at the completion cap",
+            );
+            return { text: refusal("reviewer") };
+          }
           // Fail closed: a fail or an unreadable verdict refuses the draft text.
           if (verdict.verdict === "fail" || verdict.parseFailed) {
             recordRefusal(

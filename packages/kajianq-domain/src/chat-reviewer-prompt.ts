@@ -153,5 +153,7 @@ export type ReviewerLlmSeam = {
   generate(spec: {
     turns: readonly { role: string; content: string }[];
     personalData: true;
-  }): Effect.Effect<{ text: string; cost: CostRecord }, unknown>;
+    /** Opaque per-model request settings (the reviewer's output cap rides here). */
+    options?: Record<string, unknown>;
+  }): Effect.Effect<{ text: string; cost: CostRecord; finishReason?: string }, unknown>;
 };

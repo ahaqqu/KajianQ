@@ -717,6 +717,31 @@ describe("POST /v1/chat", () => {
     expect(answer).toBe("tidak menemukan dalil yang memadai");
   }, 15000);
 
+  it("answers a reviewer call failure with the product refusal rather than an upstream error", async () => {
+    const { store, token } = await wiredStore();
+    currentStore = store;
+    await seed(store);
+    currentOverrides = {
+      answerText: "Ayat kursi adalah QS. 2:255.",
+      reviewerFails: true,
+    };
+
+    const { status, answer } = await postChat(token, { message: "Apa itu Ayat Kursi?" });
+    expect(status).toBe(200);
+    expect(answer).toBe("jawaban tidak didukung oleh dalil yang ditemukan");
+    expect(answer).not.toContain("Ayat kursi");
+    const assistant = store.allChatMessages().find((message) => message.role === "assistant");
+    expect(assistant?.content).toBe("jawaban tidak didukung oleh dalil yang ditemukan");
+    const trace = [...store.allTraces().values()].at(0) as
+      | { events: { kind: string; detail?: { trigger?: string } }[] }
+      | undefined;
+    expect(trace?.events.find((event) => event.kind === "refusal")?.detail?.trigger).toBe(
+      "reviewer_fail",
+    );
+    expect(trace?.events.some((event) => event.kind === "review")).toBe(false);
+    currentOverrides = {};
+  }, 15000);
+
   it("grounds a draft written with surah-name labels against the retrieved numeric verses", async () => {
     const { store, token } = await wiredStore();
     currentStore = store;

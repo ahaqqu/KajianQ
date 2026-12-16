@@ -48,6 +48,8 @@ const reviewEventSchema = v.object({
   stage: v.literal("reviewer"),
   kind: v.literal("review"),
   detail: v.object({
+    /** The reviewer's reply. When `truncated` is true this is the provider's
+     * cut prefix, not a complete verdict: the stage refuses the draft. */
     verdict: v.pipe(v.string(), v.minLength(1)),
     /** The retrieved citation labels the answer actually cited — the
      * deterministic gate's *pass* case. A set: order is not a contract. */
@@ -55,6 +57,9 @@ const reviewEventSchema = v.object({
     /** True when the reviewer's reply carried no readable verdict:
      * distinguishes "passed" from "output unusable". */
     verdictParseFailed: v.optional(v.boolean()),
+    /** True when the provider cut the reply at its output cap: the `verdict`
+     * field is a prefix, never recorded as the reviewer's complete reply. */
+    truncated: v.optional(v.boolean()),
   }),
   cost: v.optional(CostRecordSchema),
   at: v.pipe(v.number(), v.integer()),

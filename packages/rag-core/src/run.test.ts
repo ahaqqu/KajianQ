@@ -1,11 +1,11 @@
 import { Effect, Option } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { totalCostMicroUsd, type CostRecord } from "@app/contracts";
+import { totalCostMicroUsd, type CostRecord, type TraceEvent } from "@app/contracts";
 import { RunContext } from "./context";
 import type { RunConfig } from "./context";
 import { StageError } from "./errors";
 import { ProviderError } from "./provider";
-import { runPipeline, type PipelineStages } from "./run";
+import { recordFailedAttemptCosts, runPipeline, type PipelineStages } from "./run";
 import { failureOf } from "./testing";
 import type {
   AssembledContext,
@@ -401,5 +401,27 @@ describe("runPipeline", () => {
       runPipeline(makeStages(), query, config, { traceId: "t", now: () => 0, onFailedTrace }),
     );
     expect(onFailedTrace).not.toHaveBeenCalled();
+  });
+
+  it("records failed attempts under the caller's stage and skips non-provider causes", () => {
+    const events: TraceEvent[] = [];
+    const run = { now: () => 5, record: (event: TraceEvent) => events.push(event) };
+    const attempts: CostRecord[] = [
+      { modelId: "m1", tokensIn: 10, tokensOut: 0, latencyMs: 5, costMicroUsd: 7, estimated: true },
+    ];
+    recordFailedAttemptCosts(
+      run,
+      "reviewer",
+      new ProviderError({ kind: "transport", message: "cut", attemptCosts: attempts }),
+    );
+    recordFailedAttemptCosts(run, "reviewer", new Error("not a provider failure"));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      stage: "reviewer",
+      kind: "llm_call",
+      detail: { purpose: "failed-attempt" },
+      cost: attempts[0],
+      at: 5,
+    });
   });
 });

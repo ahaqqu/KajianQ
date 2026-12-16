@@ -511,6 +511,23 @@ describe("trace contract", () => {
     ).toBe(false);
   });
 
+  it("keeps a truncated review event's prefix and its truncation marker", () => {
+    const trace = parseTrace({
+      id: "t",
+      createdAt: 1,
+      events: [
+        {
+          stage: "reviewer",
+          kind: "review",
+          detail: { verdict: '{"verdict": "pass", "reason": "cut', truncated: true },
+          at: 1,
+        },
+      ],
+    });
+    const event = trace.events[0];
+    expect(event?.kind === "review" ? event.detail.truncated : undefined).toBe(true);
+  });
+
   it("rejects an intent event on the wrong stage", () => {
     expect(
       v.safeParse(TraceSchema, {

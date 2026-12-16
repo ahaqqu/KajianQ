@@ -1,13 +1,12 @@
 import { Effect, Stream } from "effect";
 import {
-  ProviderError,
   RunContext,
+  recordFailedAttemptCosts,
   toStageError,
   type AssembledContext,
   type CostRecord,
   type Draft,
   type Generator,
-  type RunContextService,
 } from "@app/rag-core";
 import type { KajianQFilters } from "./filters";
 import {
@@ -189,7 +188,7 @@ export function createKajianQGenerator(deps: KajianQGeneratorDeps): Generator<Ka
                 reread?.addressed,
               ),
               (failure) => {
-                recordFailedAttempt(run, failure.cause);
+                recordFailedAttemptCosts(run, "generator", failure.cause);
                 return Effect.succeed(undefined);
               },
             );
@@ -209,25 +208,6 @@ export function createKajianQGenerator(deps: KajianQGeneratorDeps): Generator<Ka
 /** The stage's typed failure wrapper: one place, not three inline wraps. */
 const mapCause = <A>(effect: Effect.Effect<A, unknown>): Effect.Effect<A, { cause: unknown }> =>
   Effect.mapError(effect, (cause: unknown) => ({ cause }));
-
-/**
- * Record a failed attempt's estimated spend, when the provider reports one, so
- * a vendor-reaching attempt never vanishes from the cost trail (traceability
- * rule 4). The purpose is the runner's own label for a failed attempt: the call
- * produced no reading, so it is not labelled with one it never reached.
- */
-function recordFailedAttempt(run: RunContextService, cause: unknown): void {
-  if (!(cause instanceof ProviderError)) return;
-  for (const cost of cause.attemptCosts ?? []) {
-    run.record({
-      stage: "generator",
-      kind: "llm_call",
-      detail: { purpose: "failed-attempt" },
-      cost,
-      at: run.now(),
-    });
-  }
-}
 
 /**
  * The non-streamed path: one `generate` call. Used when the provider exposes
