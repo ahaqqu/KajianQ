@@ -17,6 +17,13 @@ import {
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import { createStubChatProviders } from "@app/kajianq-domain/test-utils/stub-chat-providers";
 import { withDistanceFloor } from "@app/kajianq-domain/test-utils/distance-floor";
+import {
+  ROUTER_ECHO_QUESTION,
+  ROUTER_ECHO_PROMPT_LINE_SUB_QUERY,
+  ROUTER_ECHO_SCHEMA_SUB_QUERY,
+  ROUTER_ECHO_RULES_SUB_QUERY,
+  routerInstructionEchoReply,
+} from "@app/kajianq-domain/test-utils/router-instruction-echo";
 
 /** Every pipeline-seam call, in order; the no-spend tests assert this stays empty. */
 const spendCalls: string[] = [];
@@ -679,6 +686,68 @@ describe("POST /v1/chat", () => {
     expect(traceFrame.technical.chunks[0]?.score).toBe(persistedRef?.score);
     expect(traceFrame.sources[0]?.source).toBe("Al-Baqarah");
     expect(traceFrame.technical.models.length).toBeGreaterThan(0);
+  }, 15000);
+
+  it("does not show an instruction-echo router reply's sub-queries in the live trace frame", async () => {
+    const { store, token } = await wiredStore();
+    currentStore = store;
+    currentOverrides = {
+      routerText: routerInstructionEchoReply(),
+      answerText: "Jawaban berdasar konteks.",
+    };
+
+    const { status, frames, meta } = await postChat(token, { message: ROUTER_ECHO_QUESTION });
+    expect(status).toBe(200);
+
+    const traceFrame = JSON.parse(frames.find((f) => f.event === "trace")?.data ?? "null") as {
+      technical: { subQueries: string[] };
+    };
+    // The caller's own question remains the factual retrieval query; the router's
+    // prompt schema, sub-query rules and instruction line are not published as
+    // sub-queries.
+    expect(traceFrame.technical.subQueries).toEqual([ROUTER_ECHO_QUESTION]);
+    expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
+    expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_RULES_SUB_QUERY);
+    expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
+
+    const persisted = store.allTraces().get(meta.messageId) as
+      | {
+          events: {
+            kind: string;
+            detail?: Record<string, unknown>;
+          }[];
+        }
+      | undefined;
+    const subQueries = persisted?.events
+      .filter((event) => event.kind === "subquery")
+      .map((event) => String(event.detail?.["text"] ?? ""));
+    expect(subQueries).toEqual([ROUTER_ECHO_QUESTION]);
+    expect(subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
+    const intent = persisted?.events.find((event) => event.kind === "intent");
+    expect(intent?.detail?.["reasoning"]).toBeUndefined();
+  }, 15000);
+
+  it("keeps a legitimate model sub-query in the live trace frame beside a dropped echo", async () => {
+    const { store, token } = await wiredStore();
+    currentStore = store;
+    currentOverrides = {
+      routerText: routerInstructionEchoReply([
+        ROUTER_ECHO_SCHEMA_SUB_QUERY,
+        "hukum riba Al-Baqarah 275",
+      ]),
+      answerText: "Jawaban berdasar konteks.",
+    };
+
+    const { status, frames } = await postChat(token, { message: ROUTER_ECHO_QUESTION });
+    expect(status).toBe(200);
+    const traceFrame = JSON.parse(frames.find((f) => f.event === "trace")?.data ?? "null") as {
+      technical: { subQueries: string[] };
+    };
+    expect(traceFrame.technical.subQueries).toEqual([
+      ROUTER_ECHO_QUESTION,
+      "hukum riba Al-Baqarah 275",
+    ]);
+    expect(traceFrame.technical.subQueries).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
   }, 15000);
 
   it("refuses an answer whose citation is not in the retrieved context (the #10 invariant)", async () => {

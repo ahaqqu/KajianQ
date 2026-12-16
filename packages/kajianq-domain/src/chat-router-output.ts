@@ -9,6 +9,10 @@ import {
 } from "./filters";
 import { isIntent, isSubjectArea, type Intent, type SubjectArea } from "./taxonomy";
 import type { ModelSubQuery } from "./chat-router-decompose";
+import {
+  isRouterInstructionEcho,
+  type RouterInstructionEchoContext,
+} from "./chat-router-instruction-echo";
 
 /**
  * The router LLM's reply, read into the domain's classification vocabulary
@@ -32,6 +36,17 @@ import type { ModelSubQuery } from "./chat-router-decompose";
  * dimensions: the corpus carries no row for them, so turning one into a
  * filter would ask the store for a match that can never exist. Only the
  * dimensions in `FILTER_DIMENSIONS` reach `filters`.
+ *
+ * A model-written sub-query or rationale that reproduces the routing prompt's
+ * own instruction text (an instruction line or rule arm, a schema field line, or
+ * a listing of the reply schema's fields) is instruction text reflected back,
+ * not a retrieval query: the reader drops it here, before the decomposition and
+ * the Trace (see `chat-router-instruction-echo.ts`). The guard is a deterministic
+ * text backstop derived from the prompt and told which prompt the call carried,
+ * so a single-turn reply is not dropped for the follow-up rule it never saw; a
+ * paraphrase that reproduces none of it is not caught, and sub-queries have no
+ * reviewer gate. The caller's verbatim question stays the factual sub-query by
+ * contract and is never subject to that guard.
  */
 
 /** One `subQueries` entry as the model may write it: a string, or an object. */
@@ -88,13 +103,14 @@ export type RouterReading = {
   madzhab?: Madzhab;
   /** The model's TextLayer classification, when it is usable — Trace content only. */
   textLayer?: TextLayer;
-  /** The model's sub-queries, in its own order. */
+  /** The model's sub-queries, in its own order, with any instruction-like echo dropped. */
   modelSubQueries: readonly ModelSubQuery[];
   /** Effective retrieval filters: the caller's overrides win over the hints. */
   filters: KajianQFilters;
   /** The model's self-reported confidence in `intent`, when it is usable. */
   confidence?: number;
-  /** The model's rationale for the classification, bounded and trimmed. */
+  /** The model's rationale for the classification, bounded and trimmed, absent when
+   * it reproduces the routing prompt's instruction text. */
   reasoning?: string;
   /**
    * The Trace's opaque classification payload: the subject area, the Madzhab /
@@ -111,15 +127,20 @@ export type RouterReading = {
  * — unparseable JSON, no JSON object, or a classification outside the
  * vocabulary. The caller records the deterministic fallback in that case.
  */
-export function readRouterText(text: string, overrides: KajianQFilters): RouterReading | undefined {
+export function readRouterText(
+  text: string,
+  overrides: KajianQFilters,
+  echoContext: RouterInstructionEchoContext = {},
+): RouterReading | undefined {
   const parsed = v.safeParse(RouterReplySchema, extractJsonObject(text));
-  return parsed.success ? readRouterReply(parsed.output, overrides) : undefined;
+  return parsed.success ? readRouterReply(parsed.output, overrides, echoContext) : undefined;
 }
 
 /** Read a reply into the vocabularies, or `undefined` when it is unusable. */
 export function readRouterReply(
   reply: RouterReply,
   overrides: KajianQFilters,
+  echoContext: RouterInstructionEchoContext = {},
 ): RouterReading | undefined {
   const intent = isIntent(reply.intent) ? reply.intent : undefined;
   if (intent === undefined) return undefined;
@@ -157,7 +178,11 @@ export function readRouterReply(
     reply.confidence <= 1
       ? reply.confidence
       : undefined;
-  const reasoning = normalizeReasoning(reply.reasoning);
+  const normalizedReasoning = normalizeReasoning(reply.reasoning);
+  const reasoning =
+    normalizedReasoning !== undefined && !isRouterInstructionEcho(normalizedReasoning, echoContext)
+      ? normalizedReasoning
+      : undefined;
 
   const attributes: Record<string, unknown> = {};
   if (category !== undefined) attributes["category"] = category;
@@ -170,11 +195,13 @@ export function readRouterReply(
     ...(category !== undefined ? { category } : {}),
     ...(madzhab !== undefined ? { madzhab } : {}),
     ...(textLayer !== undefined ? { textLayer } : {}),
-    modelSubQueries: (reply.subQueries ?? []).map((entry) =>
-      typeof entry === "string"
-        ? { text: entry }
-        : { text: entry.text, ...(entry.role !== undefined ? { role: entry.role } : {}) },
-    ),
+    modelSubQueries: (reply.subQueries ?? [])
+      .map((entry) =>
+        typeof entry === "string"
+          ? { text: entry }
+          : { text: entry.text, ...(entry.role !== undefined ? { role: entry.role } : {}) },
+      )
+      .filter((entry) => !isRouterInstructionEcho(entry.text, echoContext)),
     filters,
     ...(confidence !== undefined ? { confidence } : {}),
     ...(reasoning !== undefined ? { reasoning } : {}),

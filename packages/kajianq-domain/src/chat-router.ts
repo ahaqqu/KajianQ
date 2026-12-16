@@ -134,7 +134,9 @@ export function createKajianQRouter(
             cost: reply.cost,
             at: run.now(),
           });
-          const reading = readRouterText(reply.text, overrides);
+          const reading = readRouterText(reply.text, overrides, {
+            followUpRuleSent: call.historyTurns > 0,
+          });
           // Stage 3's decision, recorded by the stage that made it — and built
           // by the same mapping retrieval uses, over the same decomposition, so
           // the record this stage derived and the record the searches run cannot

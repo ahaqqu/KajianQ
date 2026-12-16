@@ -3,6 +3,13 @@ import { createApi } from "../app";
 import { runStoreEffect } from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
 import { createStubChatProviders } from "@app/kajianq-domain/test-utils/stub-chat-providers";
+import {
+  ROUTER_ECHO_QUESTION,
+  ROUTER_ECHO_PROMPT_LINE_SUB_QUERY,
+  ROUTER_ECHO_RULES_SUB_QUERY,
+  ROUTER_ECHO_SCHEMA_SUB_QUERY,
+  routerInstructionEchoReply,
+} from "@app/kajianq-domain/test-utils/router-instruction-echo";
 
 /**
  * GET /v1/chat/sessions/:id/messages (ADR-0040): the rehydration
@@ -273,6 +280,30 @@ describe("GET /v1/chat/sessions/:id/messages", () => {
     expect(assistant?.trace?.sources[0]?.source).toBe("Al-Baqarah");
     expect(assistant?.trace?.technical.chunks[0]?.score).toBeGreaterThan(0);
     expect(assistant?.trace?.technical.models.length).toBeGreaterThan(0);
+  }, 15000);
+
+  it("rehydrated trace sub-queries drop an instruction-echo router reply", async () => {
+    const { store, token } = await wiredStore();
+    currentOverrides = {
+      routerText: routerInstructionEchoReply(),
+      answerText: "Jawaban berdasar konteks.",
+    };
+    expect(await ask(token, { message: ROUTER_ECHO_QUESTION })).toBe(200);
+    const sessionId = (store.allChatMessages().at(0) as unknown as { sessionId: string }).sessionId;
+
+    const res = await getMessages(token, sessionId);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      messages: {
+        role: string;
+        trace?: { technical: { subQueries: string[] } };
+      }[];
+    };
+    const assistant = body.messages.find((message) => message.role === "assistant");
+    expect(assistant?.trace?.technical.subQueries).toEqual([ROUTER_ECHO_QUESTION]);
+    expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_SCHEMA_SUB_QUERY);
+    expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_RULES_SUB_QUERY);
+    expect(assistant?.trace?.technical.subQueries).not.toContain(ROUTER_ECHO_PROMPT_LINE_SUB_QUERY);
   }, 15000);
 
   it("a transcript past the cap is marked truncated, never silently clipped (thermo-review A4)", async () => {
