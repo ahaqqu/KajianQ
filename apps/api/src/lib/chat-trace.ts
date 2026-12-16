@@ -123,6 +123,8 @@ function toTechnicalChunk(
   return {
     id: ref.id,
     ...(source !== undefined ? { source } : {}),
+    // The parent identity the panel groups siblings by, so a section's summary renders once.
+    ...(row !== undefined ? { parentId: row.parentId } : {}),
     ...(sectionSummary !== undefined ? { sectionSummary } : {}),
     ...(ref.score !== undefined ? { score: ref.score } : {}),
     ...(ref.rankDense !== undefined ? { rankDense: ref.rankDense } : {}),

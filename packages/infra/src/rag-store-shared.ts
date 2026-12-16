@@ -184,9 +184,11 @@ export interface ParentJoinRow {
 }
 
 /**
- * Map a child row plus its joined parent columns to a `DocChildById`. Every read
- * LEFT-joins the parent, so an absent parent leaves both fields null; the metadata
- * stays opaque data, never a key the store knows.
+ * Map a child row plus its joined parent columns to a `DocChildById`. The by-id,
+ * metadata-match and neighbour reads LEFT-join the parent, so an absent parent
+ * leaves both fields null there; the scope read inner-joins the parent it is
+ * addressed by, so a matching child always has one. The metadata stays opaque
+ * data, never a key the store knows.
  */
 export function rowToChildByIdEffect(
   row: ChildRow & ParentJoinRow,

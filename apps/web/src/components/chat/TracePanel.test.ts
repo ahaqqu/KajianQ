@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { ChatTraceFrame } from "@app/contracts";
-import { LocaleCtx } from "../../lib/i18n";
+import { LocaleCtx, type Locale } from "../../lib/i18n";
 import { TracePanel } from "./TracePanel";
 
 // React 19 + vitest: mark the environment for act() (testing-library's flushes).
@@ -28,11 +28,11 @@ const frame: ChatTraceFrame = {
   },
 };
 
-function renderTechnical(trace: ChatTraceFrame | undefined) {
+function renderTechnical(trace: ChatTraceFrame | undefined, locale: Locale = "id") {
   render(
     createElement(
       LocaleCtx.Provider,
-      { value: "id" },
+      { value: locale },
       createElement(TracePanel, { trace, messageId: "m1", persisted: false }),
     ),
   );
@@ -280,9 +280,60 @@ describe("TracePanel — the section summary is labelled machine-written orienta
     expect(summary.textContent).not.toContain("Al-Muwatta");
   });
 
+  it("names the summary's language in the English label, since the stored summary stays Indonesian", () => {
+    renderTechnical(withSummary, "en");
+
+    // The summary is generated in Indonesian at ingestion, so the English label
+    // says so rather than leaving an English heading over a paragraph the reader
+    // may not read.
+    expect(texts("trace-section-summary-label")).toEqual([
+      "Section summary (AI-written, Indonesian)",
+    ]);
+    // The stored string is rendered verbatim, still in Indonesian.
+    expect(texts("trace-section-summary-text")).toEqual(["Bab tentang muamalah dan jual beli."]);
+  });
+
   it("shows nothing for a chunk whose parent carries no summary", () => {
     renderTechnical(frame);
 
     expect(screen.queryByTestId("trace-section-summary")).toBeNull();
+  });
+
+  it("shows one parent section's summary once, not once per sibling row", () => {
+    const summary = "Bab tentang muamalah dan jual beli.";
+    const siblings: ChatTraceFrame = {
+      ...frame,
+      technical: {
+        ...frame.technical,
+        chunks: [
+          { id: "c2", parentId: "p1", source: "Al-Muwatta", score: 0.031, sectionSummary: summary },
+          { id: "c1", parentId: "p1", source: "Al-Muwatta", score: 0.03, sectionSummary: summary },
+          { id: "c3", parentId: "p1", source: "Al-Muwatta", score: 0.02, sectionSummary: summary },
+        ],
+      },
+    };
+    renderTechnical(siblings);
+
+    expect(texts("trace-section-summary-text")).toEqual([summary]);
+    expect(texts("trace-section-summary-label")).toEqual(["Ringkasan bagian (ditulis AI)"]);
+  });
+
+  it("keeps a distinct summary for each parent when rows of two parents render", () => {
+    const first = "Bab tentang muamalah dan jual beli.";
+    const second = "Ayat tentang keesaan Allah.";
+    const twoParents: ChatTraceFrame = {
+      ...frame,
+      technical: {
+        ...frame.technical,
+        chunks: [
+          { id: "c2", parentId: "p1", source: "Al-Muwatta", score: 0.031, sectionSummary: first },
+          { id: "c3", parentId: "p2", source: "Al-Baqarah", score: 0.03, sectionSummary: second },
+          { id: "c4", parentId: "p1", source: "Al-Muwatta", score: 0.02, sectionSummary: first },
+        ],
+      },
+    };
+    renderTechnical(twoParents);
+
+    expect(texts("trace-section-summary-text")).toEqual([first, second]);
   });
 });

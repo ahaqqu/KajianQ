@@ -55,17 +55,19 @@ export interface RagStoreCorpus {
   ): Effect.Effect<readonly SimilarChild[], StoreError>;
 
   /** Fetch child chunks by id (deduplicated; absent ids simply missing), with the
-   * parent display title and NO embeddings. A trace's retrieval chunk refs
-   * resolve here, so display data comes from the rows retrieval served. */
+   * parent's display title and opaque metadata and NO embeddings. A trace's
+   * retrieval chunk refs resolve here, so display data comes from the rows
+   * retrieval served. */
   getDocChildrenByIds(ids: readonly string[]): Effect.Effect<readonly DocChildById[], StoreError>;
 
   /** List a parent's child chunks in stable within-parent order (`ordinal`
-   * ascending), at most `limit` rows, with no embeddings and the parent title.
-   * The parent is addressed by its opaque `source_key` and the window by an
-   * optional inclusive `fromOrdinal` lower bound — the store never learns what
-   * that document is or which child the caller meant. `limit` is required so a
-   * caller cannot read an unbounded child set by accident; `limit <= 0` returns
-   * no rows, and an absent `fromOrdinal` starts at the parent's first ordinal. */
+   * ascending), at most `limit` rows, with no embeddings and the parent's
+   * display title and opaque metadata. The parent is addressed by its opaque
+   * `source_key` and the window by an optional inclusive `fromOrdinal` lower
+   * bound — the store never learns what that document is or which child the
+   * caller meant. `limit` is required so a caller cannot read an unbounded child
+   * set by accident; `limit <= 0` returns no rows, and an absent `fromOrdinal`
+   * starts at the parent's first ordinal. */
   listDocChildrenByParentSourceKey(
     parentSourceKey: string,
     opts: { limit: number; fromOrdinal?: number },
@@ -77,8 +79,9 @@ export interface RagStoreCorpus {
    * The pairs are opaque: the store never learns that a key means a citation
    * label or an address, and it compares the JSON scalars as stored — a string
    * and a number are different values, never coerced. Rows come back in stable
-   * `id` order with no embeddings and the parent title, at most `limit` rows;
-   * `limit <= 0` and an empty `match` return no rows without issuing a query.
+   * `id` order with no embeddings and the parent's display title and opaque
+   * metadata, at most `limit` rows; `limit <= 0` and an empty `match` return no
+   * rows without issuing a query.
    */
   findDocChildrenByMetadata(
     match: Readonly<Record<string, string | number>>,
@@ -91,7 +94,8 @@ export interface RagStoreCorpus {
    * within-parent `ordinal` order. Anchors are addressed by **child id**, and the
    * store derives each anchor's parent and ordinal from the stored row, so a
    * window cannot be mis-derived from the caller's copy. Anchors are never
-   * returned; only their neighbours are.
+   * returned; only their neighbours are. Each returned row carries its parent's
+   * joined display title and opaque metadata, with no embeddings.
    *
    * `anchorChildIds` is the caller's **priority order**: a neighbour reachable
    * from two anchors belongs to the first, and rows order by anchor position

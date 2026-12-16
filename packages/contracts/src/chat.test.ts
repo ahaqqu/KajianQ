@@ -690,6 +690,18 @@ describe("ChatTraceFrameSchema", () => {
     expect(v.safeParse(ChatTraceChunkSchema, { id: "c1", sectionSummary: "" }).success).toBe(false);
   });
 
+  it("accepts an optional parent id on a chunk ref, never an empty string", () => {
+    const chunk = { ...CHUNK, parentId: "parent-1" };
+    const parsed = v.parse(ChatTraceFrameSchema, {
+      ...FRAME,
+      technical: { ...FRAME.technical, chunks: [chunk] },
+    });
+    expect(parsed.technical.chunks[0]?.parentId).toBe("parent-1");
+    // Additive and optional: the cited-sources layer never carries the id.
+    expect(parsed.sources[0]?.parentId).toBeUndefined();
+    expect(v.safeParse(ChatTraceChunkSchema, { id: "c1", parentId: "" }).success).toBe(false);
+  });
+
   it("accepts a refusal's empty frame (no sources consulted, no machinery to show)", () => {
     const parsed = v.parse(ChatTraceFrameSchema, {
       messageId: "m2",

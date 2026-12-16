@@ -229,6 +229,7 @@ describe("deriveTraceFrame — the technical layer", () => {
       {
         id: "c1",
         source: "Al-Baqarah",
+        parentId: "parent-c1",
         score: 0.03125,
         rankDense: 1,
         rankSparse: 3,
@@ -300,8 +301,8 @@ describe("deriveTraceFrame — the technical layer", () => {
       [chunkRow("c1", "Al-Muwatta"), chunkRow("c7", "QS. 1")],
     );
     expect(frame.technical.chunks).toEqual([
-      { id: "c1", source: "Al-Muwatta", score: 0.5, rankDense: 1 },
-      { id: "c7", source: "QS. 1", origin: "scope_expansion" },
+      { id: "c1", source: "Al-Muwatta", parentId: "parent-c1", score: 0.5, rankDense: 1 },
+      { id: "c7", source: "QS. 1", parentId: "parent-c7", origin: "scope_expansion" },
     ]);
     // The top layer stays plain language: the cited source, no machinery.
     expect(frame.sources).toEqual([]);
@@ -318,8 +319,8 @@ describe("deriveTraceFrame — the technical layer", () => {
       [chunkRow("c1", "Al-Baqarah"), chunkRow("c2", "Al-Muwatta")],
     );
     expect(frame.technical.chunks).toEqual([
-      { id: "c2", source: "Al-Muwatta", score: 0.031, rerankScore: 0.71 },
-      { id: "c1", source: "Al-Baqarah", score: 0.03, rerankScore: 0.08 },
+      { id: "c2", source: "Al-Muwatta", parentId: "parent-c2", score: 0.031, rerankScore: 0.71 },
+      { id: "c1", source: "Al-Baqarah", parentId: "parent-c1", score: 0.03, rerankScore: 0.08 },
     ]);
     // The top layer stays plain language: this derivation is given no cited
     // sources, so it lists nothing with a score or a rerank probability.
@@ -764,14 +765,46 @@ describe("deriveTraceFrame — the parent's AI-written section summary", () => {
       }),
     );
     const rows = await runStoreEffect(store.getDocChildrenByIds([childId]));
-    return { row: rows[0]!, childId };
+    return { row: rows[0]!, childId, parentId, store };
   }
 
   it("carries the parent's stored summary on the technical chunk", async () => {
-    const { row, childId } = await storedChunk({ summary: "Ayat tentang keesaan Allah." });
+    const { row, childId, parentId } = await storedChunk({
+      summary: "Ayat tentang keesaan Allah.",
+    });
     const frame = derive(traceOf([{ id: childId, score: 0.5 }]), [row]);
     expect(frame.technical.chunks[0]?.sectionSummary).toBe("Ayat tentang keesaan Allah.");
+    expect(frame.technical.chunks[0]?.parentId).toBe(parentId);
     expect(() => v.parse(ChatTraceFrameSchema, frame)).not.toThrow();
+  });
+
+  it("carries one parent id across sibling chunks, so the panel shows the summary once per parent", async () => {
+    const { store, parentId, childId } = await storedChunk({
+      summary: "Ayat tentang keesaan Allah.",
+    });
+    const siblingId = await runStoreEffect(
+      store.insertDocChild({
+        parentId,
+        textRaw: "raw-2",
+        textAr: "النص العربي ٢",
+        textId: null,
+        citation: { sourceType: "quran" },
+        embeddingPrimary: null,
+        embeddingFallback: null,
+        ordinal: 1,
+        metadata: { citation: "QS. 2:256" },
+      }),
+    );
+    const rows = await runStoreEffect(store.getDocChildrenByIds([childId, siblingId]));
+    const frame = derive(
+      traceOf([
+        { id: childId, score: 0.5 },
+        { id: siblingId, score: 0.4 },
+      ]),
+      rows,
+    );
+    expect(frame.technical.chunks.map((chunk) => chunk.parentId)).toEqual([parentId, parentId]);
+    expect(v.safeParse(ChatTraceFrameSchema, frame).success).toBe(true);
   });
 
   it("omits the summary when the parent has none or it is blank", async () => {
@@ -795,6 +828,7 @@ describe("deriveTraceFrame — the parent's AI-written section summary", () => {
     const frame = derive(traceOf([{ id: childId }]), [row], sources);
     expect(frame.sources).toHaveLength(1);
     expect(frame.sources[0]).not.toHaveProperty("sectionSummary");
+    expect(frame.sources[0]).not.toHaveProperty("parentId");
     expect(JSON.stringify(frame.sources)).not.toContain("Ayat tentang keesaan Allah.");
     const citations = deriveCitationsFrame({
       trace: traceOf([{ id: childId }]),

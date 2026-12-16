@@ -42,6 +42,28 @@ export function SourceRow({ chunk, index }: { chunk: ChatTraceChunk; index: numb
 }
 
 /**
+ * The rows that render a parent's section summary: the first summary-bearing row
+ * of each parent (keyed by the frame's `parentId`), plus every summary-bearing
+ * row whose parent identity is absent, so a section's summary appears once per
+ * parent rather than repeating on every sibling passage. Returns the chunk ids
+ * of those rows.
+ */
+export function summaryBearingRows(chunks: readonly ChatTraceChunk[]): ReadonlySet<string> {
+  const shownParents = new Set<string>();
+  const rows = new Set<string>();
+  for (const chunk of chunks) {
+    if (chunk.sectionSummary === undefined) continue;
+    if (chunk.parentId === undefined) {
+      rows.add(chunk.id);
+    } else if (!shownParents.has(chunk.parentId)) {
+      shownParents.add(chunk.parentId);
+      rows.add(chunk.id);
+    }
+  }
+  return rows;
+}
+
+/**
  * One technical-layer passage: display title (or id), its scores, its parent's
  * AI-written section summary labelled as orientation when the frame carries one,
  * and the anchor for an "irrelevant passage" report — the consulted set is what
@@ -55,6 +77,7 @@ export function ChunkRow({
   messageId,
   persisted,
   feedback = true,
+  showSummary = true,
 }: {
   chunk: ChatTraceChunk;
   locale: Locale;
@@ -62,6 +85,9 @@ export function ChunkRow({
   messageId: string;
   persisted: boolean;
   feedback?: boolean;
+  /** Whether this row renders the parent's section summary; the panel shows the
+   * summary once per parent, on the first of its rows. */
+  showSummary?: boolean;
 }) {
   return (
     <li className="text-sm text-card-foreground">
@@ -93,7 +119,7 @@ export function ChunkRow({
           />
         )}
       </div>
-      {chunk.sectionSummary !== undefined && (
+      {showSummary && chunk.sectionSummary !== undefined && (
         <div data-testid="trace-section-summary" className="mt-1 border-l-2 border-rule pl-2">
           <span
             data-testid="trace-section-summary-label"

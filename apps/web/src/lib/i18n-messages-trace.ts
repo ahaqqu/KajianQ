@@ -31,7 +31,7 @@ export const traceMessages = {
     traceRoutingRelaxedLabel: "Given up",
     traceSubqueriesLabel: "Sub-queries",
     traceChunksLabel: "Retrieved passages",
-    traceSectionSummaryLabel: "Section summary (AI-written)",
+    traceSectionSummaryLabel: "Section summary (AI-written, Indonesian)",
     traceScoreLabel: "fused score",
     traceRerankScoreLabel: "rerank score",
     traceModelsLabel: "Models used",

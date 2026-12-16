@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ChatTraceFrame } from "@app/contracts";
 import { formatMessage, t, useLocale, type Locale, type MessageKey } from "../../lib/i18n";
 import { MonoLabel } from "../ui";
-import { ChunkRow, ReviewerSection, SourceRow, Step } from "./TraceSections";
+import { ChunkRow, ReviewerSection, SourceRow, Step, summaryBearingRows } from "./TraceSections";
 
 /** The role labels the panel localizes; an unknown role (a stage this map does
  * not name yet) renders verbatim rather than disappearing. */
@@ -72,6 +72,7 @@ export function TraceBody({
   const [techOpen, setTechOpen] = useState(false);
   const score = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   const { technical } = trace;
+  const summaryRows = summaryBearingRows(technical.chunks);
 
   return (
     <div
@@ -219,6 +220,7 @@ export function TraceBody({
                         messageId={messageId}
                         persisted={persisted}
                         feedback={feedback}
+                        showSummary={summaryRows.has(chunk.id)}
                       />
                     ))}
                   </ul>

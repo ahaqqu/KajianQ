@@ -118,7 +118,7 @@ The per-answer record of how it was built — router intent and Query category, 
 _Avoid_: log, debug info
 
 **Section summary**:
-The LLM-written overview of a parent document's theme — a surah, a hadith section or a kitab chapter — generated at ingestion and stored on the parent's metadata. It is orientation only: shown in the Trace panel's technical layer labelled as AI-written, never part of the assembled context, never evidence and never read by the answer path (ADR-0075).
+The LLM-written overview of a parent document's theme — a surah, a hadith section or a kitab chapter — generated at ingestion and stored on the parent's metadata. It is orientation only: shown in the Trace panel's technical layer once per parent section, labelled as AI-written, never part of the assembled context, never evidence and never read by the answer path (ADR-0075).
 _Avoid_: chapter context (implies it is evidence), AI answer (it never appears in an answer)
 
 **Admin access log**:
