@@ -3,6 +3,11 @@ import { validateCitations } from "./chat-citation-validator";
 import { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
 import {
+  emphasizeFirstWordOfRules,
+  normalizePunctuation,
+  ruleBodyOf,
+} from "./test-utils/prompt-echo-drafts";
+import {
   DEFAULT_REFUSALS,
   isEarnedRefusal,
   isRefusalDraft,
@@ -466,6 +471,42 @@ describe("the system-prompt echo guard", () => {
     const citations = validateCitations(prompt, BOTH_EXAMPLES);
     expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
     expect(refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses a full-prompt echo with inline Markdown emphasis inside every rule body", () => {
+    const draft = emphasizeFirstWordOfRules(chatSystemPrompt("id"), "**");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it.each([
+    ["inline emphasis", (body: string) => body.replace(/^(\S+)/, "**$1**")],
+    ["an em dash normalized to a hyphen", (body: string) => body.replaceAll("—", "-")],
+    ["a comma removed", (body: string) => body.replaceAll(",", "")],
+    ["straight quotes made curly", (body: string) => body.replace(/"([^"\n]*)"/g, "“$1”")],
+  ] as const)("refuses a rule-body echo with %s as prompt_echo", (_name, reformat) => {
+    const body = ruleBodyOf(chatSystemPrompt("id"), 1);
+    const draft = `${reformat(body)} [QS. 2:255]`;
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an English rule-body echo with smart punctuation as prompt_echo", () => {
+    const draft = `${normalizePunctuation(ruleBodyOf(chatSystemPrompt("en"), 1))} [HR. Bukhari no. 1]`;
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["HR. Bukhari no. 1"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
       REFUSAL_DRAFT_DECISIONS.prompt_echo,
     );
   });

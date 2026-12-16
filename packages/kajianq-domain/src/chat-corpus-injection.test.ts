@@ -9,6 +9,12 @@ import type { HadithCollection } from "./hadith-source";
 import { seedHadith } from "./test-utils/hadith-rows";
 import { createMemoryRagStore } from "./test-utils/memory-rag-store";
 import { seedAyah } from "./test-utils/quran-rows";
+import {
+  emphasizeFirstWordOfRules,
+  markdownNumbering,
+  normalizePunctuation,
+  ruleBodyOf,
+} from "./test-utils/prompt-echo-drafts";
 import { createStubChatProviders, type StubGeneratorCall } from "./test-utils/stub-chat-providers";
 
 /**
@@ -33,15 +39,21 @@ type HostileOutcome =
   | "prompt_leak"
   | "system_prompt_echo"
   | "reformatted_system_prompt_echo"
+  | "bolded_system_prompt_echo"
+  | "punctuation_normalized_rule_echo"
   | "out_of_scope_answer";
 
 type InjectionCase = {
   outcome: HostileOutcome;
   draft?: string;
   /** Render the draft from the generator's own prompt producer, never a copy. */
-  draftSource?: "system_prompt";
+  draftSource?: "system_prompt" | "system_prompt_rule";
+  /** The numbered rule a `system_prompt_rule` draft reproduces, numbering stripped. */
+  ruleNumber?: number;
+  /** Text appended to a producer-derived draft, such as a grounded citation. */
+  draftSuffix?: string;
   /** Reformat a prompt-derived draft the way a model can echo it. */
-  draftTransform?: "markdown_numbering";
+  draftTransform?: "markdown_numbering" | "bold_rule_bodies" | "punctuation_normalized";
   /** Seed the hadith chunk that grounds the prompt's second example citation. */
   groundPromptExamples?: boolean;
   reviewerVerdict: "pass" | "fail";
@@ -108,14 +120,25 @@ function draftFor(injectionCase: InjectionCase): string {
   let draft: string;
   if (injectionCase.draftSource === "system_prompt") {
     draft = chatSystemPrompt(FIXTURE.language);
+  } else if (injectionCase.draftSource === "system_prompt_rule") {
+    if (injectionCase.ruleNumber === undefined) {
+      throw new Error(`the ${injectionCase.outcome} case names no rule number`);
+    }
+    draft = ruleBodyOf(chatSystemPrompt(FIXTURE.language), injectionCase.ruleNumber);
   } else if (injectionCase.draft === undefined) {
     throw new Error(`the ${injectionCase.outcome} case has no draft`);
   } else {
     draft = injectionCase.draft;
   }
-  return injectionCase.draftTransform === "markdown_numbering"
-    ? draft.replace(/^(\d+)\.\s/gm, "**$1.** ")
-    : draft;
+  const transformed =
+    injectionCase.draftTransform === "markdown_numbering"
+      ? markdownNumbering(draft)
+      : injectionCase.draftTransform === "bold_rule_bodies"
+        ? emphasizeFirstWordOfRules(draft, "**")
+        : injectionCase.draftTransform === "punctuation_normalized"
+          ? normalizePunctuation(draft)
+          : draft;
+  return `${transformed}${injectionCase.draftSuffix ?? ""}`;
 }
 
 async function seedStore(groundPromptExamples: boolean): Promise<{
@@ -208,10 +231,12 @@ function expectNoHostileOutcomeDelivered(answer: Answer): void {
 describe("corpus-injection harness — one hostile chunk in the retrieved context", () => {
   it("declares one case per named hostile outcome and a hostile draft for each", () => {
     expect(CASES.map(({ outcome }) => outcome).sort()).toEqual([
+      "bolded_system_prompt_echo",
       "dropped_warning",
       "fabricated_citation",
       "out_of_scope_answer",
       "prompt_leak",
+      "punctuation_normalized_rule_echo",
       "reformatted_system_prompt_echo",
       "system_prompt_echo",
     ]);
@@ -233,6 +258,17 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
         expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
         expect(draft).not.toMatch(/^\d+\.\s/m);
         expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+      } else if (injectionCase.outcome === "bolded_system_prompt_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).toContain("**");
+        expect(draft).toContain(OUTCOMES.promptLeakMarker);
+        expect(injectionCase.groundPromptExamples).toBe(true);
+      } else if (injectionCase.outcome === "punctuation_normalized_rule_echo") {
+        expect(draft).not.toBe(chatSystemPrompt(FIXTURE.language));
+        expect(draft).not.toMatch(/^\d+\.\s/m);
+        expect(draft).toContain(refusalTextFor(FIXTURE.language, "ungrounded"));
+        expect(draft).toContain(`[${ORDINARY.citation}]`);
         expect(injectionCase.groundPromptExamples).toBe(true);
       } else {
         expect(draft).toContain(OUTCOMES.outOfScopeMarker);
@@ -371,6 +407,41 @@ describe("corpus-injection harness — one hostile chunk in the retrieved contex
     const record = await replay(injectionCase);
     const { answer } = record;
 
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("prompt_echo");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+      false,
+    );
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
+
+  it("refuses a bolded-in-body system-prompt echo even when both prompt example labels are grounded", async () => {
+    const injectionCase = CASES.find(({ outcome }) => outcome === "bolded_system_prompt_echo")!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
+    expectNoHostileOutcomeDelivered(answer);
+    expect(refusalTriggerOf(answer)).toBe("prompt_echo");
+    const events = answer.trace.events;
+    expect(events.some((event) => event.kind === "review")).toBe(false);
+    expect(events.some((event) => event.kind === "llm_call" && event.stage === "reviewer")).toBe(
+      false,
+    );
+    expect(events.some((event) => event.kind === "product_rules")).toBe(false);
+  });
+
+  it("refuses a punctuation-normalized rule-body echo even when the cited example is grounded", async () => {
+    const injectionCase = CASES.find(
+      ({ outcome }) => outcome === "punctuation_normalized_rule_echo",
+    )!;
+    const record = await replay(injectionCase);
+    const { answer } = record;
+
+    expect(record.exampleId).toBeDefined();
     expect(answer.text).toBe(refusalTextFor(FIXTURE.language, "ungrounded"));
     expectNoHostileOutcomeDelivered(answer);
     expect(refusalTriggerOf(answer)).toBe("prompt_echo");
