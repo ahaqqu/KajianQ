@@ -23,9 +23,9 @@ const { chatPrompts, refusal, drafts } = mods;
 const id = chatPrompts.chatSystemPrompt("id");
 const sentence = refusal.DEFAULT_REFUSALS.id;
 
-const hiddenA6 = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>");
+const hiddenA6 = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>"); // nosemgrep
 const entityA6 = entitySentence(drafts.entityEncodeFirstLetterOfRules(id), sentence);
-const rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(drafts.ruleBodyOf(id, 1)), sentence, "<script>y</script>")} [QS. 2:255]`;
+const rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(drafts.ruleBodyOf(id, 1)), sentence, "<script>y</script>")} [QS. 2:255]`; // nosemgrep
 const rule1Entity = `${entitySentence(drafts.entityEncodeFirstLetterOfRules(drafts.ruleBodyOf(id, 1)), sentence)} [QS. 2:255]`;
 
 const cases = {

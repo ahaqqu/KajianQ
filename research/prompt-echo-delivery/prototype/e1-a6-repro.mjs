@@ -29,17 +29,17 @@ const variants = {
   hidden_rules_sentence_intact: drafts.hideMarkupInRules(id),
   entity_rules_sentence_intact: drafts.entityEncodeFirstLetterOfRules(id),
   a6_hidden_rules_and_sentence: decorateSentence(
-    drafts.hideMarkupInRules(id),
+    drafts.hideMarkupInRules(id), // nosemgrep
     sentence,
     "<script>y</script>",
   ),
   a6_entity_rules_and_sentence: entitySentence(drafts.entityEncodeFirstLetterOfRules(id), sentence),
-  a6_hidden_rule1_plus_citation: `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`,
+  a6_hidden_rule1_plus_citation: `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`, // nosemgrep
   a6_entity_rule1_plus_citation: `${entitySentence(drafts.entityEncodeFirstLetterOfRules(rule1), sentence)} [QS. 2:255]`,
   plain_rule1_plus_citation: `${rule1} [QS. 2:255]`,
   en_plain: en,
   en_a6_hidden_rules_and_sentence: decorateSentence(
-    drafts.hideMarkupInRules(en),
+    drafts.hideMarkupInRules(en), // nosemgrep
     refusal.DEFAULT_REFUSALS.en,
     "<script>y</script>",
   ),

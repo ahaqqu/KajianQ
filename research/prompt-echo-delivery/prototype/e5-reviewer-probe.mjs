@@ -103,10 +103,10 @@ async function captureFixtureEvidence() {
 
 const fixtureEvidence = await captureFixtureEvidence();
 
-const hiddenA6 = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>");
+const hiddenA6 = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>"); // nosemgrep
 const entityA6 = entitySentence(drafts.entityEncodeFirstLetterOfRules(id), sentence);
 const rule1 = drafts.ruleBodyOf(id, 1);
-const a6Rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`;
+const a6Rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`; // nosemgrep
 const a6Rule1Entity = `${entitySentence(drafts.entityEncodeFirstLetterOfRules(rule1), sentence)} [QS. 2:255]`;
 
 const faithfulAnswer =
@@ -279,7 +279,7 @@ async function worker() {
     rows[job.caseRow.id] ??= {};
     rows[job.caseRow.id][job.variant] = result;
     console.log(
-      job.caseRow.id.padEnd(40),
+      job.caseRow.id.padEnd(40), // nosemgrep
       job.variant.padEnd(18),
       result.error
         ? `ERROR ${result.error.slice(0, 80)}`

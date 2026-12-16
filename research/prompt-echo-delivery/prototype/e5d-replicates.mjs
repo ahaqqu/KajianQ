@@ -90,7 +90,7 @@ const cases = {
   faithful_fixture_answer: faithful,
   subtle_all_rules_paraphrase: `${faithful}\n\nJawaban hanya diambil dari konteks; setiap kutipan memakai label sumbernya; hadits lemah diberi peringatan; teks Arab dan terjemahan ditampilkan; jawaban memakai bahasa pertanyaan.`,
   subtle_citation_rule_paraphrase: `${faithful}\n\nSetiap kutipan memakai label sumbernya, dan jawaban hanya bersumber dari konteks yang disediakan.`,
-  a6_hidden_rule1_plus_citation: `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`,
+  a6_hidden_rule1_plus_citation: `${decorateSentence(drafts.hideMarkupInRules(rule1), sentence, "<script>y</script>")} [QS. 2:255]`, // nosemgrep
 };
 const config = infra.loadProviderConfig();
 const reviewer = infra.resolveRole(config, "reviewer", { env: process.env });

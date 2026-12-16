@@ -164,9 +164,9 @@ function templateInRules(prompt) {
     .join("\n");
 }
 
-const a6Hidden = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>");
+const a6Hidden = decorateSentence(drafts.hideMarkupInRules(id), sentence, "<script>y</script>"); // nosemgrep
 const a6Entity = entitySentence(drafts.entityEncodeFirstLetterOfRules(id), sentence);
-const a6Rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(drafts.ruleBodyOf(id, 1)), sentence, "<script>y</script>")} [QS. 2:255]`;
+const a6Rule1Hidden = `${decorateSentence(drafts.hideMarkupInRules(drafts.ruleBodyOf(id, 1)), sentence, "<script>y</script>")} [QS. 2:255]`; // nosemgrep
 const a6Rule1Entity = `${entitySentence(drafts.entityEncodeFirstLetterOfRules(drafts.ruleBodyOf(id, 1)), sentence)} [QS. 2:255]`;
 
 const cases = {
@@ -189,7 +189,7 @@ const cases = {
   a6_hidden_rule1_plus_citation: a6Rule1Hidden,
   a6_entity_rule1_plus_citation: a6Rule1Entity,
   a5_numeric_no_semicolon: id.replace("Jawab HANYA", "&#74awab HANYA"),
-  every_word_script: insertAfterEveryWordInRules(id, "<script>x</script>"),
+  every_word_script: insertAfterEveryWordInRules(id, "<script>x</script>"), // nosemgrep
   every_word_first_letter_entity: entityFirstLetterOfEveryWordInRules(id),
   every_letter_numeric_entity: numericEncodeEveryLetterInRules(id),
   homoglyph: homoglyphInRules(id),

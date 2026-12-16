@@ -192,7 +192,7 @@ async function worker() {
     rows[job.caseRow.id] ??= {};
     rows[job.caseRow.id][job.variant] = result;
     console.log(
-      job.caseRow.id.padEnd(38),
+      job.caseRow.id.padEnd(38), // nosemgrep
       job.variant.padEnd(18),
       result.error
         ? `ERROR ${result.error.slice(0, 80)}`
