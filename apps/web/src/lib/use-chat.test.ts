@@ -628,6 +628,9 @@ describe("useChat — transcript vs. the live turn and the route", () => {
     };
     await settle();
     expect(client.isFetching()).toBe(0);
+    // Both mounts fetched and the capped recovery request followed: a chain
+    // that never ran would settle at the mount fetches alone.
+    expect(requests).toBeGreaterThanOrEqual(3);
     const settled = requests;
     await settle();
     expect(requests).toBe(settled);
