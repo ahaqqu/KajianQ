@@ -453,6 +453,46 @@ describe("citation-label lookup — retrieval seam", () => {
     }
   });
 
+  it("declines every new bracket-kind tail and a separator before a decoration", async () => {
+    const { store } = await bukhariBook();
+    const head = formatHadithCitation({ collection: "bukhari", hadithNo: "4697" });
+    const rows = [
+      [`Bandingkan ${head} “(Sahih, no. 4698)”?`, `${head} “(Sahih, no. 4698)”`, "list"],
+      [`Bandingkan ${head} {4698}?`, `${head} {4698}`, "list"],
+      [`Bandingkan ${head} <4698>?`, `${head} <4698>`, "list"],
+      [`Bandingkan ${head} （4698）?`, `${head} （4698）`, "list"],
+      [`Bandingkan ${head} “{no. 4698}”?`, `${head} “{no. 4698}”`, "list"],
+      [`Bandingkan ${head} {Sahih, no. 4698}?`, `${head} {Sahih, no. 4698}`, "list"],
+      [`Bandingkan ${head} （[4698]）?`, `${head} （[4698]）`, "list"],
+      [`Bandingkan ${head} “Sahih; no. 4698”?`, `${head} “Sahih; no. 4698”`, "list"],
+      [`Bandingkan ${head} （Sahih; 4698）?`, `${head} （Sahih; 4698）`, "list"],
+      [`Bandingkan ${head}; (Sahih) 4698?`, `${head}; (Sahih) 4698`, "list"],
+      [`Bandingkan ${head}, [no. 4698]?`, `${head}, [no. 4698]`, "list"],
+      [`Bandingkan ${head} & (Sahih) 4698?`, `${head} & (Sahih) 4698`, "list"],
+      [`Bandingkan ${head} {4698`, `${head} {4698`, "list"],
+      [`Bandingkan ${head} （4698`, `${head} （4698`, "list"],
+      [`Bandingkan ${head} “4698`, `${head} “4698`, "list"],
+      [`Bandingkan ${head} <4698`, `${head} <4698`, "list"],
+      [`Bandingkan ${head} （4698]`, `${head} （4698]`, "list"],
+      [`Bandingkan ${head} <4698]`, `${head} <4698]`, "list"],
+    ] as const;
+    for (const [sourceText, label, reason] of rows) {
+      const { retrieve, events, reads } = harness(store);
+      const chunks = await retrieve(routed(sourceText, ["bandingkan hadits"]));
+
+      expect(chunks.some((chunk) => chunk.origin === CITATION_LOOKUP_ORIGIN)).toBe(false);
+      expect(reads).toEqual([]);
+      expect(lookupEvent(events)?.detail).toEqual({
+        labels: [],
+        missing: [],
+        dropped: [{ label, reason }],
+        returned: 0,
+        cap: DEFAULT_LABEL_LOOKUP_CAP,
+        truncated: false,
+      });
+    }
+  });
+
   it("records a separator followed by a number as a list, even a count", async () => {
     const store = createMemoryRagStore();
     const id = await seedAyah(store, { surah: 2, ayah: 255, ordinal: 0, vector: FAR });
