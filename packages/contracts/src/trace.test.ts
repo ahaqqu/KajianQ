@@ -197,6 +197,14 @@ describe("trace contract", () => {
       },
       { stage: "reviewer", kind: "review", detail: { verdict: "faithful" }, at: 6 },
       {
+        // The gate compared a surah-name citation under its numeric corpus label;
+        // the mapping is trace content so the substitution is never silent.
+        stage: "reviewer",
+        kind: "citation_resolution",
+        detail: { resolutions: [{ written: "QS. Al-Baqarah:255", labels: ["QS. 2:255"] }] },
+        at: 6,
+      },
+      {
         // The deterministic product rules ran: the rule ids that changed the
         // delivered text are persisted trace content, kept opaque — a domain pack
         // owns their meaning.
@@ -241,8 +249,8 @@ describe("trace contract", () => {
     const trace = parseTrace({ id: "t", createdAt: 0, events });
     // The kinds are named, not just counted: a count cannot tell "both variants
     // are in the union" from "one replaced the other", and the union is closed at
-    // seventeen, so a variant missing here is a variant the fixture never proved.
-    expect(trace.events).toHaveLength(17);
+    // eighteen, so a variant missing here is a variant the fixture never proved.
+    expect(trace.events).toHaveLength(18);
     expect(trace.events.map((event) => event.kind)).toEqual([
       "intent",
       "subquery",
@@ -257,6 +265,7 @@ describe("trace contract", () => {
       "assembly",
       "llm_call",
       "review",
+      "citation_resolution",
       "product_rules",
       "decision",
       "rerank",

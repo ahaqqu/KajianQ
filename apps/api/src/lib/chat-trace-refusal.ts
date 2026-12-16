@@ -1,9 +1,9 @@
-import type { Trace, TraceEvent } from "@app/contracts";
+import type { ChatTraceCitationResolution, Trace, TraceEvent } from "@app/contracts";
 
 /**
- * The refusal record's reader and its projection into the user-facing frame.
- * Split out of `chat-trace.ts` for the file-size cap; the frame's other layers
- * stay there.
+ * The refusal record's reader and its projection into the user-facing frame,
+ * with the citation-resolution projection beside it. Split out of
+ * `chat-trace.ts` for the file-size cap; the frame's other layers stay there.
  */
 
 /** The trace's `refusal` event, or `undefined` when the run settled on an answer. */
@@ -56,4 +56,26 @@ export function projectRefusal(event: Extract<TraceEvent, { kind: "refusal" }>):
     stage: event.stage,
     ...(trigger !== undefined && trigger !== "" ? { trigger } : {}),
   };
+}
+
+/**
+ * The citation resolutions the deterministic reviewer gate applied, projected
+ * from the persisted `citation_resolution` event: each drafted label beside the
+ * numeric corpus labels the gate compared it as, in the event's order. `undefined`
+ * when the run recorded no resolution, so the frame omits the block rather than
+ * rendering an empty one. The LAST such event is the current record: events are
+ * append-ordered, and a re-entered stage appends rather than replaces.
+ */
+export function projectCitationResolutions(
+  trace: Trace,
+): ChatTraceCitationResolution[] | undefined {
+  const event = trace.events.findLast(
+    (event): event is Extract<TraceEvent, { kind: "citation_resolution" }> =>
+      event.kind === "citation_resolution",
+  );
+  if (event === undefined) return undefined;
+  return event.detail.resolutions.map((resolution) => ({
+    written: resolution.written,
+    labels: [...resolution.labels],
+  }));
 }

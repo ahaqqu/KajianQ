@@ -2,7 +2,14 @@ import { useState } from "react";
 import type { ChatTraceFrame } from "@app/contracts";
 import { formatMessage, t, useLocale, type Locale, type MessageKey } from "../../lib/i18n";
 import { MonoLabel } from "../ui";
-import { ChunkRow, ReviewerSection, SourceRow, Step, summaryBearingRows } from "./TraceSections";
+import {
+  ChunkRow,
+  CitationResolutionSection,
+  ReviewerSection,
+  SourceRow,
+  Step,
+  summaryBearingRows,
+} from "./TraceSections";
 
 /** The role labels the panel localizes; an unknown role (a stage this map does
  * not name yet) renders verbatim rather than disappearing. */
@@ -230,6 +237,14 @@ export function TraceBody({
             {technical.reviewer !== undefined && (
               <Step>
                 <ReviewerSection reviewer={technical.reviewer} locale={locale} score={score} />
+              </Step>
+            )}
+            {technical.citationResolutions !== undefined && (
+              <Step>
+                <CitationResolutionSection
+                  resolutions={technical.citationResolutions}
+                  locale={locale}
+                />
               </Step>
             )}
             {technical.models.length > 0 && (

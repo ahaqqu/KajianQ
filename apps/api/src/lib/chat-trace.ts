@@ -8,13 +8,15 @@ import {
 import type { DocChildById, RagStore } from "@app/infra";
 import { CITATION_SUPPORT_PURPOSE, type StoreBridge } from "@app/kajianq-domain";
 import { traceModelsOf } from "./chat-trace-models";
-import { projectRefusal, refusalEventOf } from "./chat-trace-refusal";
+import { projectCitationResolutions, projectRefusal, refusalEventOf } from "./chat-trace-refusal";
 export {
   citationEvidenceFor,
+  citedPassagesOf,
   citedSourcesOf,
   narratorFetcher,
   narratorNamesOrEmpty,
   recordedEvidence,
+  type CitedPassage,
   type CitedRow,
   type CitationEvidence,
   type NarratorNames,
@@ -41,29 +43,6 @@ export {
 
 /** Display-data fetcher over the store seam (the bridge stays at the edge). */
 export type CitationChunkSource = (ids: readonly string[]) => Promise<readonly DocChildById[]>;
-
-/** One cited source's display passage: the chunk's canonical text and, when it has
- * one, its translation layer. The key is the chunk id the frame's source list names,
- * so a reviewer reading offline can join label and text without a store. */
-export type CitedPassage = { arabic: string; translation?: string };
-
-/** The cited sources' passages, keyed by chunk id. Only cited sources are carried,
- * so the map and the frame's source list always describe one set. */
-export function citedPassagesOf(
-  sources: readonly ChatTraceChunk[],
-  chunksById: ReadonlyMap<string, DocChildById>,
-): Record<string, CitedPassage> {
-  const passages: Record<string, CitedPassage> = {};
-  for (const source of sources) {
-    const chunk = chunksById.get(source.id);
-    if (chunk === undefined) continue;
-    passages[source.id] = {
-      arabic: chunk.textAr,
-      ...(chunk.textId !== null && chunk.textId !== "" ? { translation: chunk.textId } : {}),
-    };
-  }
-  return passages;
-}
 
 export type Warn = (msg: string, fields?: Record<string, string | number | boolean | null>) => void;
 
@@ -98,7 +77,12 @@ export function traceChunkIds(trace: Trace): string[] {
  * citations flag and the route's chunking branch. The reader lives in
  * `chat-trace-refusal.ts` with the projection it serves.
  */
-export { projectRefusal, refusalEventOf, traceRefused } from "./chat-trace-refusal";
+export {
+  projectCitationResolutions,
+  projectRefusal,
+  refusalEventOf,
+  traceRefused,
+} from "./chat-trace-refusal";
 
 /** The chunk's display title, when the store row resolves with a non-empty one. */
 function sourceTitleOf(row: DocChildById | undefined): string | undefined {
@@ -220,6 +204,9 @@ export function deriveTraceFrame(input: {
   // threshold. Absent when the run never reached the pre-gate (a refusal, a
   // validator failure, an unwired decider) — absence is never "cleared".
   const reviewerEvent = trace.events.findLast(isReviewerDecision);
+  // The named-surah citation resolutions the deterministic gate applied, read
+  // from the reviewer stage's persisted record; absent when it applied none.
+  const citationResolutions = projectCitationResolutions(trace);
   // The refusal the run settled on, when it recorded one — the reason a reader
   // is looking at product copy or a declined draft instead of an answer. The
   // block's presence is the signal: it is omitted on a real answer, never
@@ -266,6 +253,7 @@ export function deriveTraceFrame(input: {
             },
           }
         : {}),
+      ...(citationResolutions !== undefined ? { citationResolutions } : {}),
       ...(refusalEvent !== undefined ? { refusal: projectRefusal(refusalEvent) } : {}),
     },
   };

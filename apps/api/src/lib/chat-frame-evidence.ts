@@ -162,6 +162,29 @@ export type CitedRow = {
   end: number;
 };
 
+/** One cited source's display passage: the chunk's canonical text and, when it has
+ * one, its translation layer. The key is the chunk id the frame's source list names,
+ * so a reviewer reading offline can join label and text without a store. */
+export type CitedPassage = { arabic: string; translation?: string };
+
+/** The cited sources' passages, keyed by chunk id. Only cited sources are carried,
+ * so the map and the frame's source list always describe one set. */
+export function citedPassagesOf(
+  sources: readonly ChatTraceChunk[],
+  chunksById: ReadonlyMap<string, DocChildById>,
+): Record<string, CitedPassage> {
+  const passages: Record<string, CitedPassage> = {};
+  for (const source of sources) {
+    const chunk = chunksById.get(source.id);
+    if (chunk === undefined) continue;
+    passages[source.id] = {
+      arabic: chunk.textAr,
+      ...(chunk.textId !== null && chunk.textId !== "" ? { translation: chunk.textId } : {}),
+    };
+  }
+  return passages;
+}
+
 /**
  * The answer's cited-and-grounded spans, each with the chunk that grounds it:
  * the citation sheet's rows and, one per chunk, the Trace panel's cited sources.

@@ -283,7 +283,8 @@ export const CITATION_GRAMMARS: readonly CitationGrammar[] = [
     // count (`chat-citation-range`) — and the second member reuses the head's
     // surah, the grammar's address being `surah:ayah`, so the tail numbers are
     // verses of the SAME surah (a named surah included:
-    // `QS. Al-Baqarah:255—256`, which is unverifiable and refuses anyway).
+    // `QS. Al-Baqarah:255—256`, whose addresses the gate resolves to the
+    // numeric label before the retrieved check).
     addressesOf: (match) => quranRangeAddresses(match[1], match[2]),
   },
   // Hadith — declared above with its address and collection slot.

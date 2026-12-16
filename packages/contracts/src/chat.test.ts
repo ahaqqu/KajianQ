@@ -857,6 +857,52 @@ describe("ChatTraceFrameSchema", () => {
     });
   });
 
+  /**
+   * The citation-resolution block carries the named-surah mapping the
+   * deterministic gate applied: the label the draft wrote beside the numeric
+   * labels it was compared as. Its presence is the signal — a frame whose gate
+   * applied no mapping carries none — and an empty list or empty label is not a
+   * resolution.
+   */
+  describe("the citation-resolution block", () => {
+    const withResolutions = (value: unknown) => ({
+      ...FRAME,
+      technical: { ...FRAME.technical, citationResolutions: value },
+    });
+
+    it("accepts a named-surah resolution and a range's compared labels", () => {
+      const parsed = v.parse(
+        ChatTraceFrameSchema,
+        withResolutions([
+          { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+          { written: "QS. Al-Baqarah:255-256", labels: ["QS. 2:255", "QS. 2:256"] },
+        ]),
+      );
+      expect(parsed.technical.citationResolutions).toEqual([
+        { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
+        { written: "QS. Al-Baqarah:255-256", labels: ["QS. 2:255", "QS. 2:256"] },
+      ]);
+    });
+
+    it("accepts a frame with no citation resolutions (citations compared as written)", () => {
+      expect(v.parse(ChatTraceFrameSchema, FRAME).technical.citationResolutions).toBeUndefined();
+    });
+
+    it("rejects an empty resolution, an empty label list, or an empty written label", () => {
+      expect(v.safeParse(ChatTraceFrameSchema, withResolutions([])).success).toBe(false);
+      expect(
+        v.safeParse(
+          ChatTraceFrameSchema,
+          withResolutions([{ written: "QS. al-Baqarah:286", labels: [] }]),
+        ).success,
+      ).toBe(false);
+      expect(
+        v.safeParse(ChatTraceFrameSchema, withResolutions([{ written: "", labels: ["QS. 2:286"] }]))
+          .success,
+      ).toBe(false);
+    });
+  });
+
   it("accepts a session message carrying the optional trace frame, and a user turn without one", () => {
     const parsed = v.parse(ChatSessionMessagesSchema, {
       sessionId: "s1",

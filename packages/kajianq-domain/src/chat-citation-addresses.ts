@@ -9,6 +9,8 @@
  * `chat-citation-validator`).
  */
 import { CITATION_GRAMMARS, type CitationGrammar } from "./chat-citation-grammar";
+import { quranHeadOf } from "./chat-citation-range";
+import { surahNumberForName } from "./surah-reference";
 
 function grammarAtStart(
   label: string,
@@ -84,6 +86,29 @@ export function addressesNamedBy(label: string): readonly string[] | null {
 }
 
 /**
+ * The corpus's numeric label for a Quran address whose surah is written by name
+ * (`QS. Al-Baqarah:286` → `QS. 2:286`), or `null` when the address is already
+ * numeric or names a surah the reviewed table does not carry.
+ *
+ * The head's two slots come from `quranHeadOf` in `chat-citation-range` — the
+ * one parser of the Quran head the range bound reads too — so this resolver
+ * adds only the surah-name lookup and carries no second reading of the address
+ * shape. A named spelling addresses the same stored identity as its numeric
+ * label, so it grounds exactly when the numeric label is retrieved. An unknown
+ * name maps to nothing and stays refused — it is never guessed into a surah the
+ * draft did not name. The ayah digits are left exactly as written; an ayah the
+ * corpus does not carry still refuses because no retrieved label matches it.
+ */
+export function resolveNamedSurahAddress(address: string): string | null {
+  const head = quranHeadOf(address);
+  if (head === null) return null;
+  if (/^\p{Nd}+$/u.test(head.surah)) return null;
+  const surah = surahNumberForName(head.surah);
+  if (surah === null) return null;
+  return `QS. ${surah}:${head.ayah}`;
+}
+
+/**
  * One address a printed label contains, and the label text before it.
  *
  * {@link prefix} is the work and author a kitab label carries ahead of the
@@ -143,12 +168,17 @@ export function addressesInsideLabel(label: string): readonly LabelAddress[] {
  *
  * The two are one answer, so a consumer comparing a required citation against
  * an accepted label needs one call and no second notion of what a label names.
- * The citation gate keeps calling {@link addressesNamedBy} for its own decision:
- * a comparison form is not a claim about which address a span may ground, and
- * widening that read would let a printed label's work text decide a span.
+ * A Quran surah spelled by name is compared as its numeric corpus label
+ * ({@link resolveNamedSurahAddress}); an unknown name stays whole and matches
+ * nothing. The citation gate keeps calling {@link addressesNamedBy} for its own
+ * decision: a comparison form is not a claim about which address a span may
+ * ground, and widening that read would let a printed label's work text decide a
+ * span.
  */
 export function addressesNamedByLabel(label: string): readonly string[] | null {
   const named = addressesNamedBy(label);
-  if (named === null || named.length > 0) return named;
-  return addressesInsideLabel(label).map((found) => found.address);
+  if (named === null) return null;
+  const addresses =
+    named.length > 0 ? named : addressesInsideLabel(label).map((found) => found.address);
+  return addresses.map((address) => resolveNamedSurahAddress(address) ?? address);
 }

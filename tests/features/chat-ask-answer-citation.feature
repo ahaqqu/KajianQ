@@ -175,6 +175,15 @@ Feature: Chat — ask, answer, citations, warnings, disclaimer
     And I open the Trace's technical details
     Then I see the section summary labelled as AI-written
 
+  # A surah spelled by name in the answer is compared as the corpus's numeric
+  # label; the Trace's technical layer shows the mapping the gate applied.
+  Scenario: The Trace shows the numeric label a named-surah citation was compared as
+    When I ask a question whose answer cites a surah by name
+    And the answer renders with the named-surah citation chip
+    And I expand the answer's Trace
+    And I open the Trace's technical details
+    Then I see the citation resolution the gate applied
+
   Scenario: The expanded Trace has no serious accessibility violations
     When I open the chat and ask about ayat kursi
     And the answer renders with a citation chip
