@@ -5,11 +5,13 @@ import {
   FEEDBACK_ANCHOR_STRING_MAX_LENGTH,
   FEEDBACK_CARRIER_MAX_LENGTH,
   FeedbackAnchorSchema,
+  FeedbackCategorySchema,
   FeedbackFlagShape,
   FeedbackRequestSchema,
   FeedbackThumbShape,
   type FeedbackRequest,
 } from "./feedback";
+import { AdminFeedbackItemSchema } from "./admin-feedback";
 import { isWithinCodePointCap } from "./code-points";
 import { isStorableText } from "./chat";
 
@@ -42,7 +44,7 @@ describe("FeedbackRequestSchema", () => {
       { type: "citation", category: "wrong_citation", id: "QS. 2:255", carrier: "chunk-1" },
       {
         type: "translation",
-        category: "bad_machine_translation",
+        category: "bad_translation",
         id: "QS. 2:255",
         carrier: "chunk-1",
       },
@@ -115,6 +117,71 @@ describe("FeedbackRequestSchema", () => {
     ).toBe(false);
   });
 
+  it("pairs the bad-translation category with the translation anchor only", () => {
+    expect(
+      v.is(FeedbackAnchorSchema, {
+        type: "translation",
+        category: "bad_translation",
+        id: "QS. 2:255",
+        carrier: "chunk-1",
+      }),
+    ).toBe(true);
+    // The new reason names a translation, never a citation or a grade.
+    for (const type of ["citation", "grade"] as const) {
+      expect(
+        v.is(FeedbackAnchorSchema, {
+          type,
+          category: "bad_translation",
+          id: "QS. 2:255",
+          carrier: "chunk-1",
+        }),
+      ).toBe(false);
+    }
+    // And the translation anchor refuses any other category.
+    expect(
+      v.is(FeedbackAnchorSchema, {
+        type: "translation",
+        category: "wrong_citation",
+        id: "QS. 2:255",
+        carrier: "chunk-1",
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps the retired machine-translation category readable but off the write anchor", () => {
+    // The admin queue parses stored rows through the category picklist and the
+    // item shape; a row stored under the retired category must keep parsing.
+    expect(v.is(FeedbackCategorySchema, "bad_machine_translation")).toBe(true);
+    expect(
+      v.is(AdminFeedbackItemSchema, {
+        id: "fb-1",
+        createdAt: 1_700_000_000_000,
+        status: "pending",
+        rating: "down",
+        category: "bad_machine_translation",
+        anchorType: "translation",
+        anchorId: "QS. 2:255#carrier:chunk-1",
+        freeText: null,
+        reviewedAt: null,
+        reviewReason: null,
+        messageId: "0b8fe2a5-6b1a-4d0e-9a7c-1f2e3d4c5b6a",
+        traceId: "11111111-1111-4111-8111-111111111111",
+        question: "Apa itu ayat kursi?",
+        answer: "Allah Mahahidup [QS. 2:255].",
+      }),
+    ).toBe(true);
+    // No new flag can carry the retired category: its translation anchor is
+    // paired with bad_translation.
+    expect(
+      v.is(FeedbackAnchorSchema, {
+        type: "translation",
+        category: "bad_machine_translation",
+        id: "QS. 2:255",
+        carrier: "chunk-1",
+      }),
+    ).toBe(false);
+  });
+
   it("rejects a category anchored to the wrong element class", () => {
     // "irrelevant_chunk" belongs to chunk anchors only; a grade badge cannot
     // carry it.
@@ -155,7 +222,7 @@ describe("FeedbackRequestSchema", () => {
     // passage the reader reported and is refused at the contract.
     const shapes = [
       { type: "citation", category: "wrong_citation", id: "QS. 2:255" },
-      { type: "translation", category: "bad_machine_translation", id: "QS. 2:255" },
+      { type: "translation", category: "bad_translation", id: "QS. 2:255" },
       { type: "grade", category: "questionable_grade", id: "QS. 2:255" },
       { type: "chain", category: "questionable_grade", id: "QS. 2:255", chainIndex: 0 },
     ] as const;
@@ -202,7 +269,7 @@ describe("FeedbackRequestSchema", () => {
     const variants = [
       { type: "chunk", category: "irrelevant_chunk" },
       { type: "citation", category: "wrong_citation", carrier: carrierAtCeiling },
-      { type: "translation", category: "bad_machine_translation", carrier: carrierAtCeiling },
+      { type: "translation", category: "bad_translation", carrier: carrierAtCeiling },
       { type: "grade", category: "questionable_grade", carrier: carrierAtCeiling },
     ] as const;
     for (const variant of variants) {

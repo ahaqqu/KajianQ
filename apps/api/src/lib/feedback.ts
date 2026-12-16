@@ -96,14 +96,14 @@ export async function deriveFeedbackCitations(input: {
  * answer writes — and the label alone is not either, because one address printed
  * by two works is two carriers.
  *
- * A translation anchor requires the occurrence's passage to carry the
- * machine-provenance flag, not merely a translation layer: every stored
- * translation is human-made unless a producer marks otherwise (ADR-0073), and
- * flagging a human translation as a bad machine translation is a claim the server
- * must not store. A grade anchor is valid only for a passage that renders the
- * flattened grade (no per-chain rows, not unread); a chain anchor must name a row
- * the passage actually rendered, at that position and with that row's own grade
- * and grader.
+ * A translation anchor requires the occurrence's passage to carry a stored
+ * translation — the same `translation` field the citation sheet renders — so a
+ * report always names a rendering the reader was shown. Its category,
+ * `bad_translation`, claims only that the rendering is wrong, never that a
+ * machine made it (every stored translation is human-made, ADR-0073). A grade
+ * anchor is valid only for a passage that renders the flattened grade (no
+ * per-chain rows, not unread); a chain anchor must name a row the passage
+ * actually rendered, at that position and with that row's own grade and grader.
  */
 export function validateFeedbackAnchor(input: {
   anchor: FeedbackAnchor;
@@ -119,7 +119,7 @@ export function validateFeedbackAnchor(input: {
   if (occurrence === undefined) return false;
   const passage = citations.citations.find((candidate) => candidate.carrier === anchor.carrier);
   if (passage === undefined) return false;
-  if (anchor.type === "translation") return passage.machineTranslated;
+  if (anchor.type === "translation") return passage.translation !== undefined;
   if (anchor.type === "chain") {
     const chain = passage.chains?.[anchor.chainIndex];
     return chain !== undefined && chain.grade === anchor.grade && chain.grader === anchor.grader;

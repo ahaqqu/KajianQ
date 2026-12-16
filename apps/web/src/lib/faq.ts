@@ -104,8 +104,8 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
       id: "Bagaimana melaporkan jawaban yang keliru?",
     },
     answer: {
-      en: "Use the feedback controls under the answer: a wrong citation, an irrelevant passage, a bad machine translation, or a questionable grade. Each report is anchored to the trace element you marked — not free text — so it can be checked against the record.",
-      id: "Gunakan kontrol masukan di bawah jawaban: kutipan salah, cuplikan tidak relevan, terjemahan mesin buruk, atau derajat yang diragukan. Setiap laporan tertaut ke elemen jejak yang Anda tandai — bukan teks bebas — sehingga dapat diperiksa terhadap rekamannya.",
+      en: "Use the feedback controls under the answer: a wrong citation, an irrelevant passage, a bad translation, or a questionable grade. Each report is anchored to the trace element you marked — not free text — so it can be checked against the record.",
+      id: "Gunakan kontrol masukan di bawah jawaban: kutipan salah, cuplikan tidak relevan, terjemahan buruk, atau derajat yang diragukan. Setiap laporan tertaut ke elemen jejak yang Anda tandai — bukan teks bebas — sehingga dapat diperiksa terhadap rekamannya.",
     },
   },
   {

@@ -29,3 +29,10 @@ Feature: Feedback — anonymous thumbs and trace-anchored flags
     And tapping the chip shows the Arabic original
     And I flag the citation as wrong
     Then the flag carries the citation label, its carrier and the reason category
+
+  Scenario: Flagging a bad translation from the citation sheet anchors the passage
+    When I ask about ayat kursi with feedback capture
+    And the answer renders with a citation chip
+    And tapping the chip shows the Arabic original
+    And I flag the translation as bad
+    Then the flag carries the translation anchor and the bad-translation category

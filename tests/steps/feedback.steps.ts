@@ -112,6 +112,12 @@ When("I flag the citation as wrong", async ({ page }) => {
   await page.getByTestId("flag-citation").click();
 });
 
+When("I flag the translation as bad", async ({ page }) => {
+  const flag = page.getByTestId("flag-translation");
+  await expect(flag).toContainText("Terjemahan buruk");
+  await flag.click();
+});
+
 Then("the thumbs carry my rating and anchor the answer", async () => {
   expect(feedbackBodies).toHaveLength(1);
   const body = feedbackBodies[0] ?? {};
@@ -151,4 +157,18 @@ Then("the flag carries the citation label, its carrier and the reason category",
     id: "QS. 2:255",
     carrier: "chunk-1",
   });
+});
+
+Then("the flag carries the translation anchor and the bad-translation category", async () => {
+  expect(feedbackBodies).toHaveLength(1);
+  const anchor = (feedbackBodies[0] ?? {})["anchor"] as Record<string, unknown>;
+  // The fixture's translation is human-made (machineTranslated false), and the
+  // report still anchors to the row the sheet showed under the translation flag.
+  expect(anchor).toEqual({
+    type: "translation",
+    category: "bad_translation",
+    id: "QS. 2:255",
+    carrier: "chunk-1",
+  });
+  expect(feedbackBodies[0]?.["messageId"]).toBe(STREAM_MESSAGE_ID);
 });
