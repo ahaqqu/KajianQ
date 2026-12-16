@@ -1,0 +1,1258 @@
+{
+  "at": "2026-12-16T11:57:24.895Z",
+  "fixture": "/home/ahaqqu/Projects/KajianQ/.worktrees/research-ac3-ablation/packages/kajianq-domain/fixtures/golden-set-v0.json",
+  "questionId": "gs-v0-021",
+  "runtime": {
+    "routerModel": "glm-5.3-flash",
+    "embedderModel": "gemini-embedding-001",
+    "deciderModel": "clef:27b",
+    "benchAdoption": "provisional",
+    "roleAssignment": "catalog defaults (model_role_assignments read as empty)",
+    "retrievalKnobs": {},
+    "keyAlias": true
+  },
+  "results": [
+    {
+      "arm": "A",
+      "experiment": "E0",
+      "ok": true,
+      "error": null,
+      "costMicroUsd": 2367,
+      "costCalls": 2,
+      "route": {
+        "intent": "baseline",
+        "attributes": {
+          "baseline": true
+        },
+        "subqueries": [
+          {
+            "text": "Apa isi hadits pada HR. Bukhari no. 191?"
+          }
+        ],
+        "sources": [],
+        "filters": {}
+      },
+      "retrieval": {
+        "chunkCount": 21,
+        "originCounts": {
+          "caller_priority": 3,
+          "fused": 17,
+          "citation_lookup": 1
+        }
+      },
+      "metrics": {
+        "sourceTypeRecall": 1,
+        "citationAddressRecall": 1,
+        "required": [
+          {
+            "label": "HR. Bukhari no. 191",
+            "present": true
+          }
+        ],
+        "chunks": [
+          {
+            "id": "0a2201c1-8cdb-4609-9fcc-54d94da9296a",
+            "citation": "HR. Tirmidhi no. 3340 (Sahih)",
+            "sourceType": "hadith",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.020491803278688523,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6110af42-1fe6-409a-853a-0427bde0a572",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 380, Bab بقية حديث عدى بن حاتم رضي الله عنه",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.018032786885245903,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "5d2b2322-17f3-4b6d-bf34-2742de9a5038",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 321, Bab حديث خريم بن فاتك رضي الله تعالى عنه",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 2,
+            "score": 0.017741935483870968,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "85210b5f-f0e6-4c0f-9169-c3bee56ecdb6",
+            "citation": "HR. Bukhari no. 6573",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.019230769230769232,
+            "rerankScore": 0.1657,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b61f80d6-7e99-48fd-ae37-35fd7446e04d",
+            "citation": "HR. Muslim no. 904",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.0982,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6e3f7d13-583e-4dcc-a83d-a2eea73f4ff9",
+            "citation": "HR. Muslim no. 1199",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.018656716417910446,
+            "rerankScore": 0.0776,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c3a24472-f14e-460e-ab9d-449a6921ec02",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 3, Hal. 387",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.016417910447761197,
+            "rerankScore": 0.0675,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "ac4a6bf9-f127-4acb-be6b-f792d60e7e0f",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 353, Bab بقية حديث عبد الله بن أبي أوفى عن النبي صلى الله عليه وسلم",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.01746031746031746,
+            "rerankScore": 0.0605,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d008cc0a-05c0-4c4d-a6bc-1dc72bf2c11c",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 358, Bab ومن حديث جرير بن عبد الله عن النبي صلى الله عليه وسلم",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.0171875,
+            "rerankScore": 0.0595,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "db4c0da7-4f2b-4145-b717-36f3811705b4",
+            "citation": "HR. Tirmidhi no. 2863 (Hasan)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.018548387096774192,
+            "rerankScore": 0.0577,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "07c8d34f-e955-47b4-90d7-01a1b1124965",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 358, Bab ومن حديث جرير بن عبد الله عن النبي صلى الله عليه وسلم",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.016923076923076926,
+            "rerankScore": 0.0542,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6f5fc363-0530-4668-8bd7-494afd03ce9e",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 3, Hal. 94",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.016666666666666666,
+            "rerankScore": 0.0534,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b981c248-f250-4e34-9b42-35485d013233",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 348, Bab حديث أبي ليلى بن عبد الرحمن بن أبي ليلى رضي الله تعالى عنه",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.016176470588235296,
+            "rerankScore": 0.0501,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b44e8a82-8e7d-4493-843b-048d10eda209",
+            "citation": "HR. Abu Dawud no. 35 (Dhaif)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.015873015873015872,
+            "rerankScore": 0.0442,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0e6ffafc-fbda-4e15-bc75-eefceb4ef993",
+            "citation": "HR. Abu Dawud no. 3089 (Dhaif)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.014492753623188406,
+            "rerankScore": 0.0422,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "a9de8b9a-0ad1-4a9c-bfcf-5d07969f0cf2",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 4, Hal. 353, Bab بقية حديث عبد الله بن أبي أوفى عن النبي صلى الله عليه وسلم",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01594202898550725,
+            "rerankScore": 0.0416,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "30ae4d78-6df9-4abb-8fcb-e4c714e112e4",
+            "citation": "HR. Abu Dawud no. 2174 (Dhaif)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.015625,
+            "rerankScore": 0.039,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "53ec6eb4-f09d-49b5-a602-49e828f951eb",
+            "citation": "Musnad Ahmad, Imam Ahmad bin Hanbal, Jilid 1, Hal. 220",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.015714285714285715,
+            "rerankScore": 0.0361,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "44e3f1f7-d913-460f-a57e-800f5b1754a9",
+            "citation": "HR. Ibn Majah no. 1025 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01838235294117647,
+            "rerankScore": 0.0277,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0277eff5-d1df-4988-b20b-431d7717059f",
+            "citation": "HR. Nasai no. 5630 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.0248,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "5eb344e9-78a3-4b5a-a461-dbcc934f5dba",
+            "citation": "HR. Bukhari no. 191",
+            "sourceType": "hadith",
+            "origin": "citation_lookup",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": ["HR. Bukhari no. 191"]
+          }
+        ]
+      },
+      "rerank": {
+        "purpose": "rerank",
+        "applied": null,
+        "reason": null,
+        "candidateCount": 17,
+        "items": [
+          {
+            "index": 0,
+            "key": "redacted",
+            "fusedScore": 0.019230769230769232,
+            "rerankScore": 0.1657,
+            "rankAfter": 0
+          },
+          {
+            "index": 1,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.0982,
+            "rankAfter": 1
+          },
+          {
+            "index": 2,
+            "key": "redacted",
+            "fusedScore": 0.018656716417910446,
+            "rerankScore": 0.0776,
+            "rankAfter": 2
+          },
+          {
+            "index": 3,
+            "key": "redacted",
+            "fusedScore": 0.018548387096774192,
+            "rerankScore": 0.0577,
+            "rankAfter": 6
+          },
+          {
+            "index": 4,
+            "key": "redacted",
+            "fusedScore": 0.01838235294117647,
+            "rerankScore": 0.0277,
+            "rankAfter": 15
+          },
+          {
+            "index": 5,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.0248,
+            "rankAfter": 16
+          },
+          {
+            "index": 6,
+            "key": "redacted",
+            "fusedScore": 0.01746031746031746,
+            "rerankScore": 0.0605,
+            "rankAfter": 4
+          },
+          {
+            "index": 7,
+            "key": "redacted",
+            "fusedScore": 0.0171875,
+            "rerankScore": 0.0595,
+            "rankAfter": 5
+          },
+          {
+            "index": 8,
+            "key": "redacted",
+            "fusedScore": 0.016923076923076926,
+            "rerankScore": 0.0542,
+            "rankAfter": 7
+          },
+          {
+            "index": 9,
+            "key": "redacted",
+            "fusedScore": 0.016666666666666666,
+            "rerankScore": 0.0534,
+            "rankAfter": 8
+          },
+          {
+            "index": 10,
+            "key": "redacted",
+            "fusedScore": 0.016417910447761197,
+            "rerankScore": 0.0675,
+            "rankAfter": 3
+          },
+          {
+            "index": 11,
+            "key": "redacted",
+            "fusedScore": 0.016176470588235296,
+            "rerankScore": 0.0501,
+            "rankAfter": 9
+          },
+          {
+            "index": 12,
+            "key": "redacted",
+            "fusedScore": 0.01594202898550725,
+            "rerankScore": 0.0416,
+            "rankAfter": 12
+          },
+          {
+            "index": 13,
+            "key": "redacted",
+            "fusedScore": 0.015873015873015872,
+            "rerankScore": 0.0442,
+            "rankAfter": 10
+          },
+          {
+            "index": 14,
+            "key": "redacted",
+            "fusedScore": 0.015714285714285715,
+            "rerankScore": 0.0361,
+            "rankAfter": 14
+          },
+          {
+            "index": 15,
+            "key": "redacted",
+            "fusedScore": 0.015625,
+            "rerankScore": 0.039,
+            "rankAfter": 13
+          },
+          {
+            "index": 16,
+            "key": "redacted",
+            "fusedScore": 0.014492753623188406,
+            "rerankScore": 0.0422,
+            "rankAfter": 11
+          }
+        ]
+      },
+      "eventCounts": {
+        "router:intent": 1,
+        "router:subquery": 1,
+        "retriever:llm_call": 2,
+        "retriever:search_hits": 2,
+        "retriever:citation_lookup": 1,
+        "retriever:chain_evidence": 1,
+        "retriever:caller_priority": 1,
+        "retriever:rerank": 1,
+        "retriever:retrieval": 1,
+        "assembler:assembly": 1
+      },
+      "knownBad": {
+        "negativeAddress": 0,
+        "negativeSource": 0
+      }
+    },
+    {
+      "arm": "B",
+      "experiment": "E0",
+      "ok": true,
+      "error": null,
+      "costMicroUsd": 3660,
+      "costCalls": 3,
+      "route": {
+        "intent": "factual",
+        "attributes": {
+          "category": "hadith",
+          "textLayer": "matn",
+          "grade": ["sahih"],
+          "chainGrade": ["sahih"],
+          "sourceType": ["hadith"]
+        },
+        "subqueries": [
+          {
+            "text": "Apa isi hadits pada HR. Bukhari no. 191?",
+            "role": "factual",
+            "origin": "rule"
+          },
+          {
+            "text": "isi matn lengkap hadits Sahih al-Bukhari nomor 191 beserta teks Arab dan terjemah",
+            "role": "factual",
+            "origin": "model"
+          },
+          {
+            "text": "letak nomor 191 dalam Sahih al-Bukhari: kitab dan bab apa",
+            "role": "factual",
+            "origin": "model"
+          },
+          {
+            "text": "sanad periwayatan hadits Bukhari no. 191 dari Imam al-Bukhari hingga teks",
+            "role": "sanad",
+            "origin": "model"
+          }
+        ],
+        "sources": ["hadith"],
+        "filters": {
+          "sourceType": ["hadith"],
+          "grade": ["sahih"],
+          "chainGrade": ["sahih"]
+        }
+      },
+      "retrieval": {
+        "chunkCount": 46,
+        "originCounts": {
+          "caller_priority": 3,
+          "fused": 42,
+          "citation_lookup": 1
+        }
+      },
+      "metrics": {
+        "sourceTypeRecall": 1,
+        "citationAddressRecall": 1,
+        "required": [
+          {
+            "label": "HR. Bukhari no. 191",
+            "present": true
+          }
+        ],
+        "chunks": [
+          {
+            "id": "35911a80-f43a-4ebc-a1ed-775272cb6dd9",
+            "citation": "HR. Bukhari no. 921",
+            "sourceType": "hadith",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.08131667967733541,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d5a7779a-bd6d-4ef1-9da8-9d10690da0b8",
+            "citation": "HR. Muslim no. 1131",
+            "sourceType": "hadith",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.039148519696598966,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0a2201c1-8cdb-4609-9fcc-54d94da9296a",
+            "citation": "HR. Tirmidhi no. 3340 (Sahih)",
+            "sourceType": "hadith",
+            "origin": "caller_priority",
+            "rankDense": 2,
+            "score": 0.07851054706307173,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b61f80d6-7e99-48fd-ae37-35fd7446e04d",
+            "citation": "HR. Muslim no. 904",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.07821006629384096,
+            "rerankScore": 0.1111,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c19e7f91-fec3-483d-8101-3f4de56bea1a",
+            "citation": "HR. Muslim no. 5418",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.07876457939461971,
+            "rerankScore": 0.0366,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c6330be5-87f6-4eed-8a40-3c67b41ea01e",
+            "citation": "HR. Abu Dawud no. 1825 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.055437688909555916,
+            "rerankScore": 0.0309,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "2eafcb7f-3728-497e-867b-a0a4a81d0e38",
+            "citation": "HR. Bukhari no. 2077",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.01953125,
+            "rerankScore": 0.029,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "85210b5f-f0e6-4c0f-9169-c3bee56ecdb6",
+            "citation": "HR. Bukhari no. 6573",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.03876201923076923,
+            "rerankScore": 0.0285,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d7abe655-5a5d-48ed-9fb9-2006546fab81",
+            "citation": "HR. Muslim no. 7091",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.01984126984126984,
+            "rerankScore": 0.0285,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fdf9539e-73a0-4eb5-b644-cbb9a6ec5c08",
+            "citation": "HR. Muslim no. 3784",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.04033307311995836,
+            "rerankScore": 0.0281,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e2c14971-275e-4040-9df7-89f91f4d6ac8",
+            "citation": "HR. Muslim no. 2367",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.03817016317016317,
+            "rerankScore": 0.0272,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "8411307a-d82b-40d4-a2e2-248829e094ea",
+            "citation": "HR. Nasai no. 2096 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.019230769230769232,
+            "rerankScore": 0.0272,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "490cb9d4-82fb-401e-a66d-883a06004e64",
+            "citation": "HR. Abu Dawud no. 4858 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.06016385048643113,
+            "rerankScore": 0.0268,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0ca69e1a-8ca3-4d82-b38b-8d069ab16983",
+            "citation": "HR. Malik no. 1800 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.037388392857142856,
+            "rerankScore": 0.0268,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fe625e76-6303-43c3-8caa-f3a05ea95c15",
+            "citation": "HR. Muslim no. 435",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.03878066378066378,
+            "rerankScore": 0.0264,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "63d077b4-dd7d-4f99-bd4c-d1ef4f237851",
+            "citation": "HR. Muslim no. 468",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.037913602941176475,
+            "rerankScore": 0.0256,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6c9b2e25-bc56-417d-8690-7d56b8c09140",
+            "citation": "HR. Bukhari no. 2449",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.0244,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9c734be5-23fc-4f09-bf2e-6c395bf33b17",
+            "citation": "HR. Muslim no. 2032",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.0244,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9e5f3517-0e66-4136-a589-6c597fda12ca",
+            "citation": "HR. Muslim no. 596",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.058715426061134834,
+            "rerankScore": 0.024,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "95f45adf-6407-41a4-8553-bdfab6ba2a14",
+            "citation": "HR. Muslim no. 2864",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.0365138592750533,
+            "rerankScore": 0.024,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "93df07c9-4b04-46e1-82a3-d777e5c1397a",
+            "citation": "HR. Nasai no. 2554 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.03649829497016198,
+            "rerankScore": 0.0237,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "905c2825-7c8c-4b10-bf7d-ca3a7aa52013",
+            "citation": "HR. Bukhari no. 1866",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.03597308488612837,
+            "rerankScore": 0.0237,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fc01732f-dfa3-4061-a596-09f140f6437f",
+            "citation": "HR. Muslim no. 1149",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01838235294117647,
+            "rerankScore": 0.0233,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b5ae7075-fd0d-4998-8fcf-43ef4e7280c6",
+            "citation": "HR. Muslim no. 202",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.03817016317016317,
+            "rerankScore": 0.0229,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9f98afc7-78a1-4134-9e43-e9d627df5d0b",
+            "citation": "HR. Muslim no. 7119",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.07974562578814627,
+            "rerankScore": 0.0226,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "a94b780b-9317-4e14-a7a0-208381b81798",
+            "citation": "HR. Malik no. 377 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.01984126984126984,
+            "rerankScore": 0.0226,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "45d9afc4-38eb-4c98-8554-078371974457",
+            "citation": "HR. Muslim no. 4376",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.036239495798319324,
+            "rerankScore": 0.0219,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "40565583-22af-4094-b64c-91be483834b3",
+            "citation": "HR. Muslim no. 4849",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.018656716417910446,
+            "rerankScore": 0.0212,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "2ab4a20a-88c4-496e-8f28-df9319493e73",
+            "citation": "HR. Muslim no. 7118",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.01953125,
+            "rerankScore": 0.0199,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "8b8855cb-9cd0-403f-8981-2eccbf2120dd",
+            "citation": "HR. Muslim no. 368",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.05804877597126032,
+            "rerankScore": 0.0193,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6e3f7d13-583e-4dcc-a83d-a2eea73f4ff9",
+            "citation": "HR. Muslim no. 1199",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01838235294117647,
+            "rerankScore": 0.0193,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d759c003-e7ab-4041-94f6-da061220ce99",
+            "citation": "HR. Muslim no. 3195",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.019,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "abb7f88e-ca44-4f8d-be1a-1aba8a64219f",
+            "citation": "HR. Bukhari no. 1801",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.018656716417910446,
+            "rerankScore": 0.0187,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "582b4c1b-4e52-4f55-b3ac-5b57c3db5149",
+            "citation": "HR. Muslim no. 4033",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.018656716417910446,
+            "rerankScore": 0.0173,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "bb8e6678-5b6e-44e2-adf7-98b8088cc54a",
+            "citation": "HR. Muslim no. 5721",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.0173,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f99173ef-fd31-4863-a6c8-a6b1cc794f09",
+            "citation": "HR. Muslim no. 3982",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.0163,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "1add740f-0fb4-4689-900b-8a9dd6a3490b",
+            "citation": "HR. Muslim no. 2229",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.0153,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e90ab067-51f3-451e-be62-2da7c0bf605b",
+            "citation": "HR. Muslim no. 3582",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.015,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "060b49d2-75ac-4110-b57d-c0628adcb644",
+            "citation": "HR. Muslim no. 1166",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.0148,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "2e16ae92-1c43-4f16-b110-f171cbdcc228",
+            "citation": "HR. Nasai no. 1626 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.0144,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d79a9ff1-72df-4857-80b0-6ada2afab9bd",
+            "citation": "HR. Muslim no. 563",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.0144,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0ef5a0ad-e0d7-41ba-9400-5e72636ace35",
+            "citation": "HR. Muslim no. 3863",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.0139,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "4021274b-3ee1-403b-87df-b1106829f8c3",
+            "citation": "HR. Bukhari no. 7437",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.0133,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0c032569-239c-4ce7-9b3f-8705cd81d4fa",
+            "citation": "HR. Muslim no. 980",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01838235294117647,
+            "rerankScore": 0.0123,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "483cc479-453a-4599-b6ad-b68a36e6d4b3",
+            "citation": "HR. Bukhari no. 1478",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.008,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "5eb344e9-78a3-4b5a-a461-dbcc934f5dba",
+            "citation": "HR. Bukhari no. 191",
+            "sourceType": "hadith",
+            "origin": "citation_lookup",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": ["HR. Bukhari no. 191"]
+          }
+        ]
+      },
+      "rerank": {
+        "purpose": "rerank",
+        "applied": null,
+        "reason": null,
+        "candidateCount": 42,
+        "items": [
+          {
+            "index": 0,
+            "key": "redacted",
+            "fusedScore": 0.07974562578814627,
+            "rerankScore": 0.0226,
+            "rankAfter": 21
+          },
+          {
+            "index": 1,
+            "key": "redacted",
+            "fusedScore": 0.07876457939461971,
+            "rerankScore": 0.0366,
+            "rankAfter": 1
+          },
+          {
+            "index": 2,
+            "key": "redacted",
+            "fusedScore": 0.07821006629384096,
+            "rerankScore": 0.1111,
+            "rankAfter": 0
+          },
+          {
+            "index": 3,
+            "key": "redacted",
+            "fusedScore": 0.06016385048643113,
+            "rerankScore": 0.0268,
+            "rankAfter": 9
+          },
+          {
+            "index": 4,
+            "key": "redacted",
+            "fusedScore": 0.058715426061134834,
+            "rerankScore": 0.024,
+            "rankAfter": 15
+          },
+          {
+            "index": 5,
+            "key": "redacted",
+            "fusedScore": 0.05804877597126032,
+            "rerankScore": 0.0193,
+            "rankAfter": 26
+          },
+          {
+            "index": 6,
+            "key": "redacted",
+            "fusedScore": 0.055437688909555916,
+            "rerankScore": 0.0309,
+            "rankAfter": 2
+          },
+          {
+            "index": 7,
+            "key": "redacted",
+            "fusedScore": 0.04033307311995836,
+            "rerankScore": 0.0281,
+            "rankAfter": 6
+          },
+          {
+            "index": 8,
+            "key": "redacted",
+            "fusedScore": 0.03878066378066378,
+            "rerankScore": 0.0264,
+            "rankAfter": 11
+          },
+          {
+            "index": 9,
+            "key": "redacted",
+            "fusedScore": 0.03876201923076923,
+            "rerankScore": 0.0285,
+            "rankAfter": 4
+          },
+          {
+            "index": 10,
+            "key": "redacted",
+            "fusedScore": 0.03817016317016317,
+            "rerankScore": 0.0229,
+            "rankAfter": 20
+          },
+          {
+            "index": 11,
+            "key": "redacted",
+            "fusedScore": 0.03817016317016317,
+            "rerankScore": 0.0272,
+            "rankAfter": 7
+          },
+          {
+            "index": 12,
+            "key": "redacted",
+            "fusedScore": 0.037913602941176475,
+            "rerankScore": 0.0256,
+            "rankAfter": 12
+          },
+          {
+            "index": 13,
+            "key": "redacted",
+            "fusedScore": 0.037388392857142856,
+            "rerankScore": 0.0268,
+            "rankAfter": 10
+          },
+          {
+            "index": 14,
+            "key": "redacted",
+            "fusedScore": 0.0365138592750533,
+            "rerankScore": 0.024,
+            "rankAfter": 16
+          },
+          {
+            "index": 15,
+            "key": "redacted",
+            "fusedScore": 0.03649829497016198,
+            "rerankScore": 0.0237,
+            "rankAfter": 17
+          },
+          {
+            "index": 16,
+            "key": "redacted",
+            "fusedScore": 0.036239495798319324,
+            "rerankScore": 0.0219,
+            "rankAfter": 23
+          },
+          {
+            "index": 17,
+            "key": "redacted",
+            "fusedScore": 0.03597308488612837,
+            "rerankScore": 0.0237,
+            "rankAfter": 18
+          },
+          {
+            "index": 18,
+            "key": "redacted",
+            "fusedScore": 0.01984126984126984,
+            "rerankScore": 0.0226,
+            "rankAfter": 22
+          },
+          {
+            "index": 19,
+            "key": "redacted",
+            "fusedScore": 0.01984126984126984,
+            "rerankScore": 0.0285,
+            "rankAfter": 5
+          },
+          {
+            "index": 20,
+            "key": "redacted",
+            "fusedScore": 0.01953125,
+            "rerankScore": 0.0199,
+            "rankAfter": 25
+          },
+          {
+            "index": 21,
+            "key": "redacted",
+            "fusedScore": 0.01953125,
+            "rerankScore": 0.029,
+            "rankAfter": 3
+          },
+          {
+            "index": 22,
+            "key": "redacted",
+            "fusedScore": 0.019230769230769232,
+            "rerankScore": 0.0272,
+            "rankAfter": 8
+          },
+          {
+            "index": 23,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.0244,
+            "rankAfter": 13
+          },
+          {
+            "index": 24,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.0244,
+            "rankAfter": 14
+          },
+          {
+            "index": 25,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.019,
+            "rankAfter": 28
+          },
+          {
+            "index": 26,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.0163,
+            "rankAfter": 32
+          },
+          {
+            "index": 27,
+            "key": "redacted",
+            "fusedScore": 0.018656716417910446,
+            "rerankScore": 0.0212,
+            "rankAfter": 24
+          },
+          {
+            "index": 28,
+            "key": "redacted",
+            "fusedScore": 0.018656716417910446,
+            "rerankScore": 0.0173,
+            "rankAfter": 30
+          },
+          {
+            "index": 29,
+            "key": "redacted",
+            "fusedScore": 0.018656716417910446,
+            "rerankScore": 0.0187,
+            "rankAfter": 29
+          },
+          {
+            "index": 30,
+            "key": "redacted",
+            "fusedScore": 0.01838235294117647,
+            "rerankScore": 0.0123,
+            "rankAfter": 40
+          },
+          {
+            "index": 31,
+            "key": "redacted",
+            "fusedScore": 0.01838235294117647,
+            "rerankScore": 0.0193,
+            "rankAfter": 27
+          },
+          {
+            "index": 32,
+            "key": "redacted",
+            "fusedScore": 0.01838235294117647,
+            "rerankScore": 0.0233,
+            "rankAfter": 19
+          },
+          {
+            "index": 33,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.0139,
+            "rankAfter": 38
+          },
+          {
+            "index": 34,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.0153,
+            "rankAfter": 33
+          },
+          {
+            "index": 35,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.0144,
+            "rankAfter": 36
+          },
+          {
+            "index": 36,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.0144,
+            "rankAfter": 37
+          },
+          {
+            "index": 37,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.015,
+            "rankAfter": 34
+          },
+          {
+            "index": 38,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.0148,
+            "rankAfter": 35
+          },
+          {
+            "index": 39,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.0133,
+            "rankAfter": 39
+          },
+          {
+            "index": 40,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.008,
+            "rankAfter": 41
+          },
+          {
+            "index": 41,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.0173,
+            "rankAfter": 31
+          }
+        ]
+      },
+      "eventCounts": {
+        "router:llm_call": 1,
+        "router:source_routing": 1,
+        "router:intent": 1,
+        "router:subquery": 4,
+        "retriever:llm_call": 2,
+        "retriever:filter_relaxed": 2,
+        "retriever:search_hits": 8,
+        "retriever:citation_lookup": 1,
+        "retriever:chain_evidence": 1,
+        "retriever:caller_priority": 1,
+        "retriever:rerank": 1,
+        "retriever:retrieval": 1,
+        "assembler:assembly": 1
+      },
+      "knownBad": {
+        "negativeAddress": 0,
+        "negativeSource": 0
+      }
+    }
+  ],
+  "ledgerTotalMicroUsd": 6027
+}
