@@ -128,6 +128,7 @@ describe("runGoldenSet", () => {
     expect(result.passed).toBe(3);
     expect(result.failed).toBe(0);
     expect(result.skipped).toBe(0);
+    expect(result.asked).toBe(set.questions.length);
     expect(result.runId).toBe("run-1");
     expect(getLabel()).toBe("test-label");
     expect(savedResults).toHaveLength(3);
@@ -559,5 +560,6 @@ describe("runGoldenSet", () => {
     const result = await runGoldenSet(set, deps);
     expect(result.results).toHaveLength(0);
     expect(result.budgetExceeded).toBe(true);
+    expect(result.asked).toBe(set.questions.length);
   });
 });

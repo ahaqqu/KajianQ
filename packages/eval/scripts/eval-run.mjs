@@ -84,7 +84,6 @@ const r = harnessResult;
 const report = await harness.runStore(harness.store.getEvalRun(r.runId));
 printSummary("eval:run", {
   runId: r.runId,
-  questionCount: fixture.questions.length,
   result: r,
   costMicroUsd: report?.costMicroUsd ?? budget.total,
   questions: fixture.questions,
@@ -100,12 +99,10 @@ console.log(refusalDelivery.lines.join("\n"));
 // The shared exit policy: any failed, skipped, or unmeasured question reddens
 // this run, and so does a run-level dimension the run did not carry — so the
 // release gate's green is a script-readable verdict rather than a summary the
-// operator must choose to read. `questionCount` is the fixture count the third
-// clause compares recorded outcomes against — a budget-aborted run records
-// fewer.
+// operator must choose to read. The third clause compares recorded outcomes
+// against the run's own `asked` count — a budget-aborted run records fewer.
 exitWithPolicy("eval:run", {
   runId: r.runId,
-  questionCount: fixture.questions.length,
   result: r,
   missingCoverage: refusalDelivery.missingCoverage,
 });

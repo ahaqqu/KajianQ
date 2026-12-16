@@ -151,7 +151,6 @@ const result = await evalpkg.runGoldenSet(selection.set, {
 // the ledger row is written, and the run's own record would then understate the spend.
 printSummary("eval:smoke", {
   runId: result.runId,
-  questionCount: selection.set.questions.length,
   result,
   costMicroUsd: budget.total,
   questions: fixture.questions,
@@ -176,11 +175,10 @@ console.log(refusalDelivery.lines.join("\n"));
 
 // The shared policy: a skip fails the gate exactly as a failure does, and so does a
 // question the budget cap left unmeasured, and a required run-level dimension the
-// sample did not carry. `questionCount` is the subset actually asked — not the
-// fixture's full count, which would read as truncated.
+// sample did not carry. The run's own `asked` count is the subset actually asked —
+// not the fixture's full count, which would read as truncated.
 exitWithPolicy("eval:smoke", {
   runId: result.runId,
-  questionCount: selection.set.questions.length,
   result,
   missingCoverage: refusalDelivery.missingCoverage,
 });

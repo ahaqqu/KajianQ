@@ -527,7 +527,6 @@ describe("the smoke's coverage wiring", () => {
       .filter((line) => line !== "" && !line.startsWith("//"));
     expect(summaryInputs.map((entry) => entry.split(":")[0].replace(/,$/, ""))).toEqual([
       "runId",
-      "questionCount",
       "result",
       "costMicroUsd",
       "questions",
@@ -535,5 +534,18 @@ describe("the smoke's coverage wiring", () => {
     ]);
     expect(summaryInputs).toContain("reportAddressMisses: true,");
     expect(summaryCall?.[1]).not.toContain("...");
+  });
+
+  it("takes the question count from the run result in both CLIs", () => {
+    // The caller hands the harness its questions; the harness reports the count it
+    // was handed in `asked`, and both commands read that number for the summary
+    // and the verdict. No caller-supplied count may remain to disagree with it.
+    const smoke = readFileSync(
+      resolve(process.cwd(), "packages/eval/scripts/eval-smoke.mjs"),
+      "utf8",
+    );
+    const run = readFileSync(resolve(process.cwd(), "packages/eval/scripts/eval-run.mjs"), "utf8");
+    expect(smoke).not.toContain("questionCount");
+    expect(run).not.toContain("questionCount");
   });
 });
