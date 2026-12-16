@@ -24,7 +24,7 @@ const ANSWER_FIXTURE = [
   'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":40,"end":49}]}\n\n',
   // The route selected quran + hadith and then gave the source dimension up, so
   // its row names the route's SELECTION, not a restriction the search dropped.
-  'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125,"sectionSummary":"Ayat tentang keesaan Allah dan ketuhanan-Nya."}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"skip","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
+  'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125,"sectionSummary":"Ayat tentang keesaan Allah dan ketuhanan-Nya."}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"cleared","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
 
@@ -991,7 +991,7 @@ Then(
     const reviewer = tech.getByTestId("trace-reviewer");
     await expect(reviewer).toContainText("Saringan awal reviewer");
     await expect(reviewer.getByTestId("trace-reviewer-outcome")).toHaveText(
-      "Lolos — reviewer dilewati",
+      "Semua sitasi lolos ambang dukungan",
     );
     await expect(reviewer.getByTestId("trace-reviewer-threshold")).toHaveText("0,5");
     await expect(reviewer.getByTestId("trace-reviewer-item").first()).toContainText("QS. 2:255");

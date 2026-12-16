@@ -65,12 +65,14 @@ export const ChatTraceReviewerItemSchema = v.object({
 export type ChatTraceReviewerItem = v.InferOutput<typeof ChatTraceReviewerItemSchema>;
 
 /**
- * The reviewer pre-gate's verdict (ADR-0042), projected from the persisted
- * `decision` event: `skip` means every citation cleared the threshold and the
- * paid reviewer was skipped; `escalate` defers to it. `threshold` is the
- * support score the outcome was computed against, present only when the event
- * recorded one — a verdict is shown without its number rather than dropped, so
- * an escalation is never hidden. `items` are the per-citation judgements in
+ * The reviewer pre-gate's citation-screen verdict (ADR-0042), projected from
+ * the persisted `decision` event: `cleared` means every citation cleared the
+ * support threshold, `unclear` means the screen could not clear every citation
+ * and `reason` says why. The paid reviewer runs on every screened draft either
+ * way; the verdict is trace content, not a delivery decision. `threshold` is the support
+ * score the outcome was computed against, present only when the event recorded
+ * one — a verdict is shown without its number rather than dropped, so an
+ * unclear result is never hidden. `items` are the per-citation judgements in
  * request order.
  *
  * `reason` carries the event's own value as an opaque string rather than a
@@ -81,7 +83,7 @@ export type ChatTraceReviewerItem = v.InferOutput<typeof ChatTraceReviewerItemSc
  * unjudged still says which citations stopped the screen.
  */
 export const ChatTraceReviewerSchema = v.object({
-  outcome: v.picklist(["skip", "escalate"]),
+  outcome: v.picklist(["cleared", "unclear"]),
   reason: v.optional(v.string()),
   unattested: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
   threshold: v.optional(v.number()),

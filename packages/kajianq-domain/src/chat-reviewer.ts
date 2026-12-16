@@ -8,7 +8,6 @@ import {
   type Reviewer,
   type RunContextService,
 } from "@app/rag-core";
-import { applyProductRules } from "./chat-postprocess";
 // Citation screens and their resolution record arrive behind one import.
 import {
   recordCitationResolutions,
@@ -16,13 +15,14 @@ import {
   validateCitations,
 } from "./chat-reviewer-pregate";
 import {
-  buildReviewMessages,
+  chatSystemPrompts,
   refusalDraftDecision,
   refusalTextFor,
   type KajianQFilters,
   type RefusalTrigger,
   type ReviewerLlmSeam,
 } from "./chat-reviewer-prompt";
+import { runPaidReview, withProductRules } from "./chat-reviewer-verdict";
 
 /**
  * KajianQReviewer — stage 7 (spec §3.3): a cross-vendor LLM reviewer
@@ -38,21 +38,37 @@ import {
  * warning appended to a fabricated answer still ships the fabrication to the
  * user.
  *
- * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, one
- * batched decision call screens every citation before the paid LLM reviewer.
- * All citations cleared → the draft is reviewed-clean and the paid reviewer is
- * skipped; anything else (a low score, an unusable answer, a vendor failure,
- * or a draft with no citation to judge at all) escalates to the full LLM
- * reviewer. The pre-gate can only ever *remove* spend on an answer the cheap
- * judge affirmatively cleared; it never gates quality alone. With no `Decider`
- * wired (no key bound) the paid reviewer runs unconditionally.
+ * **Every delivered draft is reviewed (ADR-0076):** an ordinary answer or a
+ * hybrid refusal carrying the canonical sentence beside answer content is
+ * delivered only after the paid reviewer's affirmative, readable pass. A pure
+ * refusal is the deterministic exception: its shape ships without a reviewer
+ * call, and the deterministic refusal classes ship product copy before any
+ * call. With no reviewer wired or the call skipped, every draft that would
+ * reach the reviewer is refused with the product's own copy, and an unreadable
+ * verdict refuses it too (fail closed). The deterministic instruction-echo
+ * guard runs first and stays a cheap backstop for its own refusals, not the
+ * guarantee.
+ *
+ * **The pre-gate (ADR-0042):** when a decision-model `Decider` is bound, the
+ * citation screen runs on every draft that reaches the paid reviewer — at
+ * most one batched decision call, only when the draft has a judgeable
+ * citation. Its verdict is recorded on the trace — the screen's reading,
+ * `cleared` or `unclear` with the per-item scores — as trace content, never a
+ * delivery decision: the paid reviewer runs on the draft either way. A vendor
+ * failure is classified inside the screen (fail-open) and never throws. With
+ * no `Decider` wired (no key bound) the stage reviews without the screen.
  */
 
 /** The serving name for the reviewer LLM seam (ADR-0043 `personalData` flag). */
 export type ReviewerProvider = ReviewerLlmSeam;
 
 export type KajianQReviewerDeps = {
-  /** Null disables the LLM cross-check (deterministic validator still runs). */
+  /**
+   * Null means no reviewer is wired: the stage still refuses every draft that
+   * would be reviewed with product copy (the deterministic validator, the
+   * refusal classification and the pure-refusal shape run first). Production
+   * wiring requires a reviewer.
+   */
   provider: ReviewerProvider | null;
   /**
    * The decision-model pre-gate (ADR-0042). Null/absent = the decision
@@ -62,7 +78,11 @@ export type KajianQReviewerDeps = {
   decider?: Decider | null;
   /** Per-citation support threshold; product policy default (ADR-0042). */
   pregateThreshold?: number;
-  /** Skip the LLM call (refusal cases, cost-capped runs). */
+  /**
+   * Skip the LLM call (eval refusal cases, test/CLI runs). Every draft that
+   * would be reviewed is then refused with the product's own copy rather than
+   * delivered unreviewed; a pure refusal still ships as written.
+   */
   skipLlm?: boolean;
   /** Refusal text for the active answer language. */
   refusalText?: (reason: "ungrounded" | "reviewer") => string;
@@ -80,12 +100,14 @@ export type KajianQReviewerDeps = {
 };
 
 /**
- * The stage's two seams live beside it, each with its own named test: the
- * prompt half in `chat-reviewer-prompt.ts`, the refusal vocabulary — sentence,
- * predicates, decision table, trigger union — in `chat-refusal.ts`. The
- * vocabulary is re-exported so every existing import surface keeps working and
- * this file holds ONE import statement for its whole seam, being at the
- * agentic 5-import cap.
+ * The stage's seams live beside it, each with its own named test: the prompt
+ * half in `chat-reviewer-prompt.ts`, the paid call, verdict reader and
+ * product-rules helper in `chat-reviewer-verdict.ts`, and the refusal
+ * vocabulary — sentence, predicates, decision table, trigger union — in
+ * `chat-refusal.ts`. The vocabulary is re-exported so every existing import
+ * surface keeps working. The seam is three modules — the citation screen, the
+ * prompt and its refusal vocabulary, the paid-call/verdict helpers — and the
+ * file's five import slots sit at the agentic cap.
  */
 export {
   DEFAULT_REFUSALS,
@@ -94,9 +116,24 @@ export {
   type RefusalTrigger,
 } from "./chat-refusal";
 export { REVIEWER_SYSTEM_PROMPT, buildReviewMessages } from "./chat-reviewer-prompt";
+export { parseReviewerVerdict, type ReviewerVerdict } from "./chat-reviewer-verdict";
 
 export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<KajianQFilters> {
   const refusal = deps.refusalText ?? ((reason) => refusalTextFor("id", reason));
+  const applyRules = (
+    draft: Draft,
+    context: AssembledContext<KajianQFilters>,
+    run: RunContextService,
+    grounded: readonly string[],
+  ): Draft =>
+    withProductRules({
+      draft,
+      context,
+      run,
+      grounded,
+      language: deps.language ?? "id",
+      apply: deps.applyProductRules !== false,
+    });
   return {
     review: (draft: Draft, context: AssembledContext<KajianQFilters>) =>
       toStageError(
@@ -114,41 +151,45 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
           // is structural, not a convention across two call sites. Every row is
           // recorded as a `refusal` event, the trace's record of why the user
           // got a refusal; which shape a sentence-carrying draft has and what
-          // each ships is the table's (skip the paid reviewer, ADR-0009, never
-          // an `Always` rule or the reader's ability to tell a refusal from
-          // prose).
-          const decision = refusalDraftDecision(draft.text, { grounded, ungrounded });
-          if (decision !== null) {
-            run.record({
-              stage: "reviewer",
-              kind: "refusal",
-              detail: { trigger: decision.trigger },
-              reason: decision.reason,
-              at: run.now(),
-            });
-            // Exhaustive on purpose: a new delivery must fail the typecheck here.
-            switch (decision.delivery) {
-              case "rules":
-                return withRules(draft, context, run, grounded);
-              case "draft":
-                return { text: draft.text };
-              case "product_refusal":
-                return { text: refusal("ungrounded") };
-              default:
-                return assertNeverDelivery(decision.delivery);
-            }
+          // each ships is the table's.
+          const decision = refusalDraftDecision(
+            draft.text,
+            { grounded, ungrounded },
+            chatSystemPrompts(),
+          );
+
+          // Rows that need no review: the deterministic gate's own refusal, the
+          // pure refusal (shipped as written), and the instruction-echo and
+          // asserting backstops (product copy). Every other draft — ordinary or
+          // hybrid — runs through the paid reviewer below.
+          if (decision !== null && decision.delivery !== "rules") {
+            recordRefusal(run, decision.trigger, decision.reason);
+            return decision.delivery === "draft"
+              ? { text: draft.text }
+              : { text: refusal("ungrounded") };
           }
 
+          // A reviewed draft never ships without an affirmative, readable pass.
+          // A hybrid names `generator_refusal`/rules only at that delivery, so
+          // the trace still carries one refusal event under the delivery that
+          // happened. No reviewer, or a skipped call, refuses the draft text
+          // with the product's own copy.
           if (deps.provider === null || deps.skipLlm === true) {
-            return withRules(draft, context, run, grounded);
+            recordRefusal(
+              run,
+              "reviewer_fail",
+              decision !== null
+                ? "hybrid refusal requires the paid reviewer; the reviewer was not called"
+                : "draft requires the paid reviewer; the reviewer was not called",
+            );
+            return { text: refusal("ungrounded") };
           }
 
-          // The pre-gate sits between the free deterministic validator and the
-          // paid reviewer: exactly one batched decision call, and only a full
-          // clear skips the reviewer. A vendor failure is classified inside
-          // (fail-open) — it never throws out of here.
+          // The pre-gate is a citation screen, not a delivery decision: its
+          // verdict lands on the trace and the paid reviewer runs regardless. A
+          // vendor failure is classified inside (fail-open) — it never throws.
           if (deps.decider != null) {
-            const pregate = yield* runCitationPregate({
+            yield* runCitationPregate({
               decider: deps.decider,
               draft: draft.text,
               chunks: context.chunks,
@@ -156,142 +197,40 @@ export function createKajianQReviewer(deps: KajianQReviewerDeps): Reviewer<Kajia
               run,
               ...(deps.pregateThreshold !== undefined ? { threshold: deps.pregateThreshold } : {}),
             });
-            if (pregate.kind === "skip") {
-              return withRules(draft, context, run, grounded);
-            }
           }
 
-          const reply = yield* deps.provider
-            .generate({ turns: buildReviewMessages(context, draft.text), personalData: true })
-            .pipe(Effect.mapError((cause: unknown) => ({ cause })));
-          run.record({
-            stage: "reviewer",
-            kind: "llm_call",
-            detail: { purpose: "review" },
-            cost: reply.cost,
-            at: run.now(),
-          });
-          const parsedVerdict = parseReviewerVerdict(reply.text);
-          const verdict = parsedVerdict.verdict;
-          run.record({
-            stage: "reviewer",
-            kind: "review",
-            detail: {
-              // The reviewer's COMPLETE reply, never a truncated prefix: an
-              // operator needs the whole rejection reason to judge whether a
-              // refusal was correct.
-              verdict: reply.text,
-              // The deterministic gate's pass case is provenance too.
-              grounded,
-              // An unreadable verdict is recorded as such — an operator (or
-              // the eval harness) can tell "reviewer passed" from "reviewer
-              // output was unusable" without reading the raw text.
-              ...(parsedVerdict.parseFailed ? { verdictParseFailed: true } : {}),
-            },
-            at: run.now(),
-          });
-          // The paid cross-vendor verdict gates: a `fail` ships the reviewer
-          // refusal copy, not the canonical insufficiency string.
-          if (verdict === "fail") {
-            run.record({
-              stage: "reviewer",
-              kind: "refusal",
-              detail: { trigger: "reviewer_fail" satisfies RefusalTrigger },
-              reason: "reviewer: answer not supported by retrieved evidence",
-              at: run.now(),
-            });
+          const verdict = yield* runPaidReview(deps.provider, context, draft, grounded, run);
+          // Fail closed: a fail or an unreadable verdict refuses the draft text.
+          if (verdict.verdict === "fail" || verdict.parseFailed) {
+            recordRefusal(
+              run,
+              "reviewer_fail",
+              verdict.verdict === "fail"
+                ? "reviewer: answer not supported by retrieved evidence"
+                : "reviewer: the verdict could not be read",
+            );
             return { text: refusal("reviewer") };
           }
-          return withRules(draft, context, run, grounded);
+          // A hybrid records its delivery's trigger only here; an ordinary
+          // draft carries no refusal event.
+          if (decision !== null) recordRefusal(run, decision.trigger, decision.reason);
+          return applyRules(draft, context, run, grounded);
         }),
       ),
   };
-
-  /**
-   * The deterministic product rules (spec §2.2): a passed draft gains the dhaif
-   * warning, the machine-translation label, and the ulama disclaimer when the
-   * model omitted them.
-   *
-   * **This is the ONE place the rules run, and therefore the one place the
-   * trace records that they did (ADR-0007).** Every "rules apply" exit funnels
-   * through here — the hybrid-refusal exit, no-provider/`skipLlm`, the ADR-0042
-   * pre-gate skip, and reviewer-passed — so an exit added later records the
-   * event by construction rather than by remembering to. The pre-gate skip is
-   * why a dedicated event exists instead of a field on `review`: it records no
-   * `review` event at all, so a rule running there would otherwise be
-   * invisible.
-   *
-   * Three shapes do NOT reach here, and none is decorated: a pure refusal (the
-   * rule's evidence is the draft's citations, and a refusal cites nothing, so a
-   * warning on it would be invented), an asserting refusal draft, and the
-   * gate's own ungrounded-citation refusal — the product's own refusal ships
-   * for those. A HYBRID does: it answers from the evidence and then declines.
-   *
-   * The recording is deliberately keyed on `applyProductRules !== false` (the
-   * same condition that gates the call), so the event means "the rules ran",
-   * never "the stage passed". The returned draft stays the single source of
-   * truth for the delivered text; `applied` names only which rules changed it,
-   * and an empty list is the honest record of "ran, changed nothing" — it does
-   * not separate "no rule had a trigger" from "a trigger matched and the rule
-   * was already satisfied".
-   */
-  function withRules(
-    draft: Draft,
-    context: AssembledContext<KajianQFilters>,
-    run: RunContextService,
-    grounded: readonly string[],
-  ): Draft {
-    if (deps.applyProductRules === false) return draft;
-    // The rules read the deterministic gate's own grounded labels, computed once
-    // at the top of this stage: the rule's evidence set and the `grounded` list
-    // the trace records are one value, never two calls that happen to agree.
-    const result = applyProductRules(draft, context, deps.language ?? "id", grounded);
-    run.record({
-      stage: "reviewer",
-      kind: "product_rules",
-      detail: { applied: [...result.applied] },
-      at: run.now(),
-    });
-    return result.draft;
-  }
 }
 
-/** A delivery with no branch here is a compile error, never a fall-through. */
-function assertNeverDelivery(delivery: never): never {
-  throw new Error(`unhandled refusal delivery: ${String(delivery)}`);
-}
-
-/**
- * The reviewer LLM's parsed verdict, with the distinction the trace needs.
- *
- * `verdict` stays `pass` when the reply carried no readable verdict — the
- * deterministic citation validator already ran and its verdict was final, and
- * failing closed here would turn a vendor rate-limit message or a truncated
- * envelope into a user-visible refusal. But `parseFailed` marks that case, so
- * the review event records `verdictParseFailed: true` and an operator (or the
- * eval harness) can count indeterminate reviews instead of reading them as
- * genuine passes.
- */
-export type ReviewerVerdict = {
-  verdict: "pass" | "fail";
-  /** True when no explicit `pass`/`fail` signal could be read from the reply. */
-  parseFailed: boolean;
-};
-
-export function parseReviewerVerdict(text: string): ReviewerVerdict {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start >= 0 && end > start) {
-    try {
-      const parsed = JSON.parse(text.slice(start, end + 1)) as { verdict?: unknown };
-      if (parsed.verdict === "fail") return { verdict: "fail", parseFailed: false };
-      if (parsed.verdict === "pass") return { verdict: "pass", parseFailed: false };
-    } catch {
-      // fall through to the raw-text scan
-    }
-  }
-  if (/"verdict"\s*:\s*"fail"/.test(text)) return { verdict: "fail", parseFailed: false };
-  if (/"verdict"\s*:\s*"pass"/.test(text)) return { verdict: "pass", parseFailed: false };
-  // No readable verdict: not a pass we can attest to — an indeterminate one.
-  return { verdict: "pass", parseFailed: true };
+/** Record the stage's one refusal decision on the run's trace sink. */
+function recordRefusal(
+  run: Pick<RunContextService, "now" | "record">,
+  trigger: RefusalTrigger,
+  reason: string,
+): void {
+  run.record({
+    stage: "reviewer",
+    kind: "refusal",
+    detail: { trigger },
+    reason,
+    at: run.now(),
+  });
 }

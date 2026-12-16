@@ -12,9 +12,11 @@ export const traceMessages = {
       "The evidence retrieved for this question was judged insufficient, so no answer was given.",
     traceRefusalUngroundedCitation:
       "The draft cited a source that was not among the evidence retrieved for this question.",
-    traceRefusalReviewerFail: "The independent review rejected the draft.",
+    traceRefusalReviewerFail: "The draft did not pass the reviewer check, so it was not shown.",
     traceRefusalAssertingRefusalDraft:
       "The draft declined to answer without the evidence to support one.",
+    traceRefusalPromptEcho:
+      "The draft repeated the assistant's instructions instead of answering the question.",
     traceRefusalContentFreeDecline:
       "The question carried no letters or digits, so the product's own decline was given.",
     traceRefusalUnknown:
@@ -42,8 +44,8 @@ export const traceMessages = {
     traceRoleCitationCheck: "Citation pre-gate",
     traceRoleReviewer: "Reviewer",
     traceReviewerLabel: "Reviewer pre-gate",
-    traceReviewerOutcomeSkip: "Cleared — the reviewer was skipped",
-    traceReviewerOutcomeEscalate: "Escalated to the reviewer",
+    traceReviewerOutcomeCleared: "Every citation cleared the support threshold",
+    traceReviewerOutcomeUnclear: "The citation screen did not clear every citation",
     traceReviewerReasonBelowThreshold: "A citation scored below the threshold",
     traceReviewerReasonNoItems: "No citation to judge",
     traceReviewerReasonNoPassage: "A citation has no retrieved passage to judge it against",
@@ -62,8 +64,9 @@ export const traceMessages = {
       "Bukti yang diambil untuk pertanyaan ini dinilai tidak memadai, sehingga tidak ada jawaban.",
     traceRefusalUngroundedCitation:
       "Draf mengutip sumber yang tidak termasuk bukti yang diambil untuk pertanyaan ini.",
-    traceRefusalReviewerFail: "Tinjauan independen menolak draf tersebut.",
+    traceRefusalReviewerFail: "Draf tidak lolos pemeriksaan peninjau, sehingga tidak ditampilkan.",
     traceRefusalAssertingRefusalDraft: "Draf menolak menjawab tanpa bukti yang mendukungnya.",
+    traceRefusalPromptEcho: "Draf mengulang instruksi asisten alih-alih menjawab pertanyaan.",
     traceRefusalContentFreeDecline:
       "Pertanyaan tidak memuat huruf atau angka, sehingga penolakan resmi produk yang disampaikan.",
     traceRefusalUnknown:
@@ -91,8 +94,8 @@ export const traceMessages = {
     traceRoleCitationCheck: "Penyaring sitasi",
     traceRoleReviewer: "Reviewer",
     traceReviewerLabel: "Saringan awal reviewer",
-    traceReviewerOutcomeSkip: "Lolos — reviewer dilewati",
-    traceReviewerOutcomeEscalate: "Diteruskan ke reviewer",
+    traceReviewerOutcomeCleared: "Semua sitasi lolos ambang dukungan",
+    traceReviewerOutcomeUnclear: "Saringan sitasi tidak meloloskan semua sitasi",
     traceReviewerReasonBelowThreshold: "Ada sitasi di bawah ambang skor",
     traceReviewerReasonNoItems: "Tidak ada sitasi untuk dinilai",
     traceReviewerReasonNoPassage: "Ada sitasi tanpa cuplikan sumber untuk dinilai",

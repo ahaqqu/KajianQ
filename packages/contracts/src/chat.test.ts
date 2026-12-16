@@ -603,7 +603,7 @@ describe("ChatSessionMessagesSchema", () => {
     expect(parsed.messages[1]?.citations?.citations[0]?.label).toBe("QS. 2:255");
   });
 
-  it("rejects a transcript whose truncated marker is missing (the tail must be visible, thermo-review A4)", () => {
+  it("rejects a transcript whose truncated marker is missing (the tail must be visible)", () => {
     expect(v.safeParse(ChatSessionMessagesSchema, { sessionId: "s1", messages: [] }).success).toBe(
       false,
     );
@@ -656,7 +656,7 @@ describe("ChatTraceFrameSchema", () => {
     expect(parsed.technical.intent).toBeUndefined();
   });
 
-  it("parses a frame persisted before `origin` existed (A1 backward compatibility)", () => {
+  it("parses a frame persisted before `origin` existed (backward compatibility)", () => {
     // A frame whose chunks carry no origin label must still parse: the field is
     // additive and optional.
     const parsed = v.parse(ChatTraceFrameSchema, FRAME);
@@ -730,7 +730,7 @@ describe("ChatTraceFrameSchema", () => {
    * The reviewer pre-gate's verdict rides the technical layer as one optional
    * block: a trace persisted before the decision event existed (or one whose run
    * never reached the pre-gate) carries no block, and the two outcomes carry
-   * different payloads — a skip is an affirmative clear, an escalation names why.
+   * different payloads — a cleared screen is an affirmative clear, an unclear one names why.
    */
   describe("the reviewer pre-gate block", () => {
     const reviewer = (value: unknown) => ({
@@ -738,11 +738,11 @@ describe("ChatTraceFrameSchema", () => {
       technical: { ...FRAME.technical, reviewer: value },
     });
 
-    it("accepts a skip: every citation cleared, with its per-citation scores", () => {
+    it("accepts a cleared screen: every citation cleared, with its per-citation scores", () => {
       const parsed = v.parse(
         ChatTraceFrameSchema,
         reviewer({
-          outcome: "skip",
+          outcome: "cleared",
           threshold: 0.5,
           items: [
             { index: 0, key: "QS. 2:255", score: 0.93 },
@@ -750,17 +750,17 @@ describe("ChatTraceFrameSchema", () => {
           ],
         }),
       );
-      expect(parsed.technical.reviewer?.outcome).toBe("skip");
+      expect(parsed.technical.reviewer?.outcome).toBe("cleared");
       expect(parsed.technical.reviewer?.reason).toBeUndefined();
       expect(parsed.technical.reviewer?.threshold).toBe(0.5);
       expect(parsed.technical.reviewer?.items).toHaveLength(2);
     });
 
-    it("accepts an escalate, with its reason and an unscored item", () => {
+    it("accepts an unclear screen, with its reason and an unscored item", () => {
       const parsed = v.parse(
         ChatTraceFrameSchema,
         reviewer({
-          outcome: "escalate",
+          outcome: "unclear",
           reason: "below_threshold",
           threshold: 0.5,
           items: [
@@ -769,7 +769,7 @@ describe("ChatTraceFrameSchema", () => {
           ],
         }),
       );
-      expect(parsed.technical.reviewer?.outcome).toBe("escalate");
+      expect(parsed.technical.reviewer?.outcome).toBe("unclear");
       expect(parsed.technical.reviewer?.reason).toBe("below_threshold");
       // An unscored item is "not judged", never a zero the panel could render as one.
       expect(parsed.technical.reviewer?.items[1]?.score).toBeUndefined();
@@ -780,7 +780,7 @@ describe("ChatTraceFrameSchema", () => {
       expect(parsed.technical.reviewer).toBeUndefined();
     });
 
-    it("rejects an outcome outside skip/escalate (the frame carries the decision, not a label)", () => {
+    it("rejects an outcome outside cleared/unclear (the frame carries the verdict, not a label)", () => {
       for (const outcome of ["pass", "SKIP", "", 1, null]) {
         expect(
           v.safeParse(ChatTraceFrameSchema, reviewer({ outcome, threshold: 0.5, items: [] }))
@@ -791,14 +791,14 @@ describe("ChatTraceFrameSchema", () => {
 
     it("accepts a block without a threshold (the verdict is shown without its number)", () => {
       expect(
-        v.safeParse(ChatTraceReviewerSchema, { outcome: "escalate", reason: "no_items", items: [] })
+        v.safeParse(ChatTraceReviewerSchema, { outcome: "unclear", reason: "no_items", items: [] })
           .success,
       ).toBe(true);
       const parsed = v.parse(
         ChatTraceFrameSchema,
-        reviewer({ outcome: "escalate", reason: "no_items", items: [] }),
+        reviewer({ outcome: "unclear", reason: "no_items", items: [] }),
       );
-      expect(parsed.technical.reviewer?.outcome).toBe("escalate");
+      expect(parsed.technical.reviewer?.outcome).toBe("unclear");
       expect(parsed.technical.reviewer?.threshold).toBeUndefined();
     });
   });

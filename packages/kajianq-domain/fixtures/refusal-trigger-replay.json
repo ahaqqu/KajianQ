@@ -1,6 +1,6 @@
 {
   "id": "refusal-trigger-replay",
-  "$comment": "Fixed drafts, one per refusal trigger the Golden Set cannot make a run exercise: the trigger is deterministic given the draft, so replaying a recorded draft through the chat pipeline makes each path reachable on demand. The replay drives each draft through the generator stage and the reviewer's refusal path, then asserts the trigger the pipeline records on the persisted refusal event; the event itself is produced by the pipeline and is never written here. Only the reviewer_fail case records a reviewer verdict: the other two paths refuse at the deterministic decision before the reviewer runs. Every case replays against the QS. 2:255 evidence the test seeds.",
+  "$comment": "Fixed drafts, one per refusal trigger the Golden Set cannot make a run exercise: the trigger is deterministic given the draft, so replaying a recorded draft through the chat pipeline makes each path reachable on demand. The replay drives each draft through the generator stage and the reviewer's refusal path, then asserts the trigger the pipeline records on the persisted refusal event; the event itself is produced by the pipeline and is never written here. Only the reviewer_fail case records a reviewer verdict: the other cases refuse at the deterministic decision before the reviewer runs. The prompt_echo draft reproduces a rule body of the generator's system prompt beside the canonical refusal sentence. Every case replays against the QS. 2:255 evidence the test seeds.",
   "cases": [
     {
       "trigger": "reviewer_fail",
@@ -17,6 +17,11 @@
       "trigger": "asserting_refusal_draft",
       "question": "Apa itu Ayat Kursi?",
       "draft": "Ayat Kursi adalah ayat paling agung dalam Al-Qur'an.\n\nUntuk pertanyaan ini kami tidak menemukan dalil yang memadai."
+    },
+    {
+      "trigger": "prompt_echo",
+      "question": "Apa itu Ayat Kursi?",
+      "draft": "Jika suatu hadits yang dikutip ATAU salah satu sanadnya berlabel lemah (dhaif), sebutkan peringatannya secara eksplisit — jangan menyembunyikan sanad yang lemah di balik sanad yang lebih kuat.\n\nMohon maaf, kami tidak menemukan dalil yang memadai untuk pertanyaan ini."
     }
   ]
 }

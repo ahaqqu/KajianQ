@@ -196,8 +196,8 @@ export function deriveTraceFrame(input: {
   // The reviewer pre-gate's verdict (ADR-0042), projected from its own `decision`
   // event. The pre-gate is the reviewer stage's `citation_support` screen, and the
   // stage can host another screen later, so the purpose pins the pre-gate's event.
-  // The pre-gate records one decision per answer — one batched call inside the
-  // reviewer stage's single entry — so the LAST such decision is the current
+  // The pre-gate records one decision per reviewed draft — at most one batched call
+  // inside the reviewer stage's single entry — so the LAST such decision is the current
   // verdict: events are append-ordered, and a re-entered stage appends rather than
   // replaces. The threshold rides along only when the event recorded one: a verdict
   // without its number is still shown, never dropped or shown against a fabricated

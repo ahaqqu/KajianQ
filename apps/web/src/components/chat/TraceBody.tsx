@@ -35,6 +35,7 @@ const REFUSAL_KEYS: Readonly<Record<string, MessageKey>> = {
   ungrounded_citation: "traceRefusalUngroundedCitation",
   reviewer_fail: "traceRefusalReviewerFail",
   asserting_refusal_draft: "traceRefusalAssertingRefusalDraft",
+  prompt_echo: "traceRefusalPromptEcho",
   content_free_decline: "traceRefusalContentFreeDecline",
 };
 

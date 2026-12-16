@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AssembledContext, Chunk } from "@app/rag-core";
+import { chatSystemPrompts } from "./chat-prompts";
 import { applyProductRules } from "./chat-postprocess";
 import { refusalDraftDecision } from "./chat-refusal";
 import { citedWeakGradeScope, dhaifWarning } from "./chat-weak-warning";
@@ -389,6 +390,7 @@ describe("grounded is the one rule's verdict over the answer's citation spans", 
 describe("the refusal decision reads the one-rule grounded set", () => {
   const retrieved = chunk("HR. Bukhari no. 5010");
   const sentence = "Mohon maaf, kami tidak menemukan dalil yang memadai.";
+  const PROMPTS = chatSystemPrompts();
 
   it("keeps an ordinary glued-citation draft on the reviewer path and refuses an asserting one", () => {
     // A glued citation claims no provenance: the ordinary draft is neither a
@@ -397,15 +399,17 @@ describe("the refusal decision reads the one-rule grounded set", () => {
       refusalDraftDecision(
         "Hadits XHR. Bukhari no. 5010.",
         validateCitations("Hadits XHR. Bukhari no. 5010.", [retrieved]),
+        PROMPTS,
       ),
     ).toBeNull();
-    // The same glued citation under the canonical refusal sentence is no longer a
-    // hybrid (which a containment-grounded label made it). It cites nothing the
-    // gate can verify and is not a pure decline, so the product's own refusal
-    // ships in place of the draft's words — the fail-closed delivery.
+    // The same glued citation under the canonical refusal sentence is not a
+    // hybrid (a containment-grounded label would make it one). It cites nothing
+    // the gate can verify and is not a pure decline, so the product's own
+    // refusal ships in place of the draft's words — the fail-closed delivery.
     const asserting = refusalDraftDecision(
       `${sentence} Lihat XHR. Bukhari no. 5010.`,
       validateCitations(`${sentence} Lihat XHR. Bukhari no. 5010.`, [retrieved]),
+      PROMPTS,
     );
     expect(asserting?.shape).toBe("asserting_refusal");
     expect(asserting?.trigger).toBe("asserting_refusal_draft");
@@ -414,17 +418,19 @@ describe("the refusal decision reads the one-rule grounded set", () => {
     const hybrid = refusalDraftDecision(
       `${sentence} Lihat HR. Bukhari no. 5010.`,
       validateCitations(`${sentence} Lihat HR. Bukhari no. 5010.`, [retrieved]),
+      PROMPTS,
     );
     expect(hybrid?.shape).toBe("hybrid_refusal");
     expect(hybrid?.delivery).toBe("rules");
     // A pure refusal is unchanged.
-    expect(refusalDraftDecision(sentence, validateCitations(sentence, [retrieved]))?.shape).toBe(
-      "pure_refusal",
-    );
+    expect(
+      refusalDraftDecision(sentence, validateCitations(sentence, [retrieved]), PROMPTS)?.shape,
+    ).toBe("pure_refusal");
     // A fabricated citation keeps the gate's own first row.
     const fabricated = refusalDraftDecision(
       "Hadits HR. Bukhari no. 99999.",
       validateCitations("Hadits HR. Bukhari no. 99999.", [retrieved]),
+      PROMPTS,
     );
     expect(fabricated?.shape).toBe("ungrounded_citation");
     expect(fabricated?.delivery).toBe("product_refusal");

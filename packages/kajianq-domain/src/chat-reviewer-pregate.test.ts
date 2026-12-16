@@ -10,7 +10,7 @@ import {
   type DecisionSpec,
 } from "@app/rag-core";
 import { parseTrace, type CostRecord, type TraceEvent } from "@app/contracts";
-import { createKajianQReviewer, type KajianQReviewerDeps } from "./chat-reviewer";
+import { createKajianQReviewer, refusalTextFor, type KajianQReviewerDeps } from "./chat-reviewer";
 import { ulamaDisclaimer } from "./chat-postprocess";
 import { citationClaimsIn, type CitedPassage } from "./chat-citation-claims";
 import {
@@ -19,6 +19,7 @@ import {
   planCitationPregate,
   runCitationPregate,
   unattestedLabels,
+  type CitationPregateOutcome,
 } from "./chat-reviewer-pregate";
 import { formatKitabCitation } from "./kitab-source";
 import { formatQuranCitation } from "./quran-source";
@@ -35,18 +36,21 @@ import { routedQuery } from "./test-utils/routed-query";
  *
  * The invariants these tests hold (named so a failure says which one broke):
  *
- *  - **fail-open**: the pre-gate can only ever *skip* the paid reviewer on an explicit
- *    all-citations-cleared answer; a low score, a missing answer, a wrong answer type, a non-finite
- *    or out-of-range score, a vendor failure, and a draft with nothing to judge all escalate. A
- *    malformed response read as a pass is the silent failure this suite exists to prevent.
- *  - **no spend before the free gate**: the deterministic validator decides first; a draft that
- *    fails it or is a generator refusal makes no decision call and no reviewer call.
- *  - **batched**: exactly one decision call per answer, one question per citation position, each
- *    question carrying its own claim + passages.
+ *  - **a citation screen, not a delivery decision**: the pre-gate records `cleared` or `unclear`
+ *    and the paid reviewer runs on the draft either way. A low score, a missing answer, a wrong
+ *    answer type, a non-finite or out-of-range score, a vendor failure, and a draft with nothing
+ *    to judge all record `unclear`. A malformed response read as a clear is the silent failure
+ *    this suite exists to prevent.
+ *  - **no spend before the free gate**: the deterministic validator decides first; a draft it
+ *    refuses, an instruction echo or an asserting refusal makes no decision call and no
+ *    reviewer call, and a pure refusal skips the reviewer without a screen.
+ *  - **batched**: at most one decision call per screened draft, only when it has a judgeable
+ *    citation; one question per citation position, each question carrying its own claim +
+ *    passages.
  *  - **cost-sum**: the trace total equals the sum of recorded call costs, including a *failed*
  *    vendor attempt that still spent.
- *  - **contract**: every recorded event parses against the shared trace contract — the skip and the
- *    escalation reason are persisted trace content, never logs.
+ *  - **contract**: every recorded event parses against the shared trace contract — the screen's
+ *    outcome and reason are persisted trace content, never logs.
  */
 
 const cost = (modelId: string, microUsd: number): CostRecord => ({
@@ -152,8 +156,8 @@ const decisionEvent = (events: readonly TraceEvent[]) => {
 const llmCallEvents = (events: readonly TraceEvent[]) =>
   events.filter((e) => e.kind === "llm_call" && e.detail?.purpose === CITATION_SUPPORT_PURPOSE);
 
-describe("#168 reviewer pre-gate — skip path", () => {
-  it("skips the paid LLM reviewer when every citation clears the threshold", async () => {
+describe("#168 reviewer citation screen — cleared verdict", () => {
+  it("runs the paid LLM reviewer when every citation clears the threshold", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1, c1: 0.8 })));
     const reviewer = countingReviewer();
     const out = await review(
@@ -161,9 +165,10 @@ describe("#168 reviewer pre-gate — skip path", () => {
       "Ayat Kursi adalah QS. 2:255. HR. Bukhari no. 1 menyebutnya.",
       [chunk("QS. 2:255", "ayat"), chunk("HR. Bukhari no. 1", "hadith")],
     );
-    expect(reviewer.calls()).toBe(0);
+    expect(reviewer.calls()).toBe(1);
     expect(pregate.calls).toHaveLength(1);
-    expect(decisionEvent(out.events).detail.outcome).toBe("skip");
+    expect(decisionEvent(out.events).detail.outcome).toBe("cleared");
+    expect(out.events.some((e) => e.kind === "review")).toBe(true);
     expect(out.text).toContain("QS. 2:255");
   });
 
@@ -185,19 +190,40 @@ describe("#168 reviewer pre-gate — skip path", () => {
       { index: 0, key: "QS. 2:255", score: 0.9 },
       { index: 1, key: "HR. Bukhari no. 1", score: 0.5 },
     ]);
-    expect(out.totalMicroUsd).toBe(13);
+    // The screen's call and the reviewer's call are both trace content.
+    expect(out.totalMicroUsd).toBe(20);
+  });
+
+  it("passes the stage's threshold override to the screen and still reviews", async () => {
+    const reviewer = countingReviewer();
+    const out = await review(
+      {
+        provider: reviewer.provider as never,
+        decider: fakeDecider(() => Effect.succeed(noulResult({ c0: 0.8 }))).decider,
+        pregateThreshold: 0.9,
+      },
+      "Lihat QS. 2:255.",
+      [chunk("QS. 2:255")],
+    );
+    const decision = decisionEvent(out.events);
+    expect(decision.detail.threshold).toBe(0.9);
+    expect(decision.detail.outcome).toBe("unclear");
+    expect(decision.detail.reason).toBe("below_threshold");
+    expect(reviewer.calls()).toBe(1);
   });
 
   it("treats exactly the threshold as supported and just below it as unsupported", async () => {
+    const atReviewer = countingReviewer();
     const atThreshold = await review(
       {
-        provider: countingReviewer().provider as never,
+        provider: atReviewer.provider as never,
         decider: fakeDecider(() => Effect.succeed(noulResult({ c0: 0.5 }))).decider,
       },
       "Lihat QS. 2:255.",
       [chunk("QS. 2:255")],
     );
-    expect(decisionEvent(atThreshold.events).detail.outcome).toBe("skip");
+    expect(decisionEvent(atThreshold.events).detail.outcome).toBe("cleared");
+    expect(atReviewer.calls()).toBe(1);
 
     const reviewer = countingReviewer();
     const belowThreshold = await review(
@@ -208,13 +234,14 @@ describe("#168 reviewer pre-gate — skip path", () => {
       "Lihat QS. 2:255.",
       [chunk("QS. 2:255")],
     );
-    expect(decisionEvent(belowThreshold.events).detail.outcome).toBe("escalate");
+    expect(decisionEvent(belowThreshold.events).detail.outcome).toBe("unclear");
+    expect(reviewer.calls()).toBe(1);
     expect(belowThreshold.events.some((e) => e.kind === "review")).toBe(true);
   });
 
-  it("records a product_rules event on the skip path when the rules are on (#285)", async () => {
-    // The skip path records no `review` event, so this product_rules event is the
-    // only trace evidence that the deterministic controls ran.
+  it("records a product_rules event after a cleared screen and a passed review (#285)", async () => {
+    // The product_rules event is the trace's record of what the deterministic
+    // controls changed, beside the review that cleared the draft.
     const out = await review(
       {
         applyProductRules: true,
@@ -232,9 +259,9 @@ describe("#168 reviewer pre-gate — skip path", () => {
   });
 
   it("records no product_rules event when the deterministic rules are disabled (#285)", async () => {
-    // The same skip path with `applyProductRules: false` (this suite's default
-    // wiring): the event means "the rules ran", so a run that skips them must not
-    // look like one that ran them.
+    // The same cleared-screen path with `applyProductRules: false` (this suite's
+    // default wiring): the event means "the rules ran", so a run that skips them
+    // must not look like one that ran them.
     const out = await review(
       {
         provider: countingReviewer().provider as never,
@@ -243,14 +270,14 @@ describe("#168 reviewer pre-gate — skip path", () => {
       "Lihat QS. 2:255.",
       [chunk("QS. 2:255")],
     );
-    expect(decisionEvent(out.events).detail.outcome).toBe("skip");
+    expect(decisionEvent(out.events).detail.outcome).toBe("cleared");
     expect(out.events.some((e) => e.kind === "product_rules")).toBe(false);
     expect(out.text).not.toContain(ulamaDisclaimer("id"));
   });
 });
 
-describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
-  it("escalates to the LLM reviewer when a citation scores below the threshold", async () => {
+describe("#168 reviewer citation screen — unclear verdicts (fail-open)", () => {
+  it("records unclear and runs the LLM reviewer when a citation scores below the threshold", async () => {
     const reviewer = countingReviewer();
     const out = await review(
       {
@@ -262,9 +289,9 @@ describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
     );
     expect(reviewer.calls()).toBe(1);
     const decision = decisionEvent(out.events);
-    expect(decision.detail.outcome).toBe("escalate");
+    expect(decision.detail.outcome).toBe("unclear");
     expect(decision.detail.reason).toBe("below_threshold");
-    // Both calls are on the trace: the screen's cost and the escalated review.
+    // Both calls are on the trace: the screen's cost and the always-run review.
     expect(llmCallEvents(out.events)).toHaveLength(1);
     expect(out.totalMicroUsd).toBe(4 + 7);
   });
@@ -289,7 +316,7 @@ describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
     );
     expect(reviewer.calls()).toBe(1);
     const decision = decisionEvent(out.events);
-    expect(decision.detail.outcome).toBe("escalate");
+    expect(decision.detail.outcome).toBe("unclear");
     expect(decision.detail.reason).toBe("vendor_failure");
     // The failed attempt reached the vendor, so its spend stays on the trail.
     expect(llmCallEvents(out.events)).toHaveLength(1);
@@ -352,10 +379,10 @@ describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
     expect(decision.detail.items?.[0]).toEqual({ index: 0, key: "QS. 2:255" });
   });
 
-  it("fails open on an out-of-range Noul instead of reading it as support (A2)", async () => {
+  it("records unclear on an out-of-range Noul instead of reading it as support", async () => {
     // The seam documents Noul 0..1. An out-of-range score is an unusable item, never a
-    // pass — a finiteness-only read would score it above the threshold and skip the
-    // paid reviewer, shipping the draft unreviewed.
+    // clear — a finiteness-only read would score it above the threshold and record a
+    // clear the reviewer never earned.
     for (const outOfRange of [5, -0.01]) {
       const reviewer = countingReviewer();
       const out = await review(
@@ -366,14 +393,14 @@ describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
         "Lihat QS. 2:255.",
         [chunk("QS. 2:255")],
       );
-      expect(reviewer.calls(), `noul ${outOfRange} must not skip the reviewer`).toBe(1);
+      expect(reviewer.calls(), `noul ${outOfRange} must still be reviewed`).toBe(1);
       const decision = decisionEvent(out.events);
-      expect(decision.detail).toMatchObject({ outcome: "escalate", reason: "malformed_answer" });
+      expect(decision.detail).toMatchObject({ outcome: "unclear", reason: "malformed_answer" });
       expect(decision.detail.items?.[0]).toEqual({ index: 0, key: "QS. 2:255" });
     }
   });
 
-  it("makes no decision call for a zero-citation draft and escalates", async () => {
+  it("makes no decision call for a zero-citation draft and records unclear", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({})));
     const reviewer = countingReviewer();
     const out = await review(
@@ -384,7 +411,7 @@ describe("#168 reviewer pre-gate — escalation path (fail-open)", () => {
     expect(pregate.calls).toHaveLength(0);
     expect(reviewer.calls()).toBe(1);
     const decision = decisionEvent(out.events);
-    expect(decision.detail).toMatchObject({ outcome: "escalate", reason: "no_items" });
+    expect(decision.detail).toMatchObject({ outcome: "unclear", reason: "no_items" });
     expect(decision.detail.items).toEqual([]);
   });
 });
@@ -496,8 +523,8 @@ describe("#168 reviewer pre-gate — request shape", () => {
       "Lihat QS. 2:255.",
       [chunk("QS. 2:255")],
     );
-    expect(reviewer.calls()).toBe(0);
-    expect(decisionEvent(out.events).detail.outcome).toBe("skip");
+    expect(reviewer.calls()).toBe(1);
+    expect(decisionEvent(out.events).detail.outcome).toBe("cleared");
   });
 
   it("orders citations by their position in the draft, not by grammar", () => {
@@ -535,6 +562,24 @@ describe("#168 reviewer pre-gate — order, absence and cost discipline", () => 
     expect(out.totalMicroUsd).toBe(0);
   });
 
+  it("screens a hybrid refusal's citations — the reviewer still decides it", async () => {
+    const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
+    const reviewer = countingReviewer();
+    const hybrid = [
+      "Allah Mahahidup dalam [QS. 2:255].",
+      "Untuk bagian lain dari pertanyaan ini saya tidak menemukan dalil yang memadai.",
+    ].join("\n\n");
+    const out = await review(
+      { provider: reviewer.provider as never, decider: pregate.decider },
+      hybrid,
+      [chunk("QS. 2:255")],
+    );
+    expect(pregate.calls).toHaveLength(1);
+    expect(reviewer.calls()).toBe(1);
+    expect(decisionEvent(out.events).detail.outcome).toBe("cleared");
+    expect(out.events.find((e) => e.kind === "refusal")?.detail?.trigger).toBe("generator_refusal");
+  });
+
   it("never spends on the pre-gate for a generator-emitted refusal", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({})));
     const reviewer = countingReviewer();
@@ -560,7 +605,7 @@ describe("#168 reviewer pre-gate — order, absence and cost discipline", () => 
     expect(out.totalMicroUsd).toBe(7);
   });
 
-  it("does not screen an answer whose LLM reviewer is unwired or skipped", async () => {
+  it("refuses draft text without screening it when the LLM reviewer is unwired or skipped", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const unwired = await review({ provider: null, decider: pregate.decider }, "Lihat QS. 2:255.", [
       chunk("QS. 2:255"),
@@ -571,8 +616,12 @@ describe("#168 reviewer pre-gate — order, absence and cost discipline", () => 
       [chunk("QS. 2:255")],
     );
     expect(pregate.calls).toHaveLength(0);
-    expect(unwired.events.some((e) => e.kind === "decision")).toBe(false);
-    expect(skipped.events.some((e) => e.kind === "decision")).toBe(false);
+    for (const out of [unwired, skipped]) {
+      expect(out.events.some((e) => e.kind === "decision")).toBe(false);
+      expect(out.text).toBe(refusalTextFor("id", "ungrounded"));
+      expect(out.events.find((e) => e.kind === "refusal")?.detail?.trigger).toBe("reviewer_fail");
+      expect(out.totalMicroUsd).toBe(0);
+    }
   });
 });
 
@@ -698,7 +747,7 @@ describe("#168 reviewer pre-gate — claim spans (domain grammar)", () => {
     expect(plan?.items[0]?.claim).toContain("HR. Bukhari no. 5010:");
   });
 
-  it("carries the passage for a citation written with a footnote tail (A2)", () => {
+  it("carries the passage for a citation written with a footnote tail", () => {
     // Same seam, one class further: a footnote digit is not address, so the item is
     // keyed by the reduced label and the passage lookup hits.
     const plan = planCitationPregate({
@@ -723,7 +772,7 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
     draft: string;
     chunks: readonly Chunk[];
     decider: Decider;
-  }): Promise<{ events: TraceEvent[]; outcome: { kind: "skip" } | { kind: "escalate" } }> {
+  }): Promise<{ events: TraceEvent[]; outcome: CitationPregateOutcome }> {
     const events: TraceEvent[] = [];
     const outcome = await Effect.runPromise(
       runCitationPregate({
@@ -793,11 +842,11 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
 
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1, c1: 1 })));
     const { events, outcome } = await pregateOutcome({ decider: pregate.decider, draft, chunks });
-    expect(outcome.kind).toBe("escalate");
+    expect(outcome.kind).toBe("unclear");
     expect(pregate.calls).toHaveLength(0);
     const decision = decisionEvent(events);
     expect(decision.detail).toMatchObject({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_passage",
       unattested: ["QS. 2:255-256"],
     });
@@ -807,20 +856,20 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
     ]);
   });
 
-  it("escalates a citation whose declared addresses land on no retrieved passage, and says so", async () => {
-    // No passage must never be silent: the screen records why it cannot attest,
-    // escalates, and spends nothing on a judgment it could not use.
+  it("records unclear for a citation whose declared addresses land on no retrieved passage, and says so", async () => {
+    // No passage must never be silent: the screen records why it cannot attest
+    // and spends nothing on a judgment it could not use.
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const { events, outcome } = await pregateOutcome({
       decider: pregate.decider,
       draft: "Dalilnya QS. 2:255-256 tentang hal ini.",
       chunks: [chunk("QS. 2:18", "ayat lain")],
     });
-    expect(outcome.kind).toBe("escalate");
+    expect(outcome.kind).toBe("unclear");
     expect(pregate.calls).toHaveLength(0);
     const decision = decisionEvent(events);
     expect(decision.detail).toMatchObject({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_passage",
       unattested: ["QS. 2:255-256"],
     });
@@ -840,17 +889,17 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
         draft: "Dalilnya QS. 2:255 tentang hal ini.",
         chunks: [chunk("QS. 2:255", blank)],
       });
-      expect(outcome.kind, JSON.stringify(blank)).toBe("escalate");
+      expect(outcome.kind, JSON.stringify(blank)).toBe("unclear");
       expect(pregate.calls, JSON.stringify(blank)).toHaveLength(0);
       expect(decisionEvent(events).detail, JSON.stringify(blank)).toMatchObject({
-        outcome: "escalate",
+        outcome: "unclear",
         reason: "no_passage",
         unattested: ["QS. 2:255"],
       });
     }
   });
 
-  it("escalates a range whose declared address carries no text", async () => {
+  it("records unclear for a range whose declared address carries no text", async () => {
     // A range stands on every address it declares: a tail whose chunk carries no
     // text leaves the citation unattested as a whole. Screening the surviving
     // addresses would record a partial judgment as a full one.
@@ -860,16 +909,16 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
       draft: "Dalilnya QS. 2:255-256 tentang hal ini.",
       chunks: [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "   ")],
     });
-    expect(outcome.kind).toBe("escalate");
+    expect(outcome.kind).toBe("unclear");
     expect(pregate.calls).toHaveLength(0);
     expect(decisionEvent(events).detail).toMatchObject({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_passage",
       unattested: ["QS. 2:255-256"],
     });
   });
 
-  it("escalates a range that declares three addresses and carries text for two", async () => {
+  it("records unclear for a range that declares three addresses and carries text for two", async () => {
     const pregate = fakeDecider(() => Effect.succeed(noulResult({ c0: 1 })));
     const { events, outcome } = await pregateOutcome({
       decider: pregate.decider,
@@ -880,10 +929,10 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
         chunk("QS. 2:257", "ayat berikutnya"),
       ],
     });
-    expect(outcome.kind).toBe("escalate");
+    expect(outcome.kind).toBe("unclear");
     expect(pregate.calls).toHaveLength(0);
     expect(decisionEvent(events).detail).toMatchObject({
-      outcome: "escalate",
+      outcome: "unclear",
       reason: "no_passage",
       unattested: ["QS. 2:255-257"],
     });
@@ -897,8 +946,8 @@ describe("reviewer pre-gate — the passage a citation stands on", () => {
       "Ayat Kursi adalah QS. 2:255-256.",
       [chunk("QS. 2:255", "ayat kursi"), chunk("QS. 2:256", "ayat berikutnya")],
     );
-    expect(reviewer.calls()).toBe(0);
-    expect(decisionEvent(out.events).detail.outcome).toBe("skip");
+    expect(reviewer.calls()).toBe(1);
+    expect(decisionEvent(out.events).detail.outcome).toBe("cleared");
     // What the vendor was shown: every address of the range, each with its text.
     const state = pregate.calls[0]?.state as { citations: RequestCitation[] };
     expect(state.citations[0]?.passages).toEqual([
@@ -1015,7 +1064,7 @@ describe("named-surah citations through the reviewer stage", () => {
       QA_DRAFT,
       retrieved([284, 285, 286]),
     );
-    expect(reviewer.calls()).toBe(0);
+    expect(reviewer.calls()).toBe(1);
     expect(out.text).toContain("QS. al-Baqarah:286");
     expect(out.events.some((event) => event.kind === "refusal")).toBe(false);
     const resolution = out.events.find((event) => event.kind === "citation_resolution");
@@ -1027,7 +1076,7 @@ describe("named-surah citations through the reviewer stage", () => {
       { written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] },
     ]);
     const decision = decisionEvent(out.events);
-    expect(decision.detail.outcome).toBe("skip");
+    expect(decision.detail.outcome).toBe("cleared");
     expect(decision.detail.items.map((item) => item.key)).toEqual([
       "QS. al-Baqarah:284",
       "QS. al-Baqarah:285",
@@ -1037,7 +1086,7 @@ describe("named-surah citations through the reviewer stage", () => {
 
   it("grounds a 286-only named draft over the numeric 2:286 retrieval", async () => {
     const out = await review(
-      { provider: null },
+      { provider: countingReviewer().provider as never },
       "Menurut QS. al-Baqarah:286, Allah tidak membebani seseorang melainkan sesuai kesanggupannya.",
       retrieved([286]),
     );
@@ -1050,7 +1099,7 @@ describe("named-surah citations through the reviewer stage", () => {
 
   it("records a repeated named citation once, so the trace carries one resolution row", async () => {
     const out = await review(
-      { provider: null },
+      { provider: countingReviewer().provider as never },
       "Menurut QS. al-Baqarah:286, Allah tidak membebani seseorang melainkan sesuai kesanggupannya, dan QS. al-Baqarah:286 menegaskan hal itu.",
       retrieved([286]),
     );
@@ -1064,7 +1113,7 @@ describe("named-surah citations through the reviewer stage", () => {
   it("records no resolution when the retrieved label is the named label the draft wrote", async () => {
     const named = "QS. al-Baqarah:286";
     const out = await review(
-      { provider: null },
+      { provider: countingReviewer().provider as never },
       `Menurut ${named}, Allah tidak membebani seseorang melainkan sesuai kesanggupannya.`,
       [chunk(named)],
     );

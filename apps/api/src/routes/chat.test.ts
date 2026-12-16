@@ -822,8 +822,9 @@ describe("POST /v1/chat", () => {
 
   it("ships a hybrid refusal with its grounded chip on the wire (#436)", async () => {
     // A hybrid draft end to end: the draft quotes the retrieved QS. 2:255 and then runs
-    // into the canonical insufficiency sentence, so the reviewer records
-    // `generator_refusal`, skips the paid call, and applies the `Always` rules.
+    // into the canonical insufficiency sentence, so it is reviewed by the paid
+    // reviewer (the stub passes it), records `generator_refusal` after the pass,
+    // and applies the `Always` rules.
     const { store, token } = await wiredStore();
     currentStore = store;
     await seed(store);
@@ -857,11 +858,16 @@ describe("POST /v1/chat", () => {
     const trace = store.allTraces().get(meta.messageId) as
       | { events: { kind: string; detail?: Record<string, unknown> }[] }
       | undefined;
+    // The paid reviewer was called and cleared the hybrid; its refusal event is
+    // recorded only after that pass, so the trace carries exactly one refusal and
+    // one review.
+    expect(trace?.events.some((e) => e.kind === "review")).toBe(true);
+    expect(trace?.events.filter((e) => e.kind === "refusal")).toHaveLength(1);
     expect(trace?.events.find((e) => e.kind === "refusal")?.detail?.["trigger"]).toBe(
       "generator_refusal",
     );
-    // The refusal classification skips the PAID reviewer, never the deterministic
-    // "Always" rules, so the hybrid ships decorated like any other delivered answer.
+    // The hybrid is reviewed, and the deterministic "Always" rules still run on
+    // the delivered answer.
     expect(answer).toContain(ulamaDisclaimer("id"));
     const applied = trace?.events.find((e) => e.kind === "product_rules")?.detail?.["applied"];
     expect(Array.isArray(applied) && applied.includes("ulama_disclaimer")).toBe(true);
@@ -919,7 +925,7 @@ describe("POST /v1/chat", () => {
     expect(trace?.events.find((e) => e.kind === "refusal")?.detail?.["trigger"]).toBe(
       "generator_refusal",
     );
-    expect(trace?.events.some((e) => e.kind === "review")).toBe(false);
+    expect(trace?.events.some((e) => e.kind === "review")).toBe(true);
   }, 15000);
 
   it("uses prior turns of the session as follow-up context", async () => {

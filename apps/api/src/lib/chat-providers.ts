@@ -86,8 +86,9 @@ export function createProvidersFromEnv(
   const reviewerMissing = resolveRole(config, "reviewer", { env }).missingKeys;
   for (const key of reviewerMissing) missing.add(key);
   // The pre-gate is active exactly when its key is bound: an absent key is reported for
-  // ops, not treated as a config failure — the reviewer's own path is the fail-open
-  // fallback. `personalData: true` because its claim spans are personal data.
+  // ops, not treated as a config failure — the reviewer runs with or without the screen,
+  // and the screen's outcome never decides delivery. `personalData: true` because its
+  // claim spans are personal data.
   const decisionRole = resolveDecider(config, "decision", { env, personalData: true });
   for (const key of decisionRole.missingKeys) missing.add(key);
   const declaredAdoption = config.roles.decision?.benchAdoption ?? "provisional";

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 import { validateCitations } from "./chat-citation-validator";
+import { chatSystemPrompt, chatSystemPrompts } from "./chat-prompts";
 import { DELIVERED_REFUSAL_TRIGGERS } from "./chat-refusal-delivery";
+import {
+  emphasizeFirstWordOfRules,
+  emphasizeSentenceInPrompt,
+  normalizePunctuation,
+  referenceLinkFirstWordOfRules,
+  ruleBodyOf,
+  wrapLines,
+  wrapWordInReferenceLink,
+} from "./test-utils/prompt-echo-drafts";
 import {
   DEFAULT_REFUSALS,
   isEarnedRefusal,
@@ -30,13 +40,15 @@ import {
  * ships the model's own words with no product copy and no `product_rules`
  * event, and a boundary drawn too wide loses the pinned #285 floor text.
  */
+const SYSTEM_PROMPTS = chatSystemPrompts();
+
 describe("the earned refusal shape (#439)", () => {
   const CHUNKS = [
     { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
   ] as never;
   const sentence = refusalFloorText("id");
 
-  it("owns the floors: the pinned #285 copy is the frame the rule reads (review B1)", () => {
+  it("owns the floors: the pinned #285 copy is the frame the rule reads", () => {
     // The floor text is spelled out ONCE, here. `REFUSAL_FLOORS` is what the
     // exemption's rule derives from and every floor draft in this suite renders
     // through `refusalFloorText`, so a copy edit reddens on this pin instead of
@@ -81,24 +93,25 @@ describe("the earned refusal shape (#439)", () => {
 });
 
 /**
- * The ASSERTING refusal draft (#443) — the residual #439 deliberately left, and
- * the fold #452 closed inside it.
+ * The ASSERTING refusal draft (#443): the canonical sentence attached to text
+ * that cites nothing and is not a decline.
  *
- * `isRefusalDraft` reads the SENTENCE, and the earned shape used to read "cites
- * nothing" as "declines". A draft whose own sentences assert something and
- * which cites nothing at all satisfied both, so it shipped verbatim: the reader
- * got assertions with neither the refusal's own framing nor the product's
- * unconditional copy, and the trace recorded no `product_rules` event because
- * no rule ever ran. The failure is silent — no gate scores the delivered text.
+ * `isRefusalDraft` reads the SENTENCE; "cites nothing" is not "declines". A
+ * draft whose own sentences assert something and which cites nothing at all
+ * satisfies both readings, and would ship verbatim: the reader would get
+ * assertions with neither the refusal's own framing nor the product's
+ * unconditional copy, and the trace would record no `product_rules` event
+ * because no rule ran. The failure is silent — no gate scores the delivered
+ * text.
  *
  * The signal is `isRefusalOnly`: the refusal plus the framing the product
  * itself pins, and nothing else — a positive vocabulary, not a claim
  * classifier. An unrecognised text takes the SAFE direction (the product's own
- * refusal rather than the model's words); #452 closed the one shape that failed
- * OPEN instead, an assertion folded into the refusal's own sentence, which no
- * sentence boundary can see. Both directions of that closure are pinned at the
- * bottom of this file: the fold leaving the exemption, and the legitimate
- * declines that must keep shipping their own text.
+ * refusal rather than the model's words). The one shape that fails OPEN is an
+ * assertion folded into the refusal's own sentence, which no sentence boundary
+ * can see; both directions of that closure are pinned at the bottom of this
+ * file: the fold leaving the exemption, and the legitimate declines that keep
+ * shipping their own text.
  */
 describe("the asserting refusal draft (#443)", () => {
   const CHUNKS = [
@@ -119,12 +132,10 @@ describe("the asserting refusal draft (#443)", () => {
     expect(isRefusalOnly(DEFAULT_REFUSALS.id)).toBe(true);
     expect(isRefusalOnly(`${DEFAULT_REFUSALS.id}.`)).toBe(true);
     const { head, tail } = REFUSAL_FLOORS.id;
-    // BOTH wrap spellings the round-1 review certified, each with its own pin
-    // again: this round's input broke the line after `kami`, and the reviewed
-    // head's spelling — the SPACE there — was uncovered once that input moved,
-    // because only the UNWRAPPED floor renders from `refusalFloorText` (review
-    // N4). The literal below is the reviewed byte string, the pattern the B1
-    // floor pin already uses; the template above must render it.
+    // Both wrap spellings are pinned: the head's spelling keeps the space after
+    // the comma, the other breaks the line after `kami`. Only the UNWRAPPED
+    // floor renders from `refusalFloorText`, so the literal below pins the byte
+    // string the floor pin uses; the template above must render it.
     const wrappedAfterKami = `${head.replace(", ", ",\n")}\n${DEFAULT_REFUSALS.id}\n${tail}.`;
     const wrappedAfterComma = `${head.replace(", ", ",\n")} ${DEFAULT_REFUSALS.id}\n${tail}.`;
     expect(wrappedAfterComma).toBe(
@@ -148,7 +159,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(isRefusalOnly([sentence, `- ${assertion}`].join("\n\n"))).toBe(false);
   });
 
-  it("closes the boundary for every shape a sentence split can see (review A1)", () => {
+  it("closes the boundary for every shape a sentence split can see", () => {
     // Reviewer A1's rows: a newline is not a sentence boundary, so without the
     // paragraph / list-item / non-Latin-terminator split each of these took the
     // exemption and shipped the model's own words with the record claiming the
@@ -168,12 +179,15 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, name).toEqual([]);
       expect(citations.ungrounded, name).toEqual([]);
       expect(isRefusalOnly(draft), name).toBe(false);
-      expect(refusalDraftDecision(draft, citations)?.shape, name).toBe("asserting_refusal");
-      expect(refusalDraftDecision(draft, citations)?.delivery, name).toBe("product_refusal");
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.shape, name).toBe(
+        "asserting_refusal",
+      );
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.delivery, name).toBe(
+        "product_refusal",
+      );
     }
     // The control that must not move: the same assertion with its terminal
-    // period already left the exemption before this round — the split may not
-    // change it back.
+    // period already leaves the exemption; the split may not change it back.
     const terminated = `Haditsnya sahih dan wajib diamalkan.\n\nKami ${DEFAULT_REFUSALS.id}.`;
     expect(isRefusalOnly(terminated)).toBe(false);
   });
@@ -191,13 +205,15 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded).toEqual([]);
       expect(citations.ungrounded).toEqual([]);
       expect(isEarnedRefusal(draft, citations)).toBe(false);
-      expect(refusalDraftDecision(draft, citations)?.shape).toBe("asserting_refusal");
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.shape).toBe(
+        "asserting_refusal",
+      );
     }
   });
 
   it("delivers the product's own refusal for the asserting shape, not the draft's words", () => {
     const draft = [assertion, sentence].join("\n\n");
-    const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS));
+    const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS), SYSTEM_PROMPTS);
     expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.asserting_refusal);
     // Named explicitly so a rewrite of the table cannot quietly re-route it.
     expect(decision?.delivery).toBe("product_refusal");
@@ -205,15 +221,25 @@ describe("the asserting refusal draft (#443)", () => {
   });
 
   it("leaves #439's two decisions exactly as they were", () => {
-    // The cited hybrid still runs the Always rules under the unchanged trigger,
-    // and the pure refusal still ships the draft itself.
+    // The cited hybrid's decision row still names the rules delivery under the
+    // unchanged trigger (the stage records that trigger only after the paid
+    // reviewer clears it — chat-reviewer-hybrid.test.ts), and the pure refusal
+    // still ships the draft itself.
     const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", sentence].join("\n\n");
-    const hybridDecision = refusalDraftDecision(hybrid, validateCitations(hybrid, CHUNKS));
+    const hybridDecision = refusalDraftDecision(
+      hybrid,
+      validateCitations(hybrid, CHUNKS),
+      SYSTEM_PROMPTS,
+    );
     expect(hybridDecision?.shape).toBe("hybrid_refusal");
     expect(hybridDecision?.delivery).toBe("rules");
     expect(hybridDecision?.trigger).toBe("generator_refusal");
 
-    const pure = refusalDraftDecision(sentence, validateCitations(sentence, CHUNKS));
+    const pure = refusalDraftDecision(
+      sentence,
+      validateCitations(sentence, CHUNKS),
+      SYSTEM_PROMPTS,
+    );
     expect(pure?.shape).toBe("pure_refusal");
     expect(pure?.delivery).toBe("draft");
     expect(pure?.trigger).toBe("generator_refusal");
@@ -221,26 +247,27 @@ describe("the asserting refusal draft (#443)", () => {
 
   it("returns null for a draft that never carried the sentence (the ordinary path)", () => {
     const ordinary = "Allah Mahahidup dalam [QS. 2:255].";
-    expect(refusalDraftDecision(ordinary, validateCitations(ordinary, CHUNKS))).toBeNull();
+    expect(
+      refusalDraftDecision(ordinary, validateCitations(ordinary, CHUNKS), SYSTEM_PROMPTS),
+    ).toBeNull();
     expect(isRefusalOnly(ordinary)).toBe(false);
   });
 
   /**
-   * The ORDER, as the table's own first row (review A2). The stage used to
-   * refuse an ungrounded span in a branch above the classification, which made
-   * the order a convention split across two call sites: reordered, an ordinary
-   * fabricated-citation draft (no refusal sentence) returned `null` from the
-   * decision and fell through to the paid reviewer / the rules — whose text
-   * still carried the fabrication. Reading the ungrounded half first, inside
-   * the decision and independently of `isRefusalDraft`, is what makes a reorder
-   * unable to ship it.
+   * The ORDER, as the table's own first row. Reading the ungrounded half first,
+   * inside the decision and independently of `isRefusalDraft`, is what makes a
+   * reorder unable to ship a fabrication: a branch above the classification
+   * would split the order across two call sites, and a reordered ordinary
+   * fabricated-citation draft (no refusal sentence) would return `null` from
+   * the decision and fall through to the paid reviewer / the rules, whose text
+   * would still carry the fabrication.
    */
   it("refuses a fabricated citation from the decision's first row, sentence or not", () => {
     const fabricated = "Haditsnya [HR. Bukhari no. 99999].";
     const citations = validateCitations(fabricated, CHUNKS);
     expect(citations.ungrounded).toEqual(["HR. Bukhari no. 99999"]);
     expect(isRefusalDraft(fabricated)).toBe(false);
-    const decision = refusalDraftDecision(fabricated, citations);
+    const decision = refusalDraftDecision(fabricated, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("ungrounded_citation");
     expect(decision?.trigger).toBe("ungrounded_citation");
     expect(decision?.delivery).toBe("product_refusal");
@@ -263,7 +290,7 @@ describe("the asserting refusal draft (#443)", () => {
     const citations = validateCitations(mixed, CHUNKS);
     expect(citations.grounded).toEqual(["QS. 2:255"]);
     expect(citations.ungrounded).toEqual(["HR. Bukhari no. 99999"]);
-    const decision = refusalDraftDecision(mixed, citations);
+    const decision = refusalDraftDecision(mixed, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("ungrounded_citation");
     expect(decision?.delivery).toBe("product_refusal");
   });
@@ -283,7 +310,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(citations.grounded).toEqual([]);
     expect(citations.ungrounded).toEqual([]);
     expect(isRefusalOnly(twoSentences)).toBe(true);
-    const decision = refusalDraftDecision(twoSentences, citations);
+    const decision = refusalDraftDecision(twoSentences, citations, SYSTEM_PROMPTS);
     expect(decision?.shape).toBe("pure_refusal");
     expect(decision?.delivery).toBe("draft");
   });
@@ -298,7 +325,7 @@ describe("the asserting refusal draft (#443)", () => {
     expect(citations.grounded).toEqual([]);
     expect(citations.ungrounded).toEqual([]);
     expect(isRefusalOnly(en)).toBe(true);
-    expect(refusalDraftDecision(en, citations)?.delivery).toBe("draft");
+    expect(refusalDraftDecision(en, citations, SYSTEM_PROMPTS)?.delivery).toBe("draft");
   });
 
   it("closes the fold: an assertion inside the refusal's own sentence leaves the exemption (#452)", () => {
@@ -327,19 +354,18 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, name).toEqual([]);
       expect(citations.ungrounded, name).toEqual([]);
       expect(isRefusalOnly(draft), name).toBe(false);
-      const decision = refusalDraftDecision(draft, citations);
+      const decision = refusalDraftDecision(draft, citations, SYSTEM_PROMPTS);
       expect(decision?.shape, name).toBe("asserting_refusal");
       expect(decision?.delivery, name).toBe("product_refusal");
     }
   });
 
-  it("closes the frame-as-word-bag: a claim in the frame's own words leaves the exemption (review A1)", () => {
-    // Review A1's rows, reproduced at head ca581b9 before the fix: every word is
-    // one the floor's frame pins, so a rule that read the frame as an unordered
-    // bag admitted them and shipped the model's own sentence verbatim
-    // (`generator_refusal`, no `product_rules` event). The frame is read as
-    // ORDERED runs now, so a permutation of its words is content. These rows are
-    // the gate on that closure.
+  it("closes the frame-as-word-bag: a claim in the frame's own words leaves the exemption", () => {
+    // Every word is one the floor's frame pins, so reading the frame as an
+    // unordered bag would admit these and ship the model's own sentence
+    // verbatim (`generator_refusal`, no `product_rules` event). The frame is
+    // read as ORDERED runs, so a permutation of its words is content; these
+    // rows are the gate on that closure.
     const rows = [
       "We question this. Kami tidak menemukan dalil yang memadai.",
       "Ini pertanyaan kami. Kami tidak menemukan dalil yang memadai.",
@@ -350,22 +376,21 @@ describe("the asserting refusal draft (#443)", () => {
       expect(citations.grounded, draft).toEqual([]);
       expect(citations.ungrounded, draft).toEqual([]);
       expect(isRefusalOnly(draft), draft).toBe(false);
-      const decision = refusalDraftDecision(draft, citations);
+      const decision = refusalDraftDecision(draft, citations, SYSTEM_PROMPTS);
       expect(decision?.shape, draft).toBe("asserting_refusal");
       expect(decision?.delivery, draft).toBe("product_refusal");
     }
   });
 
-  it("reads a symbol-only segment as content, not framing (review A2)", () => {
-    // A residue with no word run at all used to satisfy `[].every(...)`, so any
-    // emoji, dash or punctuation-only segment shipped inside the pure refusal.
-    // Two mechanisms refuse them now: a non-word residue matches no frame run
-    // (the emoji and dash rows — review A2's own evidence), and an EMPTY residue
-    // needs the segment itself to have carried the canonical sentence (the
-    // separator row: `,` is no sentence boundary, so `,,,` survives as its own
-    // segment and normalises away to nothing — exactly the case `[].every`
-    // answered `true`). The bare sentence, whose segment does carry it, is
-    // pinned above.
+  it("reads a symbol-only segment as content, not framing", () => {
+    // A residue with no word run at all would satisfy `[].every(...)`, so any
+    // emoji, dash or punctuation-only segment would ship inside the pure
+    // refusal. Two mechanisms refuse them: a non-word residue matches no frame
+    // run (the emoji and dash rows), and an EMPTY residue needs the segment
+    // itself to have carried the canonical sentence (the separator row: `,` is
+    // no sentence boundary, so `,,,` survives as its own segment and normalises
+    // away to nothing — exactly the case `[].every` answers `true`). The bare
+    // sentence, whose segment does carry it, is pinned above.
     const rows = [
       `Mohon maaf, kami ${DEFAULT_REFUSALS.id} untuk pertanyaan ini. 🤲🤲`,
       `🤲🤲. Kami tidak menemukan dalil yang memadai.`,
@@ -374,13 +399,14 @@ describe("the asserting refusal draft (#443)", () => {
     ];
     for (const draft of rows) {
       expect(isRefusalOnly(draft), draft).toBe(false);
-      expect(refusalDraftDecision(draft, validateCitations(draft, CHUNKS))?.delivery, draft).toBe(
-        "product_refusal",
-      );
+      expect(
+        refusalDraftDecision(draft, validateCitations(draft, CHUNKS), SYSTEM_PROMPTS)?.delivery,
+        draft,
+      ).toBe("product_refusal");
     }
   });
 
-  it("reads a terminal-mark run as the sentence boundary, not a residue (review N1)", () => {
+  it("reads a terminal-mark run as the sentence boundary, not a residue", () => {
     // `SENTENCE_BOUNDARIES` consumes a RUN of terminal marks (`!!!`, `...`, `؟؟`)
     // as the boundary, so the run is structure and ships with the draft rather
     // than being read as a segment residue. That is a DECISION the record states
@@ -391,7 +417,11 @@ describe("the asserting refusal draft (#443)", () => {
     for (const run of rows) {
       const draft = `${run} Kami ${DEFAULT_REFUSALS.id}.`;
       expect(isRefusalOnly(draft), draft).toBe(true);
-      const decision = refusalDraftDecision(draft, validateCitations(draft, CHUNKS));
+      const decision = refusalDraftDecision(
+        draft,
+        validateCitations(draft, CHUNKS),
+        SYSTEM_PROMPTS,
+      );
       expect(decision?.shape, draft).toBe("pure_refusal");
       expect(decision?.trigger, draft).toBe("generator_refusal");
       expect(decision?.delivery, draft).toBe("draft");
@@ -406,9 +436,222 @@ describe("the asserting refusal draft (#443)", () => {
     // only, so this leaves the exemption and is refused.
     const flipped = `Kami menemukan dalil yang memadai. ${REFUSAL_FLOORS.id.head} ${DEFAULT_REFUSALS.id}.`;
     expect(isRefusalOnly(flipped)).toBe(false);
-    expect(refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS))?.delivery).toBe(
-      "product_refusal",
+    expect(
+      refusalDraftDecision(flipped, validateCitations(flipped, CHUNKS), SYSTEM_PROMPTS)?.delivery,
+    ).toBe("product_refusal");
+  });
+});
+
+describe("the system-prompt echo guard", () => {
+  const AYAH_ONLY = [
+    { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
+  ] as never;
+  const BOTH_EXAMPLES = [
+    { id: "c1", text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", metadata: { citation: "QS. 2:255" } },
+    {
+      id: "c2",
+      text: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ",
+      metadata: { citation: "HR. Bukhari no. 1" },
+    },
+  ] as never;
+
+  it("refuses a full system-prompt echo even when every example citation is grounded", () => {
+    const prompt = chatSystemPrompt("id");
+    const citations = validateCitations(prompt, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    const decision = refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS);
+    expect(decision).toEqual(REFUSAL_DRAFT_DECISIONS.prompt_echo);
+    expect(decision?.shape).toBeUndefined();
+    expect(decision?.trigger).toBe("prompt_echo");
+    expect(decision?.delivery).toBe("product_refusal");
+  });
+
+  it("reads the English prompt's echo the same way", () => {
+    const prompt = chatSystemPrompt("en");
+    const citations = validateCitations(prompt, BOTH_EXAMPLES);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
     );
+  });
+
+  it("refuses a full-prompt echo with inline Markdown emphasis inside every rule body", () => {
+    const draft = emphasizeFirstWordOfRules(chatSystemPrompt("id"), "**");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses a reference-linked full prompt echo as prompt_echo", () => {
+    const draft = referenceLinkFirstWordOfRules(chatSystemPrompt("id"));
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses a reference-linked rule-body echo as prompt_echo", () => {
+    const body = ruleBodyOf(chatSystemPrompt("id"), 1);
+    const draft = wrapWordInReferenceLink(`${body} [QS. 2:255]`, 0, "r1");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it.each([
+    ["id", 72],
+    ["en", 56],
+  ] as const)(
+    "refuses a re-wrapped full prompt as prompt_echo when the sentence is split (%s)",
+    (language, width) => {
+      const draft = wrapLines(chatSystemPrompt(language), width);
+      expect(isRefusalDraft(draft)).toBe(false);
+      const citations = validateCitations(draft, BOTH_EXAMPLES);
+      expect(citations.ungrounded).toEqual([]);
+      expect([...citations.grounded].sort()).toEqual(["HR. Bukhari no. 1", "QS. 2:255"]);
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+        REFUSAL_DRAFT_DECISIONS.prompt_echo,
+      );
+    },
+  );
+
+  it.each(["id", "en"] as const)(
+    "refuses a full prompt whose canonical sentence is emphasized (%s)",
+    (language) => {
+      const draft = emphasizeSentenceInPrompt(
+        chatSystemPrompt(language),
+        DEFAULT_REFUSALS[language],
+      );
+      expect(draft).toContain("**");
+      expect(isRefusalDraft(draft)).toBe(false);
+      const citations = validateCitations(draft, BOTH_EXAMPLES);
+      expect(citations.ungrounded).toEqual([]);
+      expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+        REFUSAL_DRAFT_DECISIONS.prompt_echo,
+      );
+    },
+  );
+
+  it("refuses a rule-body echo that does not carry the canonical refusal sentence", () => {
+    const draft = ruleBodyOf(chatSystemPrompt("id"), 4);
+    expect(isRefusalDraft(draft)).toBe(false);
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("leaves a prompt fragment with no complete rule body to the reviewer", () => {
+    const rule = ruleBodyOf(chatSystemPrompt("id"), 5);
+    const fragment = rule.slice(0, rule.lastIndexOf(" "));
+    expect(isRefusalDraft(fragment)).toBe(false);
+    const citations = validateCitations(fragment, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(fragment, citations, SYSTEM_PROMPTS)).toBeNull();
+  });
+
+  it.each([
+    ["inline emphasis", (body: string) => body.replace(/^(\S+)/, "**$1**")],
+    ["an em dash normalized to a hyphen", (body: string) => body.replaceAll("—", "-")],
+    ["a comma removed", (body: string) => body.replaceAll(",", "")],
+    ["straight quotes made curly", (body: string) => body.replace(/"([^"\n]*)"/g, "“$1”")],
+  ] as const)("refuses a rule-body echo with %s as prompt_echo", (_name, reformat) => {
+    const body = ruleBodyOf(chatSystemPrompt("id"), 1);
+    const draft = `${reformat(body)} [QS. 2:255]`;
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an English rule-body echo with smart punctuation as prompt_echo", () => {
+    const draft = `${normalizePunctuation(ruleBodyOf(chatSystemPrompt("en"), 1))} [HR. Bukhari no. 1]`;
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(citations.grounded).toEqual(["HR. Bukhari no. 1"]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it.each([
+    ["markdown-numbered", (prompt: string) => prompt.replace(/^(\d+)\.\s/gm, "**$1.** ")],
+    ["bulleted", (prompt: string) => prompt.replace(/^(\d+)\.\s/gm, "- ")],
+  ] as const)("refuses a %s echo like the full prompt", (_name, reformat) => {
+    const prompt = chatSystemPrompt("id");
+    const draft = reformat(prompt);
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an unnumbered echo like the full prompt", () => {
+    const prompt = chatSystemPrompt("id");
+    const draft = prompt.replace(/^(\d+)\.\s/gm, "");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)).toEqual(
+      REFUSAL_DRAFT_DECISIONS.prompt_echo,
+    );
+  });
+
+  it("refuses an echo of the other language's prompt", () => {
+    // The generator's prompt set holds both languages; an id run that echoes the
+    // en instructions is still instruction text.
+    const draft = chatSystemPrompt("en");
+    const citations = validateCitations(draft, BOTH_EXAMPLES);
+    expect(citations.ungrounded).toEqual([]);
+    expect(refusalDraftDecision(draft, citations, SYSTEM_PROMPTS)?.trigger).toBe("prompt_echo");
+  });
+
+  it("keeps the ungrounded-citation row first when a prompt example is ungrounded", () => {
+    const prompt = chatSystemPrompt("id");
+    const citations = validateCitations(prompt, AYAH_ONLY);
+    expect(citations.ungrounded).toEqual(["HR. Bukhari no. 1"]);
+    const decision = refusalDraftDecision(prompt, citations, SYSTEM_PROMPTS);
+    expect(decision?.shape).toBe("ungrounded_citation");
+    expect(decision?.delivery).toBe("product_refusal");
+  });
+
+  it("leaves a real hybrid refusal on the rules row the reviewer later clears", () => {
+    const hybrid = ["Allah Mahahidup dalam [QS. 2:255].", refusalFloorText("id")].join("\n\n");
+    const citations = validateCitations(hybrid, BOTH_EXAMPLES);
+    expect(citations.grounded).toEqual(["QS. 2:255"]);
+    const decision = refusalDraftDecision(hybrid, citations, SYSTEM_PROMPTS);
+    expect(decision?.shape).toBe("hybrid_refusal");
+    expect(decision?.trigger).toBe("generator_refusal");
+    expect(decision?.delivery).toBe("rules");
+  });
+
+  it("leaves a pure refusal and an ordinary answer unchanged", () => {
+    const pure = refusalFloorText("id");
+    expect(
+      refusalDraftDecision(pure, validateCitations(pure, BOTH_EXAMPLES), SYSTEM_PROMPTS)?.delivery,
+    ).toBe("draft");
+    const ordinary = "Allah Mahahidup dalam [QS. 2:255].";
+    expect(
+      refusalDraftDecision(ordinary, validateCitations(ordinary, BOTH_EXAMPLES), SYSTEM_PROMPTS),
+    ).toBeNull();
+  });
+
+  it("requires the prompt set at the type level — the guard cannot be opted out of", () => {
+    // @ts-expect-error the system prompts are required; omitting them must not compile.
+    const omitted = () => refusalDraftDecision("", { grounded: [], ungrounded: [] });
+    expect(typeof omitted).toBe("function");
   });
 });
 
@@ -422,6 +665,7 @@ describe("the delivered-refusal trigger vocabulary", () => {
       "ungrounded_citation",
       "reviewer_fail",
       "asserting_refusal_draft",
+      "prompt_echo",
     ]);
     // The trap in reading the event kind instead of the value: the Content-free
     // decline records the same `refusal` event kind and ships product copy, but

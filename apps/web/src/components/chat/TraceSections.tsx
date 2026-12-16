@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  DECISION_ESCALATION_REASONS,
+  DECISION_SCREEN_REASONS,
   type ChatTraceChunk,
   type ChatTraceCitationResolution,
   type ChatTraceReviewer,
@@ -190,12 +190,12 @@ export function CitationResolutionSection({
 
 /**
  * The reviewer pre-gate's verdict (ADR-0042), rendered from the frame the server
- * derived: which way the screening call decided, why it escalated, the threshold
- * the outcome was computed against when the frame carries one, and how every
- * citation scored. An unscored citation reads as "not judged" — the pre-gate could
- * not judge it, and a zero would be a number it never produced. One the frame
- * marks unattested reads as "no passage": the screen could not attest it, and
- * that is why the whole call was skipped.
+ * derived: whether the citation screen cleared, why it recorded unclear, the
+ * threshold the outcome was computed against when the frame carries one, and how
+ * every citation scored. An unscored citation reads as "not judged" — the screen
+ * could not judge it, and a zero would be a number it never produced. One the
+ * frame marks unattested reads as "no passage": the screen could not attest it
+ * and recorded unclear, and the paid reviewer still decides the draft.
  */
 export function ReviewerSection({
   reviewer,
@@ -212,7 +212,9 @@ export function ReviewerSection({
       <p data-testid="trace-reviewer-outcome" className="mt-1 text-sm text-card-foreground">
         {t(
           locale,
-          reviewer.outcome === "skip" ? "traceReviewerOutcomeSkip" : "traceReviewerOutcomeEscalate",
+          reviewer.outcome === "cleared"
+            ? "traceReviewerOutcomeCleared"
+            : "traceReviewerOutcomeUnclear",
         )}
       </p>
       {reviewer.reason !== undefined && (
@@ -274,13 +276,13 @@ export function ReviewerSection({
 }
 
 /**
- * The event's escalation reason in the reader's language. The key set is the
+ * The screen's unclear reason in the reader's language. The key set is the
  * contract's own closed vocabulary, so a reason added there fails the typecheck
  * here until its copy exists. The lookup is an own-property test, not a
  * truthiness read: the reason is an opaque string, and `__proto__`/`constructor`
  * must reach the verbatim fallback rather than an inherited member.
  */
-const REVIEWER_REASON_KEYS: Record<(typeof DECISION_ESCALATION_REASONS)[number], MessageKey> = {
+const REVIEWER_REASON_KEYS: Record<(typeof DECISION_SCREEN_REASONS)[number], MessageKey> = {
   below_threshold: "traceReviewerReasonBelowThreshold",
   no_items: "traceReviewerReasonNoItems",
   no_passage: "traceReviewerReasonNoPassage",

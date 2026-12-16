@@ -62,7 +62,7 @@ export function createChatCompletionsDecider(opts: ChatCompletionsDeciderOptions
     authorization: `Bearer ${apiKey}`,
   };
 
-  /** Estimated input cost of a vendor-reaching failed attempt (C2, ADR-0022). */
+  /** Estimated input cost of a vendor-reaching failed attempt (ADR-0022). */
   const attemptCost = (startedAt: number, promptChars: number) =>
     computeCost(
       modelId,
@@ -197,7 +197,7 @@ export function createChatCompletionsDecider(opts: ChatCompletionsDeciderOptions
       // The privacy guard at the seam (ADR-0043, ADR-0044 PromptSpec parity):
       // a personal-data spec may never reach a vendor whose config forbids it.
       // The failure is raised before the wire, so the refusal spends nothing
-      // and the caller's fail-open path (escalate to the LLM reviewer) runs.
+      // and the caller's fail-open handling runs.
       spec.personalData && !vendor.personalDataAllowed
         ? Effect.fail(
             new ProviderError({

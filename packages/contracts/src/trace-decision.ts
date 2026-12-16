@@ -1,14 +1,14 @@
 import * as v from "valibot";
 
 /**
- * The decision screen's detail record: what the screen concluded about a stage's
- * fast path, and the per-item verdicts it concluded it on — with the closed
- * escalation vocabulary its `reason` draws from. The `decision` event envelope that
+ * The decision screen's detail record: what the screen concluded about the
+ * draft's citations, and the per-item verdicts it concluded it on — with the
+ * closed vocabulary its `reason` draws from. The `decision` event envelope that
  * carries this record is composed in `./trace-answer`.
  */
 
 /**
- * The closed vocabulary of a **decision-model screen's** escalation reasons, one
+ * The closed vocabulary of a **decision-model screen's** unclear reasons, one
  * per situation every adoption can reach: `below_threshold` (a scored item
  * missed the threshold), `no_items` (nothing to judge), `no_passage` (an item
  * carries no passage to judge it against, so no call was made for it),
@@ -17,7 +17,7 @@ import * as v from "valibot";
  * the event's `purpose`, never here — and closed so a reader of a persisted
  * trace can tell the situations apart without reading the caller's code.
  */
-export const DECISION_ESCALATION_REASONS = [
+export const DECISION_SCREEN_REASONS = [
   "below_threshold",
   "no_items",
   "no_passage",
@@ -25,17 +25,34 @@ export const DECISION_ESCALATION_REASONS = [
   "vendor_failure",
 ] as const;
 
+/**
+ * The decision screen's outcome. `skip` and `escalate` are the legacy spellings
+ * of `cleared` and `unclear`; persisted traces still carry them, so the reader
+ * maps them into the current vocabulary and new events never write the legacy
+ * names.
+ */
+const DecisionOutcomeSchema = v.pipe(
+  v.picklist(["cleared", "unclear", "skip", "escalate"]),
+  v.transform((outcome) => {
+    if (outcome === "skip") return "cleared" as const;
+    if (outcome === "escalate") return "unclear" as const;
+    return outcome;
+  }),
+);
+
 export const DecisionDetailSchema = v.object({
   /** Caller-supplied label for the screen (e.g. "citation_support"). */
   purpose: v.optional(v.string()),
   /**
-   * What the call concluded about the stage's fast path: `skip` clears it,
-   * `escalate` defers to the stage's existing path. Fail-open is caller-side:
-   * an unusable answer and a vendor failure both land on `escalate`.
+   * What the screen concluded about the items it judged: `cleared` means every
+   * item met its threshold, `unclear` means it could not clear every item and
+   * `reason` says which situation applied. The value is the screen's own
+   * verdict, never a routing instruction — a stage decides what its screen's
+   * result earns.
    */
-  outcome: v.picklist(["skip", "escalate"]),
-  /** Why the call escalated — absent on a `skip`; see `DECISION_ESCALATION_REASONS`. */
-  reason: v.optional(v.picklist(DECISION_ESCALATION_REASONS)),
+  outcome: DecisionOutcomeSchema,
+  /** Why the screen did not clear — absent on `cleared`; see `DECISION_SCREEN_REASONS`. */
+  reason: v.optional(v.picklist(DECISION_SCREEN_REASONS)),
   /** The per-item score threshold the outcome was computed against. */
   threshold: v.optional(v.number()),
   /** Per-item verdicts in request order: `index` the caller's position, `key`

@@ -60,7 +60,11 @@ export type ChatPipelineDeps = {
    * names can fall behind the retriever's options.
    */
   retrieval: ChatRetrievalTuning;
-  /** Skip the reviewer LLM call (eval refusal cases, budget-capped runs). */
+  /**
+   * Skip the reviewer LLM call (eval refusal cases, test/CLI runs). Every draft
+   * that would be reviewed is then refused with the product's own copy; a pure
+   * refusal still ships as written, and production wiring requires a reviewer.
+   */
   skipReviewer?: boolean;
   /** The run's decline seam. Absent = the domain's own content-free decline, so a route the
    * gate marked content-free is answered from canned copy and neither paid tail stage is

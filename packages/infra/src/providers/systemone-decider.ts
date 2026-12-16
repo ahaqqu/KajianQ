@@ -107,7 +107,7 @@ export function createSystemOneDecider(opts: SystemOneDeciderOptions): Decider {
     authorization: `Bearer ${apiKey}`,
   };
 
-  /** Estimated input cost of a vendor-reaching failed attempt (C2, ADR-0022). */
+  /** Estimated input cost of a vendor-reaching failed attempt (ADR-0022). */
   const attemptCost = (startedAt: number, promptChars: number) =>
     computeCost(
       modelId,
@@ -158,7 +158,7 @@ export function createSystemOneDecider(opts: SystemOneDeciderOptions): Decider {
       const bodyText = await res.text().catch(() => "");
       // 5xx maps to `server` via errorKindForStatus, so the retry policy backs off
       // like any 5xx. The vendor was reached, so the attempt's estimated input spend
-      // rides on the error (C2).
+      // rides on the error.
       throw withAttemptCost(
         new ProviderError({
           kind: errorKindForStatus(res.status),
@@ -234,7 +234,7 @@ export function createSystemOneDecider(opts: SystemOneDeciderOptions): Decider {
       // The privacy guard at the seam (ADR-0043, ADR-0044 PromptSpec parity): a
       // personal-data spec may never reach a vendor whose config forbids it. The
       // failure is raised before the wire, so the refusal spends nothing and the
-      // caller's fail-open path (escalate to the LLM reviewer) runs.
+      // caller's fail-open handling runs.
       spec.personalData && !vendor.personalDataAllowed
         ? Effect.fail(
             new ProviderError({

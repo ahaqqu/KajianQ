@@ -100,9 +100,10 @@ export type ChatCitationOccurrence = v.InferOutput<typeof ChatCitationOccurrence
  * event — the answer is a Refusal or a Content-free decline — and never empties
  * the list, so a hybrid answer carries both. It is not a claim that the draft
  * was replaced: a pure refusal delivers the draft that already was the canonical
- * sentence, and a hybrid refusal delivers that draft with the product rules'
- * copy appended; every other refusal delivers product copy in the draft's
- * place. `dhaifWarning` tells the UI to render the deterministic warning card
+ * sentence, and a hybrid refusal the paid reviewer passed delivers that draft
+ * with the product rules' copy appended; a hybrid the reviewer failed, could
+ * not read, or was not called for delivers product copy in the draft's place,
+ * as does every other refusing shape. `dhaifWarning` tells the UI to render the deterministic warning card
  * the answer text carries. `messageId` is the message this frame decorates — the
  * chat message id the transcript returns for the same answer.
  */

@@ -21,24 +21,25 @@ export { validateCitations } from "./chat-citation-validator";
 export { recordCitationResolutions } from "./chat-reviewer-resolutions";
 
 /**
- * The reviewer pre-gate (ADR-0042 adoption): one batched
- * decision-model call screens every citation of a draft answer before the paid
- * LLM reviewer runs. This module is the **reference implementation of the
- * decision-model serving pattern** every later adoption reuses:
+ * The reviewer pre-gate (ADR-0042 adoption): at most one batched decision call
+ * screens a draft's citations before the LLM reviewer runs, only when it has a
+ * judgeable citation. It is a **citation screen, not a delivery decision**: its
+ * verdict is recorded on the trace as the reading (`cleared` or `unclear`); the
+ * paid reviewer runs either way. This module is the **reference implementation
+ * of the decision-model serving pattern** every later adoption reuses:
  *
  *  1. the serving role's `Decider` is injected (never constructed here — the
  *     vendor is config, ADR-0009/ADR-0022), and its absence means the stage
- *     runs the full reviewer with no pre-gate;
- *  2. every judgment item is one question in **one** request, keyed by
- *     position, with the state carrying what is being judged;
+ *     reviews with no screen;
+ *  2. every item is one question in **one** request, keyed by position, with the
+ *     state carrying what is being judged;
  *  3. the call's spend lands on the trace as an `llm_call` event and the
  *     verdict as a `decision` event, so the trace total stays the sum of
  *     recorded calls (traceability rule 2);
  *  4. **fail-open**: anything short of an explicit all-items-cleared answer —
  *     a low or out-of-range score, a missing/unreadable answer, a vendor
  *     failure, an item no retrieved passage grounds, or no items at all —
- *     returns `escalate`, i.e. the existing path.
- *
+ *     records `unclear` with its reason, never a clear.
  * A citation's item carries the passages it **stands on**, read through the gate's
  * own grounding rule: every address the label declares, each passage with the
  * address it was retrieved under, so the vendor weighs the declared addresses one
@@ -46,13 +47,12 @@ export { recordCitationResolutions } from "./chat-reviewer-resolutions";
  * if every declared address has a passage that supports the claim — because a
  * state the question does not describe is one the model can read as its head
  * alone. A citation whose addresses do not all carry text is unattestable and
- * escalates with its own recorded reason.
+ * records `unclear` with its own reason.
  *
- * The trust property it protects: *an answer is never cleared by the decision
- * model alone.* The pre-gate only ever **skips** the LLM reviewer on an explicit
- * all-items-cleared answer; every other outcome keeps the full review. The
- * failure it guards against is the reverse: a malformed or failed response read
- * as a pass.
+ * The trust property it protects: *a citation verdict is not a delivery
+ * decision.* The screen's result never withholds a draft from the reviewer and
+ * never delivers one without it; the failure it guards against is a malformed
+ * or failed response read as a clear.
  *
  * The question wording is the domain pack's (the language-neutral citation
  * question the decision bench scores — ADR-0042), so the engine's `DecisionSpec`
@@ -63,7 +63,7 @@ export { recordCitationResolutions } from "./chat-reviewer-resolutions";
 export const CITATION_SUPPORT_PURPOSE = "citation_support";
 
 /** Per-citation Noul ≥ this value = supported (ADR-0042); every citation
- * clearing it is what makes the draft reviewed-clean. */
+ * clearing it is what the screen reports as `cleared`. */
 export const CITATION_SUPPORT_THRESHOLD = 0.5;
 
 /** One citation the pre-gate will judge: what was claimed, and the text it stands on. */
@@ -78,13 +78,13 @@ export type CitationPregateItem = {
    * address's passages in context order. **Empty means the pre-gate cannot attest
    * the citation as written** — a declared address carries no usable text, never
    * that the claim is supported; {@link unattestedLabels} names such items and the
-   * pre-gate escalates on them without a call.
+   * pre-gate records `unclear` for them without a call.
    */
   passages: readonly CitedPassage[];
 };
 
-/** The pre-gate's verdict: the stage either skips its paid path or runs it. */
-export type CitationPregateOutcome = { kind: "skip" } | { kind: "escalate" };
+/** The citation screen's verdict: every citation cleared, or at least one did not. */
+export type CitationPregateOutcome = { kind: "cleared" } | { kind: "unclear" };
 
 /** The question key for citation position `index` (`c0`, `c1`, …). */
 export function citationQuestionKey(index: number): string {
@@ -93,7 +93,7 @@ export function citationQuestionKey(index: number): string {
 
 /**
  * A usable Noul answer: finite **and** within the seam's 0..1 range — `5` would
- * otherwise read as support and skip the paid reviewer.
+ * otherwise read as support instead of an unusable answer.
  */
 export function isNoulScore(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && value <= 1;
@@ -101,7 +101,7 @@ export function isNoulScore(value: number): boolean {
 
 /**
  * Build the batched decision request for a draft, or `null` when the draft
- * carries no citation-shaped span at all (nothing to clear → no call, no spend).
+ * carries no citation-shaped span at all (nothing to judge → no call, no spend).
  *
  * One question per citation position, in draft order, carrying the claim span and
  * the passages it stands on — each named by the address it was retrieved under —
@@ -159,17 +159,18 @@ export function planCitationPregate(input: {
  * The labels of the items the pre-gate cannot attest: no fully grounded passage
  * set, so the screen has nothing to judge the claim against. That is not a low
  * score — it is "nothing to clear against" — and {@link runCitationPregate}
- * escalates on it before calling the vendor, so an incomplete passage set never
- * reaches the vendor as evidence.
+ * records `unclear` on it before calling the vendor, so an incomplete passage
+ * set never reaches the vendor as evidence.
  */
 export function unattestedLabels(items: readonly CitationPregateItem[]): string[] {
   return items.filter((item) => item.passages.length === 0).map((item) => item.label);
 }
 
 /**
- * Run the pre-gate for one draft and record its trace events. Never fails: a
- * vendor failure is classified, traced, and escalated (fail-open), so the
- * caller's effect channel stays clean.
+ * Run the citation screen for one draft and record its trace events. Never
+ * fails: a vendor failure is classified, traced, and recorded `unclear`
+ * (fail-open), so the caller's effect channel stays clean. The returned verdict
+ * is the screen's own reading; it does not decide whether the reviewer runs.
  */
 export function runCitationPregate(input: {
   decider: Decider;
@@ -186,29 +187,30 @@ export function runCitationPregate(input: {
   const purpose = CITATION_SUPPORT_PURPOSE;
   const plan = planCitationPregate({ draft: input.draft, chunks: input.chunks });
 
-  // No citation, no judgment: the pre-gate cannot attest anything about a
-  // draft it has nothing to check, so it must not clear it. Escalate — the
-  // LLM reviewer sees exactly what it sees today.
+  // No citation, no judgment: the screen has nothing to check, so it cannot
+  // record a clear for the draft. `unclear` with its own reason is the honest
+  // reading; the reviewer runs regardless.
   if (plan === null) {
     input.run.record({
       stage: input.stage,
       kind: "decision",
-      detail: { purpose, outcome: "escalate", reason: "no_items", threshold, items: [] },
+      detail: { purpose, outcome: "unclear", reason: "no_items", threshold, items: [] },
       at: input.run.now(),
     });
-    return Effect.succeed({ kind: "escalate" });
+    return Effect.succeed({ kind: "unclear" });
   }
 
   // A citation standing on no fully grounded passage cannot be attested: the
   // vendor would be shown part or none of it, and a score from that request could
-  // clear a draft nothing retrieved supports. Escalate before the call.
+  // read as a clear for a draft nothing retrieved supports. Record `unclear`
+  // before the call.
   if (unattestedLabels(plan.items).length > 0) {
     input.run.record({
       stage: input.stage,
       kind: "decision",
       detail: {
         purpose,
-        outcome: "escalate",
+        outcome: "unclear",
         reason: "no_passage",
         threshold,
         // No call was made; `unattested` names the items with nothing to judge.
@@ -217,7 +219,7 @@ export function runCitationPregate(input: {
       },
       at: input.run.now(),
     });
-    return Effect.succeed({ kind: "escalate" });
+    return Effect.succeed({ kind: "unclear" });
   }
 
   return Effect.match(input.decider.decide(plan.spec), {
@@ -244,7 +246,7 @@ export function runCitationPregate(input: {
       const unusable = items.some((item) => item.score === undefined);
       const below = items.some((item) => item.score !== undefined && item.score < threshold);
       // A vendor-side doubt (no usable answer) is reported as such; a scored
-      // item below the threshold is the content-side doubt. Both escalate.
+      // item below the threshold is the content-side doubt. Both are `unclear`.
       const reason = unusable
         ? ("malformed_answer" as const)
         : below
@@ -255,14 +257,14 @@ export function runCitationPregate(input: {
         kind: "decision",
         detail: {
           purpose,
-          outcome: reason === undefined ? "skip" : "escalate",
+          outcome: reason === undefined ? "cleared" : "unclear",
           ...(reason !== undefined ? { reason } : {}),
           threshold,
           items,
         },
         at: input.run.now(),
       });
-      return reason === undefined ? { kind: "skip" as const } : { kind: "escalate" as const };
+      return reason === undefined ? { kind: "cleared" as const } : { kind: "unclear" as const };
     },
     onFailure: (error: ProviderError) => {
       // An attempt that reached the vendor spent real tokens even though it
@@ -283,14 +285,14 @@ export function runCitationPregate(input: {
         kind: "decision",
         detail: {
           purpose,
-          outcome: "escalate",
+          outcome: "unclear",
           reason: "vendor_failure",
           threshold,
           items: plan.items.map((item, index) => ({ index, key: item.label })),
         },
         at: input.run.now(),
       });
-      return { kind: "escalate" as const };
+      return { kind: "unclear" as const };
     },
   });
 }

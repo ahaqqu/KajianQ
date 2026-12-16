@@ -18,6 +18,7 @@ const REFUSAL_DELIVERY: Record<RefusalTrigger, boolean> = {
   ungrounded_citation: true,
   reviewer_fail: true,
   asserting_refusal_draft: true,
+  prompt_echo: true,
   content_free_decline: false,
 };
 
