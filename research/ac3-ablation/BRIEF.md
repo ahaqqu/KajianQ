@@ -6,6 +6,12 @@ between the record read and the worktree was the prompt-echo research merge). Ow
 the measurement owed since #429; this run is read-only against the staging corpus, spends a
 capped provider budget, and ships no production code, gate, contract, ADR or SPECS edit.
 
+**Correction before the first paid experiment (disclosed).** The dispatch says "all 20 v0
+questions"; the fixture at `65ff1d6` carries **21** questions (`gs-v0-001`–`006`, `008`–`022`; no
+`007`), which the record's later full runs also call the 21-row Golden Set. I wrote "20" in the
+original text of this line and in §5; it is corrected here before any paid call, and the run
+measures all 21 fixture rows. The pre-registered predictions and kill condition are unchanged.
+
 ## 0. The record, checked first (reported + recorded)
 
 I read QA #429 (the AC3 paragraph and verdict), #431 (and its later comments), #516, #376,
@@ -34,7 +40,7 @@ run, labelled `measured` below.
 
 ## 1. Claim under test (falsifiable)
 
-On the current Golden Set v0 fixture (20 questions at `65ff1d6`), with the production router model,
+On the current Golden Set v0 fixture (21 questions at `65ff1d6`), with the production router model,
 embedder, retrieval rerank and staging corpus held constant, **the router arm's mean source-type
 recall and mean citation-address recall are each at least the single-query baseline's**. The
 baseline is the pre-router retrieval path: one retrieval query carrying the verbatim question, no
@@ -116,7 +122,7 @@ arms — and the observed outcome is compared with the #429 trace.
 - Wall clock: ~90 minutes; at most two harness runs. Spend cap **$0.50**; every paid call
   (model, purpose, tokens, latency, computed cost) is written to `data/paid-ledger.jsonl`; the
   ledger's total is checked after each question and the run stops before exceeding the cap.
-- Expected paid calls: 20 router calls (B) + one batched embedding call per arm per question (A
+- Expected paid calls: 21 router calls (B) + one batched embedding call per arm per question (A
   and B) + one rerank call per retrieval with ≥2 fused candidates per arm. Embedding/rerank spend
   is estimated from the checked-in prices before the run; the first question's recorded cost sets
   the per-question envelope, and the run stops if the projection exceeds $0.50.
