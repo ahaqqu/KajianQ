@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   CALLER_PRIORITY_K,
   CHAIN_EVIDENCE_TRACE_LIMIT,
@@ -9,6 +9,7 @@ import {
 } from "@app/contracts";
 import { decisionBenchRunPin, runStoreEffect } from "@app/kajianq-domain";
 import { createMemoryRagStore } from "@app/kajianq-domain/test-utils/memory-rag-store";
+import { runFail } from "@app/rag-core/testing";
 import {
   authGuard,
   buildChatWiring,
@@ -448,6 +449,36 @@ describe("createProvidersFromEnv", () => {
     // An absent key is reported for ops visibility but is not a config
     // failure: the reviewer runs with or without the citation screen.
     expect(createProvidersFromEnv({}).missingKeys).toContain(decisionKeyEnv);
+  });
+});
+
+describe("the reviewer role's transport budget", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("makes one attempt on a transport failure instead of retrying the timeout", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls += 1;
+        throw new TypeError("network down");
+      }),
+    );
+    const providers = createProvidersFromEnv({
+      OLLAMA_API_KEY: "sk-ollama",
+      GOOGLE_EMBEDDING_API_KEY: "sk-google",
+    });
+    if (providers.reviewer === null) throw new Error("test setup: reviewer must be wired");
+    const err = await runFail(
+      providers.reviewer.generate({
+        turns: [{ role: "user", content: "hi" }],
+        personalData: true,
+      }),
+    );
+    expect(err.kind).toBe("exhausted");
+    expect(calls).toBe(1);
   });
 });
 

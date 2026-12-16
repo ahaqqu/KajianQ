@@ -14,7 +14,12 @@ export { authGuard } from "./auth";
 // Re-exported so the chat route keeps its import count within the agentic cap.
 export { answerFramesFor, rehydrateTranscript } from "./chat-citations";
 export { chunkFetcher, narratorFetcher, traceRefused } from "./chat-trace";
-export { CHAT_SERVING_ROLES, createProvidersFromEnv, type ChatProviders } from "./chat-providers";
+export {
+  CHAT_SERVING_ROLES,
+  createProvidersFromEnv,
+  REVIEWER_RETRY_SCHEDULE,
+  type ChatProviders,
+} from "./chat-providers";
 // The build entry stays importable from this module: every route and test names one
 // wiring module, and the split is an internal file-size concern.
 export { buildChatWiring, type ChatWiringOptions, type ChatWiring } from "./chat-wiring-build";

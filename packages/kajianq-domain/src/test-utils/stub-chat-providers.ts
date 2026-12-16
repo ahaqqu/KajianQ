@@ -62,6 +62,8 @@ export type StubChatProviderOverrides = {
   generatorReplies?: readonly string[];
   /** The reviewer stub's verdict (default `pass`). */
   reviewerVerdict?: "pass" | "fail";
+  /** The reviewer stub's call fails (the transport-failure path). */
+  reviewerFails?: boolean;
   /** Omit `stream` so the generator's non-streaming fallback is exercised. */
   noStream?: boolean;
   /** The generator's call fails, so a run can fail after retrieval has spent. */
@@ -196,10 +198,15 @@ export function createStubChatProviders(overrides: StubChatProviderOverrides = {
     // deterministic validator (the gate that must hold without any LLM).
     reviewerProvider: {
       generate: () =>
-        Effect.succeed({
-          text: JSON.stringify({ verdict: overrides.reviewerVerdict ?? "pass", reason: "stub" }),
-          cost: cost("stub-reviewer", 1),
-        }),
+        overrides.reviewerFails === true
+          ? Effect.fail(new Error("stub reviewer call failed"))
+          : Effect.succeed({
+              text: JSON.stringify({
+                verdict: overrides.reviewerVerdict ?? "pass",
+                reason: "stub",
+              }),
+              cost: cost("stub-reviewer", 1),
+            }),
     },
     embedder: {
       embed: (spec) =>

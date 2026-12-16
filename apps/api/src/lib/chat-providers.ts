@@ -1,5 +1,11 @@
 import type { Decider, Provider } from "@app/rag-core";
-import { loadProviderConfig, resolveDecider, resolveRole, type ProviderConfig } from "@app/infra";
+import {
+  loadProviderConfig,
+  perKindRetrySchedule,
+  resolveDecider,
+  resolveRole,
+  type ProviderConfig,
+} from "@app/infra";
 import { decisionBenchRunPin } from "@app/kajianq-domain";
 
 /**
@@ -19,6 +25,16 @@ export const CHAT_SERVING_ROLES = [
   "embedder",
   "decision",
 ] as const;
+
+/**
+ * The reviewer is the final gate of an interactive request: a transport or
+ * server failure refuses the draft text instead of retrying the request timeout
+ * for another full wait. Rate-limit retries stay (they return immediately and
+ * back off briefly); a transport outage gets one attempt.
+ */
+export const REVIEWER_RETRY_SCHEDULE = perKindRetrySchedule("500 millis", "50 millis", {
+  faultRetries: 0,
+});
 
 export type ChatProviders = {
   router: Provider;
@@ -83,8 +99,11 @@ export function createProvidersFromEnv(
   };
   // The reviewer's missing keys are collected even when the role resolves to
   // null, so the ops report names the key that would unblock the reviewer.
-  const reviewerMissing = resolveRole(config, "reviewer", { env }).missingKeys;
-  for (const key of reviewerMissing) missing.add(key);
+  const reviewerRole = resolveRole(config, "reviewer", {
+    env,
+    retrySchedule: REVIEWER_RETRY_SCHEDULE,
+  });
+  for (const key of reviewerRole.missingKeys) missing.add(key);
   // The pre-gate is active exactly when its key is bound: an absent key is reported for
   // ops, not treated as a config failure — the reviewer runs with or without the screen,
   // and the screen's outcome never decides delivery. `personalData: true` because its
@@ -97,7 +116,7 @@ export function createProvidersFromEnv(
   return {
     router: resolve("cheap"),
     generator: resolve("generator"),
-    reviewer: roleHasKey(config, env, "reviewer") ? resolve("reviewer") : null,
+    reviewer: roleHasKey(config, env, "reviewer") ? reviewerRole.provider : null,
     // Head-first: the eligible chain's first candidate serves, and a failure
     // does not walk the rest — the caller's fail-open path is the fallback.
     decider: decisionRole.deciders[0]?.decider ?? null,

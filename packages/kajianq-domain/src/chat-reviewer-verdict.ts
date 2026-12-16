@@ -1,5 +1,10 @@
 import { Effect } from "effect";
-import type { AssembledContext, Draft, RunContextService } from "@app/rag-core";
+import {
+  ProviderError,
+  type AssembledContext,
+  type Draft,
+  type RunContextService,
+} from "@app/rag-core";
 import { applyProductRules } from "./chat-postprocess";
 import {
   buildReviewMessages,
@@ -52,11 +57,29 @@ export function parseReviewerVerdict(text: string): ReviewerVerdict {
 }
 
 /**
+ * The reviewer's completion budget: the reply is one JSON verdict with its
+ * reason, so a cap bounds a runaway or long-reason verdict and keeps the call
+ * inside the provider's request timeout. A reply cut at the cap still carries
+ * its explicit `verdict` signal for the parser.
+ */
+export const REVIEWER_MAX_OUTPUT_TOKENS = 4096;
+
+/** What one paid reviewer call earned: a parsed verdict, or a call that failed. */
+export type PaidReviewResult =
+  | { kind: "verdict"; verdict: ReviewerVerdict }
+  | { kind: "failed"; reason: string };
+
+/**
  * One paid reviewer call: the draft, the generator's own evidence and the
  * generator instructions as reference go to the configured reviewer, and both
- * the call's cost and the complete reply land on the run's trace. The stage chooses what the verdict earns; this helper only
- * makes the call and records it, so every reviewer path (ordinary and hybrid)
- * costs and traces the same way.
+ * the call's cost and its reply land on the run's trace. The stage chooses what
+ * the verdict earns; this helper only makes the call and records it, so every
+ * reviewer path (ordinary and hybrid) costs and traces the same way.
+ *
+ * A failed call is not a verdict: the provider error's failed attempts stay on
+ * the cost trail, no `review` event is invented (there is no reviewer reply to
+ * record and no parse to flag), and the stage refuses the draft text with the
+ * product's reviewer refusal copy.
  */
 export function runPaidReview(
   provider: ReviewerLlmSeam,
@@ -64,11 +87,29 @@ export function runPaidReview(
   draft: Draft,
   grounded: readonly string[],
   run: Pick<RunContextService, "now" | "record">,
-): Effect.Effect<ReviewerVerdict, { cause: unknown }> {
+): Effect.Effect<PaidReviewResult> {
   return Effect.gen(function* () {
-    const reply = yield* provider
-      .generate({ turns: buildReviewMessages(context, draft.text), personalData: true })
-      .pipe(Effect.mapError((cause: unknown) => ({ cause })));
+    const outcome = yield* Effect.match(
+      provider.generate({
+        turns: buildReviewMessages(context, draft.text),
+        personalData: true,
+        options: { max_tokens: REVIEWER_MAX_OUTPUT_TOKENS },
+      }),
+      {
+        onSuccess: (reply) => ({ ok: true as const, reply }),
+        onFailure: (cause: unknown) => ({ ok: false as const, cause }),
+      },
+    );
+    if (!outcome.ok) {
+      recordFailedReviewAttempts(run, outcome.cause);
+      return {
+        kind: "failed" as const,
+        reason: `reviewer: the review call failed${
+          outcome.cause instanceof ProviderError ? ` (${outcome.cause.kind})` : ""
+        }`,
+      };
+    }
+    const reply = outcome.reply;
     run.record({
       stage: "reviewer",
       kind: "llm_call",
@@ -94,8 +135,28 @@ export function runPaidReview(
       },
       at: run.now(),
     });
-    return parsed;
+    return { kind: "verdict" as const, verdict: parsed };
   });
+}
+
+/**
+ * Record the failed reviewer attempts' estimated spend on the trace, under the
+ * runner's label for a vendor-reaching failure (traceability rule 4).
+ */
+function recordFailedReviewAttempts(
+  run: Pick<RunContextService, "now" | "record">,
+  cause: unknown,
+): void {
+  if (!(cause instanceof ProviderError)) return;
+  for (const cost of cause.attemptCosts ?? []) {
+    run.record({
+      stage: "reviewer",
+      kind: "llm_call",
+      detail: { purpose: "failed-attempt" },
+      cost,
+      at: run.now(),
+    });
+  }
 }
 
 /**
