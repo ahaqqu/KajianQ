@@ -180,9 +180,8 @@ export function isEarnedRefusal(
  * canned copy for a route carrying no question. `generator_refusal` records the
  * delivered sentence-carrying shapes that return the draft (a pure refusal, or a
  * hybrid after the paid reviewer passed it) and is recorded only at that
- * delivery, so the trace carries exactly one refusal event. Every other trigger
- * REPLACES the delivered text with product copy — `reviewer_fail` also covers a
- * hybrid refused for want of a reviewer — the invariant `traceRefused` relies on.
+ * delivery. Every other trigger REPLACES the delivered text with product copy —
+ * `reviewer_fail` also covers a hybrid refused for want of a reviewer.
  */
 export type RefusalTrigger =
   | "generator_refusal"
@@ -277,8 +276,9 @@ export const REFUSAL_DRAFT_DECISIONS = {
  * the prompt-echo backstop before the sentence is read, so a verbatim or
  * ordinarily formatted echo is refused cheaply on every path, a no-reviewer run
  * included. The fold is a backstop, not the delivery guarantee: a decorated,
- * hidden or paraphrased echo that slips past it is answer content and reaches
- * the paid reviewer, or is refused by the stage when no reviewer is wired.
+ * hidden or paraphrased echo that slips past it is answer content — reviewed
+ * when it reaches the reviewer, refused as asserting without a citation, or
+ * left on an ordinary draft's existing pre-gate/no-provider path.
  */
 export function refusalDraftDecision(
   text: string,

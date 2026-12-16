@@ -52,8 +52,11 @@ import { runPaidReview, withProductRules } from "./chat-reviewer-verdict";
  * it like any other draft (pass delivers it through the Always rules, fail or
  * an unreadable verdict ships the reviewer refusal), and a run with no reviewer
  * or a skipped one refuses it with the product's own copy. The deterministic
- * echo guard remains a cheap backstop for prompt echoes; instruction text that
- * slips past it is reviewed, or refused when nothing reviewed it.
+ * echo guard remains a cheap backstop for prompt echoes. Instruction text that
+ * slips past it is reviewed when the draft reaches the reviewer; a hybrid never
+ * reaches the rules without that review and is refused when no reviewer is
+ * available, while an ordinary draft keeps the existing pre-gate/no-provider
+ * routing.
  */
 
 /** The serving name for the reviewer LLM seam (ADR-0043 `personalData` flag). */
