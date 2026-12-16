@@ -248,8 +248,7 @@ describe("printSummary (#290, #340)", () => {
     try {
       printSummary("eval:smoke", {
         runId: "run-1",
-        questionCount: result.results.length,
-        result,
+        result: { asked: result.results.length, ...result },
         costMicroUsd: 25,
         questions,
         ...extra,
@@ -592,6 +591,25 @@ describe("printSummary (#290, #340)", () => {
     expect(printed).not.toMatch(/^ {2}failed: q2 /m);
   });
 
+  it("prints the run's own asked count, never a caller-supplied questionCount", () => {
+    // Mutation: reading a caller count into the headline — the summary's question
+    // count would disagree with the verdict's.
+    const printed = printedSummary(
+      {
+        asked: 3,
+        passed: 2,
+        failed: 0,
+        skipped: 0,
+        budgetExceeded: false,
+        results: [scored, scoredOutcome("gs-v0-010", { passed: true })],
+      },
+      FIXTURE,
+      { questionCount: 30 },
+    );
+    expect(printed).toContain("  questions: 3  passed: 2  failed: 0  skipped: 0");
+    expect(printed).not.toContain("questions: 30");
+  });
+
   it("refuses to print a summary with no fixture in hand (B4)", () => {
     const result = {
       passed: 0,
@@ -600,9 +618,9 @@ describe("printSummary (#290, #340)", () => {
       budgetExceeded: false,
       results: [failed],
     };
-    expect(() =>
-      printSummary("eval:smoke", { runId: "run-1", questionCount: 1, result, costMicroUsd: 25 }),
-    ).toThrow(/requires the fixture's questions/);
+    expect(() => printSummary("eval:smoke", { runId: "run-1", result, costMicroUsd: 25 })).toThrow(
+      /requires the fixture's questions/,
+    );
   });
 });
 
@@ -635,8 +653,8 @@ describe("exitPolicy (#364)", () => {
     // Mutation: dropping the `failed` clause.
     const input = {
       runId: "run-7",
-      questionCount: 1,
       result: {
+        asked: 1,
         passed: 0,
         failed: 1,
         skipped: 0,
@@ -659,8 +677,8 @@ describe("exitPolicy (#364)", () => {
     // Mutation: dropping the `skipped` clause — what makes `eval:run` agree with the smoke.
     const input = {
       runId: "run-7",
-      questionCount: 1,
       result: {
+        asked: 1,
         passed: 0,
         failed: 0,
         skipped: 1,
@@ -682,8 +700,8 @@ describe("exitPolicy (#364)", () => {
     // cap without counting the remainder, so a truncated run would otherwise go green.
     const input = {
       runId: "run-8",
-      questionCount: 4,
       result: {
+        asked: 4,
         passed: 2,
         failed: 0,
         skipped: 0,
@@ -706,8 +724,8 @@ describe("exitPolicy (#364)", () => {
     // ok early-return, which would redden every healthy run.
     const input = {
       runId: "run-9",
-      questionCount: 1,
       result: {
+        asked: 1,
         passed: 1,
         failed: 0,
         skipped: 0,
@@ -719,13 +737,15 @@ describe("exitPolicy (#364)", () => {
     expect(exitPolicy("eval:smoke", input)).toEqual({ ok: true, message: "eval:smoke: PASSED" });
   });
 
-  it("measures the shortfall against the set that was asked, not the whole fixture", () => {
-    // Mutation: handing the policy the whole fixture's count instead of the smoke's
-    // subset, which would read every healthy smoke run as truncated.
+  it("measures the shortfall from the run's own asked count, never a caller-supplied one", () => {
+    // Mutation: reading a caller-supplied questionCount instead of `result.asked` — a
+    // stale count would flip a complete run red or hide a truncated one green. The
+    // caller's count is inert; the run's number must decide both directions.
     const input = {
       runId: "run-10",
-      questionCount: 5,
+      questionCount: 30,
       result: {
+        asked: 5,
         passed: 5,
         failed: 0,
         skipped: 0,
@@ -733,8 +753,16 @@ describe("exitPolicy (#364)", () => {
         results: [passed, passed, passed, passed, passed],
       },
     };
+    // A caller count larger than the run's cannot redden a complete run.
     expect(exitPolicy("eval:smoke", input)).toEqual({ ok: true, message: "eval:smoke: PASSED" });
-    expect(exitPolicy("eval:smoke", { ...input, questionCount: 30 }).message).toBe(
+    // A caller count smaller than the run's cannot hide the run's shortfall.
+    expect(
+      exitPolicy("eval:smoke", {
+        ...input,
+        questionCount: 5,
+        result: { ...input.result, asked: 30 },
+      }).message,
+    ).toBe(
       "eval:smoke: FAILED — 0 failed, 0 skipped, 25 unmeasured. See eval_results for run run-10.",
     );
   });
@@ -744,8 +772,8 @@ describe("exitPolicy (#364)", () => {
     // is named only from the run's own record, never invented for a shortfall.
     const input = {
       runId: "run-11",
-      questionCount: 3,
       result: {
+        asked: 3,
         passed: 1,
         failed: 0,
         skipped: 0,
@@ -766,8 +794,8 @@ describe("exitPolicy (#364)", () => {
     // counters would return ok: true.
     const input = {
       runId: "run-12",
-      questionCount: 1,
       result: {
+        asked: 1,
         passed: 1,
         failed: 0,
         skipped: 0,
@@ -787,8 +815,8 @@ describe("exitPolicy (#364)", () => {
     // must name its reason, so the excess gets its own clause.
     const input = {
       runId: "run-13",
-      questionCount: 1,
       result: {
+        asked: 1,
         passed: 2,
         failed: 0,
         skipped: 0,
@@ -814,8 +842,8 @@ describe("exitPolicy (#364)", () => {
     try {
       const input = {
         runId: "run-14",
-        questionCount: 1,
         result: {
+          asked: 1,
           passed: 0,
           failed: 1,
           skipped: 0,
@@ -849,8 +877,8 @@ describe("exitPolicy (#364)", () => {
     try {
       exitWithPolicy("eval:run", {
         runId: "run-15",
-        questionCount: 1,
         result: {
+          asked: 1,
           passed: 1,
           failed: 0,
           skipped: 0,

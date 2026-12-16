@@ -86,12 +86,12 @@ export function refusalDeliveryGate(result) {
 }
 /**
  * The exit policy both CLIs apply — the one place the gate's verdict is decided.
- * It reddens on any question that failed, any that was skipped, and any the run
- * never measured: `questionCount` is the set the caller handed `runGoldenSet`, and
- * fewer outcomes than that means the loop stopped early. The budget abort is
- * exactly that case — the harness breaks on the cap without counting the
- * remainder, so a half-measured release run would otherwise read green: an
- * unmeasured question is not a pass, whichever way it went unmeasured.
+ * It reddens on any failed or skipped question, and on any question the run did
+ * not measure: the harness reports the count it was handed in `result.asked`, and
+ * fewer recorded rows than that means the loop stopped early. The budget abort is
+ * exactly that case — the harness breaks on the cap without counting the remainder,
+ * so a half-measured release run would otherwise read green: an unmeasured question
+ * is not a pass, whichever way it went unmeasured.
  *
  * `missingCoverage` names the run-level dimensions the caller required and the
  * sample did not carry — a dimension no per-question verdict can express, such as
@@ -110,11 +110,11 @@ export function refusalDeliveryGate(result) {
  * the typechecked corpus, where a `.ts` test importing it fails TS7016). `runId`
  * appears only in the red line.
  */
-export function exitPolicy(prefix, { runId, questionCount, result, missingCoverage = [] }) {
+export function exitPolicy(prefix, { runId, result, missingCoverage = [] }) {
   const scored = result.results.filter((x) => x.skipped !== true);
   const skipped = result.results.filter((x) => x.skipped === true).length;
   const failed = scored.filter((x) => x.passed !== true).length;
-  const unmeasured = questionCount - result.results.length;
+  const unmeasured = result.asked - result.results.length;
   if (failed === 0 && skipped === 0 && unmeasured === 0 && missingCoverage.length === 0) {
     return { ok: true, message: `${prefix}: PASSED` };
   }

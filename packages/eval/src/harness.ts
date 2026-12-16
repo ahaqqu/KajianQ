@@ -14,9 +14,8 @@ import type {
 export { scoreQuestion } from "./harness-score";
 
 /** EvalHarness: run a Golden Set against a chat target, score each question
- * deterministically, persist per-run results, and cap cost. Transport-agnostic:
- * the caller supplies a `ChatTransport` and a `RunLedger`, and scoring reads the
- * answer trace the API persisted rather than client-side guesses. */
+ * deterministically, persist per-run results, and cap cost. The caller supplies a
+ * `ChatTransport` and a `RunLedger`; scoring reads the answer trace the API persisted. */
 
 export type ChatTransportResult = {
   text: string;
@@ -37,9 +36,8 @@ export interface AnswerTraceSource {
 }
 
 /** The eval-ledger persistence role (the RagStore adapter bridges): `createRun`
- * first so every `saveResult` and the report carry the real run id, then
- * `saveResult` per question, then `refreshRun` for the final report in a single
- * idempotent write. */
+ * first for the real run id, then `saveResult` per question, then `refreshRun`
+ * for the final report in one idempotent write. */
 export interface RunLedger {
   createRun(label: string, report: unknown): Promise<string>;
   /** Idempotent upsert of the final report row (by run id). */
@@ -60,50 +58,39 @@ export type HarnessDeps = {
   ledger: RunLedger;
   /** Chunk-id → source-type resolver (from the store or fixture metadata). */
   sourceTypeOf: (chunkId: string) => string | undefined;
-  /** Chunk-id → citation-label resolver (the chunk's own `citation` metadata);
-   * the trace carries only ids, so address recall needs this join. */
+  /** Chunk-id → citation-label resolver (chunk metadata) for the trace's id join. */
   citationOf: (chunkId: string) => string | undefined;
   budget: Budget;
   /** Refusal markers in the answer text (domain vocabulary, caller-supplied). */
   refusalMarkers?: readonly string[];
-  /** The citation grammar for the text fallback, supplied by the composition
-   * root (the engine stays agnostic) so scorer and gate normalize identically;
-   * omitted, scoring uses the byte-exact substring check. */
+  /** The citation grammar for the text fallback, so scorer and gate normalize
+   * identically; omitted, scoring uses the byte-exact substring check. */
   citationGrammar?: CitationGrammar;
   /** Whether the address dimension decides a question's `passed`. Default true: the
-   * eval gate requires the exact address. The deployed smoke turns it off so the
-   * dimension is REPORTED without gating while a known retrieval gap stands. */
+   * eval gate requires the exact address; the smoke reports it without gating. */
   gateAddressRecall?: boolean;
-  /** The canonical citation-identity resolver, supplied by the composition root
-   * (the engine compares opaque keys). Omitted, citation validity keeps the
-   * exact-label comparison; supplied, a required citation is also satisfied by any
-   * label of its signed identity — a parallel chain or another report of the same
-   * ruling. */
+  /** The canonical citation-identity resolver (the engine compares opaque keys).
+   * Supplied, a required citation is also satisfied by any label of its signed
+   * identity; omitted, citation validity keeps the exact-label comparison. */
   citationIdentity?: CitationIdentity;
-  /** The resolver the REPORTED identity-satisfied block reads. It is the gate's own
-   * signed map; the block differs from the gate only in the leg it widens (the
-   * address comparison), because citation validity is the gate's reading repeated.
-   * Supplied only by a composition root that publishes the counterfactual; omitted,
-   * no reported block is written, so a forgotten delivery publishes no figure under
-   * the reported name. Never read by `passed`. */
+  /** The resolver the REPORTED identity-satisfied block reads (the gate's own signed
+   * map, widening only the address leg). Supplied only by a composition root that
+   * publishes the counterfactual; omitted, no reported block is written. Never read
+   * by `passed`. */
   reportedCitationIdentity?: CitationIdentity;
   /** The opaque `origin` label the domain pack puts on chunks its scope expansion
-   * added (ADR-0045), supplied by the composition root — the engine must not
-   * hard-code a caller's label. When set, each outcome records the scope path's
-   * contribution; omitted, no block is written. */
+   * added (ADR-0045); when set, each outcome records that path's contribution. The
+   * engine hard-codes no caller label. */
   expansionOrigin?: string;
-  /** The opaque `origin` label the domain pack puts on chunks its citation-label
-   * lookup added (ADR-0058). Supplying it makes the provenance block record a
-   * label-only question's lookup contribution; the engine never names the label. */
+  /** The opaque `origin` label on chunks the citation-label lookup added (ADR-0058);
+   * supplying it records a label-only question's lookup contribution. */
   lookupOrigin?: string;
   /** The opaque `origin` label the domain pack puts on the rows its caller-priority
-   * guarantee promotes (ADR-0062). The guarantee moves and labels fused rows without
-   * adding any, so supplying it keeps those rows inside `fusedOnlySourceTypeRecall`
-   * instead of letting a promotion read as a deterministic arm's rescue. */
+   * guarantee promotes (ADR-0062) without adding any, so a promoted row stays inside
+   * `fusedOnlySourceTypeRecall` rather than reading as a deterministic arm's rescue. */
   callerPriorityOrigin?: string;
-  /** Language- or corpus-specific quote equivalences, supplied by the composition
-   * root and applied after the scorer's generic fold, so the engine ships no language
-   * policy. Omitted, quotes are compared under the generic fold alone. */
+  /** Language- or corpus-specific quote equivalences applied after the scorer's
+   * generic fold; omitted, quotes are compared under the generic fold alone. */
   quoteEquivalences?: readonly QuoteEquivalence[];
   label?: string;
   now?: () => number;
@@ -113,6 +100,10 @@ export type HarnessQuestionResult = EvalResultOutcome & { traceId: string | null
 
 export type HarnessRunResult = {
   runId: string;
+  /** The number of questions in the set the run was handed, not the count it
+   * attempted: a budget abort leaves the remainder in the set, so
+   * `asked - results.length` is the unmeasured remainder. */
+  asked: number;
   passed: number;
   failed: number;
   skipped: number;
@@ -121,9 +112,8 @@ export type HarnessRunResult = {
 };
 
 /** Run the whole set, creating the run FIRST so every `saveResult` and the report
- * carry the real run id. Per question: ask → read trace → score → persist → check
- * budget; a transport failure skips the question and keeps the run going, and a
- * budget hit aborts the remaining questions. */
+ * carry the real run id. Per question: ask → trace → score → persist. A transport
+ * failure skips the question and keeps going; a budget hit aborts the remainder. */
 export async function runGoldenSet(set: GoldenSet, deps: HarnessDeps): Promise<HarnessRunResult> {
   const now = deps.now ?? Date.now;
   const startedAt = now();
@@ -203,7 +193,7 @@ export async function runGoldenSet(set: GoldenSet, deps: HarnessDeps): Promise<H
     costs,
   });
   await deps.ledger.refreshRun(runId, deps.label ?? set.id, report);
-  return { runId, passed, failed, skipped, budgetExceeded, results };
+  return { runId, asked: set.questions.length, passed, failed, skipped, budgetExceeded, results };
 }
 
 /** The persisted `eval_runs.report` payload (shared with the CLI). */

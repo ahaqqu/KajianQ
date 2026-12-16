@@ -352,7 +352,6 @@ describe("the chat readiness gate — a no-response round-trip is not an eval re
     expect(
       exitPolicy("eval:smoke", {
         runId: result.runId,
-        questionCount: SAMPLE_SIZE,
         result,
       }),
     ).toEqual({ ok: true, message: "eval:smoke: PASSED" });
@@ -391,7 +390,6 @@ describe("the chat readiness gate — a no-response round-trip is not an eval re
     expect(
       exitPolicy("eval:smoke", {
         runId: result.runId,
-        questionCount: SAMPLE_SIZE,
         result,
       }).ok,
     ).toBe(false);
@@ -446,7 +444,6 @@ describe("the chat readiness gate — a no-response round-trip is not an eval re
     expect(
       exitPolicy("eval:smoke", {
         runId: result.runId,
-        questionCount: SAMPLE_SIZE,
         result,
       }).ok,
     ).toBe(false);

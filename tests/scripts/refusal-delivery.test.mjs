@@ -46,6 +46,7 @@ const declinedRow = {
 
 const runOf = (results) => ({
   runId: "run-44",
+  asked: results.length,
   passed: results.length,
   failed: 0,
   skipped: 0,
@@ -68,7 +69,6 @@ describe("refusalDeliveryGate", () => {
     expect(
       exitPolicy("eval:smoke", {
         runId: "run-44",
-        questionCount: 1,
         result: runOf([groundedRow]),
         missingCoverage: gate.missingCoverage,
       }),
@@ -87,7 +87,6 @@ describe("refusalDeliveryGate", () => {
     expect(
       exitPolicy("eval:smoke", {
         runId: "run-44",
-        questionCount: 2,
         result: runOf([groundedRow, refusedRow]),
         missingCoverage: gate.missingCoverage,
       }),
@@ -106,7 +105,6 @@ describe("refusalDeliveryGate", () => {
     expect(
       exitPolicy("eval:run", {
         runId: "run-44",
-        questionCount: 1,
         result: runOf([groundedRow]),
         missingCoverage: gate.missingCoverage,
       }),
