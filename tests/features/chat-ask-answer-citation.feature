@@ -168,6 +168,13 @@ Feature: Chat — ask, answer, citations, warnings, disclaimer
     And I open the Trace's technical details
     Then I see the router intent, the routing decision, sub-queries, retrieval scores, model identity, and the reviewer pre-gate verdict
 
+  Scenario: The Trace labels a passage's section summary as machine-written orientation
+    When I open the chat and ask about ayat kursi
+    And the answer renders with a citation chip
+    And I expand the answer's Trace
+    And I open the Trace's technical details
+    Then I see the section summary labelled as AI-written
+
   Scenario: The expanded Trace has no serious accessibility violations
     When I open the chat and ask about ayat kursi
     And the answer renders with a citation chip

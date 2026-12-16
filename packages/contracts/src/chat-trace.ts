@@ -5,7 +5,8 @@ import { sourceRoutingDetailSchema } from "./trace-source-routing";
  * One chunk reference in the user-facing Trace frame: the persisted
  * `retrieval` event's provenance (fused score, both channel ranks, the
  * reranker's score, the opaque `origin` label) plus the server-joined display
- * title. The top "sources cited" layer reuses the shape with the provenance
+ * title and — on the technical layer — the parent's machine-written section
+ * summary. The top "sources cited" layer reuses the shape with the provenance
  * fields absent and the citation label set: it lists the sources the answer
  * actually used, not every passage retrieval put in context.
  *
@@ -23,6 +24,14 @@ export const ChatTraceChunkSchema = v.object({
    */
   label: v.optional(v.pipe(v.string(), v.minLength(1))),
   source: v.optional(v.pipe(v.string(), v.minLength(1))),
+  /**
+   * The parent section's machine-written summary, when the parent metadata
+   * carries a non-blank one — orientation for the technical layer only, never
+   * evidence, never part of the cited-sources layer and never read by the answer
+   * path. The panel labels it as AI-written and keeps it visually apart from the
+   * source title.
+   */
+  sectionSummary: v.optional(v.pipe(v.string(), v.minLength(1))),
   score: v.optional(v.number()),
   rankDense: v.optional(v.number()),
   rankSparse: v.optional(v.number()),

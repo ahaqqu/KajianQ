@@ -460,7 +460,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         const parentId = yield* store.insertDocParent({
           sourceKey: corpusKey("-neigh-a"),
           title: parentTitle,
-          metadata: { pfx: PREFIX },
+          metadata: { pfx: PREFIX, note: PREFIX },
         });
         at = yield* Effect.forEach(ORDINALS, (ordinal) => seed(parentId, ordinal));
         const otherParentId = yield* store.insertDocParent({
@@ -495,6 +495,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         citation: { fixture: "neigh", ordinal: 2 },
         metadata: { pfx: PREFIX, ordinal: 2 },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       expect(rows[0]?.embeddingPrimary).toBeNull();
       expect(rows[0]?.embeddingFallback).toBeNull();
@@ -580,7 +581,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         const parentId = yield* store.insertDocParent({
           sourceKey: corpusKey("-census"),
           title: parentTitle,
-          metadata: { pfx: PREFIX },
+          metadata: { pfx: PREFIX, note: PREFIX },
         });
         childAt = yield* Effect.forEach(ORDINALS, (ordinal) =>
           store.insertDocChild({
@@ -617,6 +618,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         ordinal: 0,
         metadata: { pfx: PREFIX, census: PREFIX },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       // The read strips vectors the same way the similarity search does: it was
       // asked for display data, so re-shipping the embeddings is dead weight.
@@ -648,6 +650,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         textRaw: "raw-census-0",
         citation: { fixture: "census", ordinal: 0 },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       expect(all[0]?.embeddingPrimary).toBeNull();
       // The cap truncates the tail, so the window a caller gets is the parent's

@@ -42,9 +42,11 @@ export function SourceRow({ chunk, index }: { chunk: ChatTraceChunk; index: numb
 }
 
 /**
- * One technical-layer passage: display title (or id), its scores, and the anchor
- * for an "irrelevant passage" report — the consulted set is what retrieval
- * tuning reads, so the report lives here, on the chunk the answer did not use.
+ * One technical-layer passage: display title (or id), its scores, its parent's
+ * AI-written section summary labelled as orientation when the frame carries one,
+ * and the anchor for an "irrelevant passage" report — the consulted set is what
+ * retrieval tuning reads, so the report lives here, on the chunk the answer did
+ * not use.
  */
 export function ChunkRow({
   chunk,
@@ -63,31 +65,49 @@ export function ChunkRow({
 }) {
   return (
     <li className="text-sm text-card-foreground">
-      {chunk.source ?? <span className="font-mono text-xs">{chunk.id}</span>}
-      {chunk.score !== undefined && (
-        <span
-          data-testid="trace-score"
-          className="ml-2 font-mono text-[11px] text-muted-foreground"
-        >
-          {t(locale, "traceScoreLabel")} {score.format(chunk.score)}
-        </span>
-      )}
-      {chunk.rerankScore !== undefined && (
-        <span
-          data-testid="trace-rerank-score"
-          className="ml-2 font-mono text-[11px] text-muted-foreground"
-        >
-          {t(locale, "traceRerankScoreLabel")} {score.format(chunk.rerankScore)}
-        </span>
-      )}
-      {feedback && (
-        <FlagButton
-          messageId={messageId}
-          persisted={persisted}
-          anchor={{ type: "chunk", category: "irrelevant_chunk", id: chunk.id }}
-          labelKey="flagIrrelevantChunk"
-          testId={`trace-chunk-flag-${chunk.id}`}
-        />
+      <div>
+        {chunk.source ?? <span className="font-mono text-xs">{chunk.id}</span>}
+        {chunk.score !== undefined && (
+          <span
+            data-testid="trace-score"
+            className="ml-2 font-mono text-[11px] text-muted-foreground"
+          >
+            {t(locale, "traceScoreLabel")} {score.format(chunk.score)}
+          </span>
+        )}
+        {chunk.rerankScore !== undefined && (
+          <span
+            data-testid="trace-rerank-score"
+            className="ml-2 font-mono text-[11px] text-muted-foreground"
+          >
+            {t(locale, "traceRerankScoreLabel")} {score.format(chunk.rerankScore)}
+          </span>
+        )}
+        {feedback && (
+          <FlagButton
+            messageId={messageId}
+            persisted={persisted}
+            anchor={{ type: "chunk", category: "irrelevant_chunk", id: chunk.id }}
+            labelKey="flagIrrelevantChunk"
+            testId={`trace-chunk-flag-${chunk.id}`}
+          />
+        )}
+      </div>
+      {chunk.sectionSummary !== undefined && (
+        <div data-testid="trace-section-summary" className="mt-1 border-l-2 border-rule pl-2">
+          <span
+            data-testid="trace-section-summary-label"
+            className="block font-mono text-[11px] uppercase tracking-wide text-muted-foreground"
+          >
+            {t(locale, "traceSectionSummaryLabel")}
+          </span>
+          <span
+            data-testid="trace-section-summary-text"
+            className="block text-sm italic text-muted-foreground"
+          >
+            {chunk.sectionSummary}
+          </span>
+        </div>
       )}
     </li>
   );

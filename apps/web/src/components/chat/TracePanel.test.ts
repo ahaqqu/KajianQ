@@ -247,3 +247,42 @@ describe("TracePanel — a refusal explains itself", () => {
     expect(screen.queryByTestId("trace-refusal")).toBeNull();
   });
 });
+
+/**
+ * A parent's section summary is orientation, not the passage's own text: the
+ * technical layer labels it as AI-written and renders it apart from the source
+ * title, and a chunk whose parent carries none renders nothing extra.
+ */
+describe("TracePanel — the section summary is labelled machine-written orientation", () => {
+  const withSummary: ChatTraceFrame = {
+    ...frame,
+    technical: {
+      ...frame.technical,
+      chunks: [
+        {
+          id: "c2",
+          source: "Al-Muwatta",
+          score: 0.031,
+          sectionSummary: "Bab tentang muamalah dan jual beli.",
+        },
+        { id: "c1", source: "Al-Baqarah", score: 0.03 },
+      ],
+    },
+  };
+
+  it("shows the summary under its AI-written label, apart from the source title", () => {
+    renderTechnical(withSummary);
+
+    expect(texts("trace-section-summary-label")).toEqual(["Ringkasan bagian (ditulis AI)"]);
+    expect(texts("trace-section-summary-text")).toEqual(["Bab tentang muamalah dan jual beli."]);
+    // The summary block is its own element, not the passage's source title.
+    const summary = screen.getByTestId("trace-section-summary");
+    expect(summary.textContent).not.toContain("Al-Muwatta");
+  });
+
+  it("shows nothing for a chunk whose parent carries no summary", () => {
+    renderTechnical(frame);
+
+    expect(screen.queryByTestId("trace-section-summary")).toBeNull();
+  });
+});

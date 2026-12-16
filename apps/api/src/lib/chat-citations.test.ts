@@ -68,6 +68,7 @@ function chunk(id: string, label: string, overrides: Partial<DocChildById> = {})
     metadata: { citation: label },
     createdAt: 0,
     parentTitle: "Sumber Tampilan",
+    parentMetadata: null,
     ...overrides,
   };
 }

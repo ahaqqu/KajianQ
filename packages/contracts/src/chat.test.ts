@@ -677,6 +677,19 @@ describe("ChatTraceFrameSchema", () => {
     expect(v.safeParse(ChatTraceChunkSchema, { id: "c1", origin: "" }).success).toBe(false);
   });
 
+  it("accepts an optional AI-written section summary on a chunk ref, never an empty string", () => {
+    const chunk = { ...CHUNK, sectionSummary: "Ayat tentang keesaan Allah." };
+    const parsed = v.parse(ChatTraceFrameSchema, {
+      ...FRAME,
+      technical: { ...FRAME.technical, chunks: [chunk] },
+    });
+    expect(parsed.technical.chunks[0]?.sectionSummary).toBe("Ayat tentang keesaan Allah.");
+    // Additive and optional: a frame whose chunks carry no summary still parses,
+    // and the cited-sources layer stays without one.
+    expect(parsed.sources[0]?.sectionSummary).toBeUndefined();
+    expect(v.safeParse(ChatTraceChunkSchema, { id: "c1", sectionSummary: "" }).success).toBe(false);
+  });
+
   it("accepts a refusal's empty frame (no sources consulted, no machinery to show)", () => {
     const parsed = v.parse(ChatTraceFrameSchema, {
       messageId: "m2",

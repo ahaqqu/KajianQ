@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { Effect } from "effect";
 import { StoreError } from "@app/rag-core";
 import { TraceSchema, type Trace } from "@app/contracts";
-import type { DocChild } from "./rag-store";
+import type { DocChild, DocChildById } from "./rag-store";
 
 /**
  * Pure, database-free helpers shared by the RagStore adapter and its unit
@@ -175,6 +175,27 @@ export function rowToChildEffect(row: ChildRow): Effect.Effect<DocChild, StoreEr
       createdAt,
     };
   });
+}
+
+/** The parent's joined display columns on a child row, passed through verbatim. */
+export interface ParentJoinRow {
+  parent_title: string | null;
+  parent_metadata: Record<string, unknown> | null;
+}
+
+/**
+ * Map a child row plus its joined parent columns to a `DocChildById`. Every read
+ * LEFT-joins the parent, so an absent parent leaves both fields null; the metadata
+ * stays opaque data, never a key the store knows.
+ */
+export function rowToChildByIdEffect(
+  row: ChildRow & ParentJoinRow,
+): Effect.Effect<DocChildById, StoreError> {
+  return Effect.map(rowToChildEffect(row), (child) => ({
+    ...child,
+    parentTitle: row.parent_title ?? null,
+    parentMetadata: row.parent_metadata ?? null,
+  }));
 }
 
 /**

@@ -1008,7 +1008,7 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
     expect(await runOk(store.getAnswerTraceById("missing"))).toBeNull();
   });
 
-  it("getDocChildrenByIds dedupes ids, strips vectors, and carries the parent title", async () => {
+  it("getDocChildrenByIds dedupes ids, strips vectors, and carries the parent title and opaque metadata", async () => {
     const sql = makeFakeSql();
     const store = createPostgresRagStore(sql);
     sql._setQuery([
@@ -1025,14 +1025,21 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: { citation: "QS. 2:255" },
         created_at: new Date(0),
         parent_title: "Al-Baqarah",
+        parent_metadata: { marker: "joined" },
       },
     ]);
     const rows = await runOk(store.getDocChildrenByIds(["c1", "c1", "  "]));
     expect(sql._calls[0]?.values).toEqual([["c1"]]);
     expect(sql._calls[0]?.text).toContain("ANY($1::uuid[])");
     expect(sql._calls[0]?.text).toContain("LEFT JOIN doc_parents");
+    expect(sql._calls[0]?.text).toContain("p.metadata AS parent_metadata");
     const row = rows[0];
-    expect(row).toMatchObject({ id: "c1", parentTitle: "Al-Baqarah", textAr: "ar" });
+    expect(row).toMatchObject({
+      id: "c1",
+      parentTitle: "Al-Baqarah",
+      parentMetadata: { marker: "joined" },
+      textAr: "ar",
+    });
     // The embedding-stripping contract: null vectors, like similaritySearch.
     expect(row?.embeddingPrimary).toBeNull();
     expect(row?.embeddingFallback).toBeNull();
@@ -1063,10 +1070,12 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: {},
         created_at: new Date(0),
         parent_title: null,
+        parent_metadata: null,
       },
     ]);
     const rows = await runOk(store.getDocChildrenByIds(["c2"]));
     expect(rows[0]?.parentTitle).toBeNull();
+    expect(rows[0]?.parentMetadata).toBeNull();
     expect(rows[0]?.textId).toBeNull();
   });
 
@@ -1114,6 +1123,7 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: { sourceType: "s1", unit: 4697 },
         created_at: new Date(0),
         parent_title: "book 65",
+        parent_metadata: { marker: "metadata" },
       },
     ]);
     const rows = await runOk(
@@ -1123,7 +1133,13 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
     expect(sql._calls[0]?.values).toEqual([JSON.stringify({ sourceType: "s1", unit: 4697 }), 3]);
     expect(sql._calls[0]?.text).toContain("metadata @> $1::jsonb");
     expect(sql._calls[0]?.text).toContain("ORDER BY c.id ASC");
-    expect(rows[0]).toMatchObject({ id: "c1", parentTitle: "book 65", ordinal: 0 });
+    expect(sql._calls[0]?.text).toContain("p.metadata AS parent_metadata");
+    expect(rows[0]).toMatchObject({
+      id: "c1",
+      parentTitle: "book 65",
+      parentMetadata: { marker: "metadata" },
+      ordinal: 0,
+    });
   });
 
   it("findDocChildrenByMetadata short-circuits an empty match and a non-positive limit", async () => {
@@ -1152,6 +1168,7 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: { citation: "REF. 1:1" },
         created_at: new Date(0),
         parent_title: "Parent One",
+        parent_metadata: { marker: "scope" },
       },
       {
         id: "c2",
@@ -1166,6 +1183,7 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: { citation: "REF. 1:2" },
         created_at: new Date(0),
         parent_title: "Parent One",
+        parent_metadata: { marker: "scope" },
       },
     ]);
     const rows = await runOk(
@@ -1176,8 +1194,13 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
     expect(sql._calls[0]?.text).toContain("AND c.ordinal >= $3");
     expect(sql._calls[0]?.text).toContain("ORDER BY c.ordinal ASC");
     expect(sql._calls[0]?.text).toContain("LIMIT $2");
+    expect(sql._calls[0]?.text).toContain("p.metadata AS parent_metadata");
     expect(rows.map((r) => r.id)).toEqual(["c1", "c2"]);
-    expect(rows[0]).toMatchObject({ parentTitle: "Parent One", textAr: "ar-1" });
+    expect(rows[0]).toMatchObject({
+      parentTitle: "Parent One",
+      parentMetadata: { marker: "scope" },
+      textAr: "ar-1",
+    });
     expect(rows[0]?.embeddingPrimary).toBeNull();
     expect(rows[0]?.embeddingFallback).toBeNull();
   });
@@ -1223,6 +1246,7 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
         metadata: { citation: "REF. 1:1" },
         created_at: new Date(0),
         parent_title: "Parent One",
+        parent_metadata: { marker: "neighbour" },
       },
     ]);
     const rows = await runOk(
@@ -1242,10 +1266,15 @@ describe("Postgres eval-ledger methods (unit, fake SQL)", () => {
     expect(sql._calls[0]?.text).toContain("DISTINCT ON (n.id)");
     expect(sql._calls[0]?.text).toContain("ORDER BY w.anchor_pos, w.ordinal, w.id");
     expect(sql._calls[0]?.text).toContain("LIMIT $3");
+    expect(sql._calls[0]?.text).toContain("p.metadata AS parent_metadata");
     expect(rows.map((r) => r.id)).toEqual(["n1"]);
     expect(rows[0]?.embeddingPrimary).toBeNull();
     expect(rows[0]?.embeddingFallback).toBeNull();
-    expect(rows[0]).toMatchObject({ parentTitle: "Parent One", textAr: "ar-n1" });
+    expect(rows[0]).toMatchObject({
+      parentTitle: "Parent One",
+      parentMetadata: { marker: "neighbour" },
+      textAr: "ar-n1",
+    });
   });
 
   it("listDocChildNeighboursByChildIds short-circuits radius, limit and empty anchors", async () => {

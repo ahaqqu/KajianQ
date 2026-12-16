@@ -3,9 +3,11 @@ import type { DocChildById, RagStore, RetrievalTrack, SimilarChild } from "./rag
 import {
   checkEmbedding,
   CORPUS_EMBEDDING_DIM,
+  rowToChildByIdEffect,
   rowToChildEffect,
   toVectorLiteral,
   type ChildRow,
+  type ParentJoinRow,
 } from "./rag-store-shared";
 import { buildSimilarityQuery, filterBindings } from "./rag-store-postgres-query";
 import { sqlEffect, type SqlRunner } from "./rag-store-postgres-errors";
@@ -67,8 +69,10 @@ export function postgresSimilaritySearch(
  * The by-id child read behind the structured citation payload. Same
  * embedding-stripping contract as the similarity search above: the caller
  * reads text/citation/metadata, so the vector columns are selected as NULL
- * and stay null on the mapped rows. The parent join carries the display
- * title the citation payload shows as the passage's source reference.
+ * and stay null on the mapped rows. The parent join carries the display title
+ * the citation payload shows as the passage's source reference and the parent's
+ * opaque metadata, which a caller reads a domain field from without the store
+ * knowing the key.
  */
 export function postgresChildMethods(
   sql: SqlRunner,
@@ -92,21 +96,16 @@ export function postgresChildMethods(
               `
           SELECT c.id, c.parent_id, c.text_raw, c.text_ar, c.text_id, c.citation,
                  NULL::text AS embedding_primary, NULL::text AS embedding_fallback,
-                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title
+                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title,
+                 p.metadata AS parent_metadata
           FROM doc_children c
           LEFT JOIN doc_parents p ON p.id = c.parent_id
           WHERE c.id = ANY($1::uuid[])
         `,
               [unique],
-            ) as Promise<(ChildRow & { parent_title: string | null })[]>,
+            ) as Promise<(ChildRow & ParentJoinRow)[]>,
         ),
-        (rows) =>
-          Effect.forEach(rows, (r) =>
-            Effect.map(rowToChildEffect(r), (child): DocChildById => ({
-              ...child,
-              parentTitle: r.parent_title ?? null,
-            })),
-          ),
+        (rows) => Effect.forEach(rows, rowToChildByIdEffect),
       );
     },
 
@@ -127,7 +126,8 @@ export function postgresChildMethods(
               `
           SELECT c.id, c.parent_id, c.text_raw, c.text_ar, c.text_id, c.citation,
                  NULL::text AS embedding_primary, NULL::text AS embedding_fallback,
-                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title
+                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title,
+                 p.metadata AS parent_metadata
           FROM doc_children c
           JOIN doc_parents p ON p.id = c.parent_id
           WHERE p.source_key = $1
@@ -136,15 +136,9 @@ export function postgresChildMethods(
           LIMIT $2
         `,
               [parentSourceKey, opts.limit, opts.fromOrdinal ?? 0],
-            ) as Promise<(ChildRow & { parent_title: string | null })[]>,
+            ) as Promise<(ChildRow & ParentJoinRow)[]>,
         ),
-        (rows) =>
-          Effect.forEach(rows, (r) =>
-            Effect.map(rowToChildEffect(r), (child): DocChildById => ({
-              ...child,
-              parentTitle: r.parent_title ?? null,
-            })),
-          ),
+        (rows) => Effect.forEach(rows, rowToChildByIdEffect),
       );
     },
 
@@ -167,7 +161,8 @@ export function postgresChildMethods(
               `
           SELECT c.id, c.parent_id, c.text_raw, c.text_ar, c.text_id, c.citation,
                  NULL::text AS embedding_primary, NULL::text AS embedding_fallback,
-                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title
+                 c.ordinal, c.metadata, c.created_at, p.title AS parent_title,
+                 p.metadata AS parent_metadata
           FROM doc_children c
           LEFT JOIN doc_parents p ON p.id = c.parent_id
           WHERE c.metadata @> $1::jsonb
@@ -175,15 +170,9 @@ export function postgresChildMethods(
           LIMIT $2
         `,
               [JSON.stringify(match), opts.limit],
-            ) as Promise<(ChildRow & { parent_title: string | null })[]>,
+            ) as Promise<(ChildRow & ParentJoinRow)[]>,
         ),
-        (rows) =>
-          Effect.forEach(rows, (r) =>
-            Effect.map(rowToChildEffect(r), (child): DocChildById => ({
-              ...child,
-              parentTitle: r.parent_title ?? null,
-            })),
-          ),
+        (rows) => Effect.forEach(rows, rowToChildByIdEffect),
       );
     },
 
@@ -217,7 +206,8 @@ export function postgresChildMethods(
           )
           SELECT n.id, n.parent_id, n.text_raw, n.text_ar, n.text_id, n.citation,
                  NULL::text AS embedding_primary, NULL::text AS embedding_fallback,
-                 n.ordinal, n.metadata, n.created_at, p.title AS parent_title
+                 n.ordinal, n.metadata, n.created_at, p.title AS parent_title,
+                 p.metadata AS parent_metadata
           FROM (
             SELECT DISTINCT ON (n.id) n.id, n.ordinal, n.parent_id, an.anchor_pos
             FROM anchors an
@@ -233,15 +223,9 @@ export function postgresChildMethods(
           LIMIT $3
         `,
               [unique, opts.radius, opts.limit],
-            ) as Promise<(ChildRow & { parent_title: string | null })[]>,
+            ) as Promise<(ChildRow & ParentJoinRow)[]>,
         ),
-        (rows) =>
-          Effect.forEach(rows, (r) =>
-            Effect.map(rowToChildEffect(r), (child): DocChildById => ({
-              ...child,
-              parentTitle: r.parent_title ?? null,
-            })),
-          ),
+        (rows) => Effect.forEach(rows, rowToChildByIdEffect),
       );
     },
 
