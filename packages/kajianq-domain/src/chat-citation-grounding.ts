@@ -175,20 +175,25 @@ export type CitationResolution = {
 };
 
 /**
- * Every named-surah citation label in a draft and the corpus labels the gate
- * compares it as, in citation order. The scan, the declared address list, the
- * name resolution and the retrieved-label set are the gate's own, so the record
- * cannot disagree with the decision it explains: a label that exactly equals a
- * retrieved label grounds as written and applies no mapping (and is not listed),
- * a label whose surah name resolves to no surah maps to nothing and is not
- * listed, and a mapping the gate compared and refused on is listed.
+ * Each distinct named-surah citation label in a draft and the corpus labels the
+ * gate compares it as, at its first appearance in citation order; a label
+ * repeated in the draft is one record, matching the gate's one grounded entry
+ * per distinct label. The scan, the declared address list, the name resolution
+ * and the retrieved-label set are the gate's own, so the record cannot disagree
+ * with the decision it explains: a label that exactly equals a retrieved label
+ * grounds as written and applies no mapping (and is not listed), a label whose
+ * surah name resolves to no surah maps to nothing and is not listed, and a
+ * mapping the gate compared and refused on is listed.
  */
 export function citationResolutionsIn(
   answer: string,
   known: ReadonlySet<string>,
 ): CitationResolution[] {
   const resolutions: CitationResolution[] = [];
+  const recorded = new Set<string>();
   for (const span of citationSpansIn(answer)) {
+    if (recorded.has(span.label)) continue;
+    recorded.add(span.label);
     const resolved = compareAddress(span.label, known).resolved;
     if (resolved === null) continue;
     resolutions.push({ written: span.label, labels: resolved });

@@ -1048,6 +1048,19 @@ describe("named-surah citations through the reviewer stage", () => {
     ).toEqual([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }]);
   });
 
+  it("records a repeated named citation once, so the trace carries one resolution row", async () => {
+    const out = await review(
+      { provider: null },
+      "Menurut QS. al-Baqarah:286, Allah tidak membebani seseorang melainkan sesuai kesanggupannya, dan QS. al-Baqarah:286 menegaskan hal itu.",
+      retrieved([286]),
+    );
+    expect(out.text).toContain("QS. al-Baqarah:286");
+    const resolution = out.events.find((event) => event.kind === "citation_resolution");
+    expect(
+      resolution?.kind === "citation_resolution" ? resolution.detail.resolutions : null,
+    ).toEqual([{ written: "QS. al-Baqarah:286", labels: ["QS. 2:286"] }]);
+  });
+
   it("records no resolution when the retrieved label is the named label the draft wrote", async () => {
     const named = "QS. al-Baqarah:286";
     const out = await review(

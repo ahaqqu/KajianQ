@@ -124,6 +124,19 @@ describe("named-surah citation resolution", () => {
     ]);
   });
 
+  it("records a repeated named citation once, at its first appearance", () => {
+    const known = knownCitationLabels([quranChunk(2, 284), quranChunk(2, 286)]);
+    expect(
+      citationResolutionsIn(
+        "Menurut QS. al-Baqarah:286, QS. Albaqarah:284, dan QS. al-Baqarah:286 …",
+        known,
+      ),
+    ).toEqual([
+      { written: "QS. al-Baqarah:286", labels: [corpusLabel(2, 286)] },
+      { written: "QS. Albaqarah:284", labels: [corpusLabel(2, 284)] },
+    ]);
+  });
+
   it("records nothing for a numeric or unknown-name citation", () => {
     expect(
       citationResolutionsIn(
