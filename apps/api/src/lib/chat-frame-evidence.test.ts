@@ -76,6 +76,7 @@ function hadithRow(id: string, label = "HR. Bukhari no. 1"): DocChildById {
     metadata: { citation: label },
     createdAt: 0,
     parentTitle: "HR. Bukhari",
+    parentMetadata: null,
   };
 }
 

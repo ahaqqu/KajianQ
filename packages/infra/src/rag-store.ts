@@ -82,7 +82,12 @@ export type DocChild = {
 /** Insert shape: `id`/`createdAt` are store-generated, `citation` defaults to `{}`. */
 export type DocChildInsert = PartialBy<DocChild, "id" | "createdAt" | "citation">;
 
-export type DocChildById = DocChild & { parentTitle: string | null };
+/** A child row plus its parent's joined display fields: the title and the opaque
+ * metadata, passed through whole so the store never interprets a key. */
+export type DocChildById = DocChild & {
+  parentTitle: string | null;
+  parentMetadata: Record<string, unknown> | null;
+};
 
 /** An aligned source/target text pair with its per-token morphology — the seed
  * unit a downstream terminology build consumes. `citation` is the pair's opaque

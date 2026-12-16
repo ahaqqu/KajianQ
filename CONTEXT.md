@@ -114,8 +114,12 @@ What the router routes to when no model reading routes the query: one factual Su
 _Avoid_: default route, degraded mode (implies a configuration state rather than a per-reply failure)
 
 **Trace**:
-The per-answer record of how it was built — router intent and Query category, Sub-queries with their roles, the sources the answer cited, the retrieved chunks with scores, the models that served it with what each did, tokens, cost. User-visible in expanded form per ADR-0007, cited sources first and the consulted passages one tap deeper; a fuller version lives in admin.
+The per-answer record of how it was built — router intent and Query category, Sub-queries with their roles, the sources the answer cited, the retrieved chunks with scores, each chunk's parent **Section summary** where the trace carries one, the models that served it with what each did, tokens, cost. User-visible in expanded form per ADR-0007, cited sources first and the consulted passages one tap deeper; a fuller version lives in admin.
 _Avoid_: log, debug info
+
+**Section summary**:
+The LLM-written overview of a parent document's theme — a surah, a hadith section or a kitab chapter — generated at ingestion and stored on the parent's metadata. It is orientation only: shown in the Trace panel's technical layer once per parent section, labelled as AI-written, never part of the assembled context, never evidence and never read by the answer path (ADR-0075).
+_Avoid_: chapter context (implies it is evidence), AI answer (it never appears in an answer)
 
 **Admin access log**:
 The append-only record of an operator's reads on the admin surface — when, which route, and a summary of the filters' dimensions. It never carries a question, an answer or a search text, and a read that cannot be recorded is not served; the window bounds what the nightly cleanup may reclaim (ADR-0064).

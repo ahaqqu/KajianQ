@@ -12,6 +12,7 @@ import type { DocChildById, DocChildInsert, DocParentInsert, RagStore } from "@a
 export function toReadChild(
   c: DocChildInsert & { id: string },
   parentTitle: string | null = null,
+  parentMetadata: Record<string, unknown> | null = null,
 ): DocChildById {
   return {
     id: c.id,
@@ -26,6 +27,7 @@ export function toReadChild(
     metadata: c.metadata ?? {},
     createdAt: 0,
     parentTitle,
+    parentMetadata,
   };
 }
 
@@ -63,7 +65,7 @@ export function memoryScopeMethods(state: MemoryScopeState): {
           .filter((c) => c.parentId === parentId && c.ordinal >= fromOrdinal)
           .sort((a, b) => a.ordinal - b.ordinal || a.id.localeCompare(b.id))
           .slice(0, opts.limit)
-          .map((c) => toReadChild(c, parent?.title ?? null));
+          .map((c) => toReadChild(c, parent?.title ?? null, parent?.metadata ?? null));
       });
     },
 
@@ -80,7 +82,10 @@ export function memoryScopeMethods(state: MemoryScopeState): {
           })
           .sort((a, b) => a.id.localeCompare(b.id))
           .slice(0, opts.limit)
-          .map((c) => toReadChild(c, state.parents.get(c.parentId)?.title ?? null));
+          .map((c) => {
+            const parent = state.parents.get(c.parentId);
+            return toReadChild(c, parent?.title ?? null, parent?.metadata ?? null);
+          });
       });
     },
 
@@ -127,7 +132,10 @@ export function memoryScopeMethods(state: MemoryScopeState): {
               a.row.id.localeCompare(b.row.id),
           )
           .slice(0, opts.limit)
-          .map((w) => toReadChild(w.row, state.parents.get(w.row.parentId)?.title ?? null));
+          .map((w) => {
+            const parent = state.parents.get(w.row.parentId);
+            return toReadChild(w.row, parent?.title ?? null, parent?.metadata ?? null);
+          });
       });
     },
   };

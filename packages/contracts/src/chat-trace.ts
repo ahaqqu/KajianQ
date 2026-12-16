@@ -5,9 +5,11 @@ import { sourceRoutingDetailSchema } from "./trace-source-routing";
  * One chunk reference in the user-facing Trace frame: the persisted
  * `retrieval` event's provenance (fused score, both channel ranks, the
  * reranker's score, the opaque `origin` label) plus the server-joined display
- * title. The top "sources cited" layer reuses the shape with the provenance
- * fields absent and the citation label set: it lists the sources the answer
- * actually used, not every passage retrieval put in context.
+ * title and — on the technical layer — the parent's row identity and
+ * machine-written section summary. The top "sources cited" layer reuses the
+ * shape with the provenance fields absent and the citation label set: it lists
+ * the sources the answer actually used, not every passage retrieval put in
+ * context.
  *
  * `source` is joined by chunk id — a missing row renders by id, never a
  * fabricated title. `rerankScore` sits beside `score` because the panel lists
@@ -23,6 +25,21 @@ export const ChatTraceChunkSchema = v.object({
    */
   label: v.optional(v.pipe(v.string(), v.minLength(1))),
   source: v.optional(v.pipe(v.string(), v.minLength(1))),
+  /**
+   * The chunk's parent row id, when the server resolved the row: the panel uses
+   * it only to render the parent's section summary once per parent section,
+   * never to display it.
+   */
+  parentId: v.optional(v.pipe(v.string(), v.minLength(1))),
+  /**
+   * The parent section's machine-written summary, when the parent metadata
+   * carries a non-blank one — orientation for the technical layer only, never
+   * evidence, never part of the cited-sources layer and never read by the answer
+   * path. The stored summaries are written in Indonesian; the panel labels them
+   * as AI-written, names that language in the English label, and keeps them
+   * visually apart from the source title.
+   */
+  sectionSummary: v.optional(v.pipe(v.string(), v.minLength(1))),
   score: v.optional(v.number()),
   rankDense: v.optional(v.number()),
   rankSparse: v.optional(v.number()),

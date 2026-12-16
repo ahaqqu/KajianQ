@@ -189,7 +189,10 @@ export function createMemoryRagStore(): RagStore & MemoryStoreIntrospection {
         const wanted = new Set(ids);
         return [...children.values()]
           .filter((c) => wanted.has(c.id))
-          .map((c) => toReadChild(c, parents.get(c.parentId)?.title ?? null));
+          .map((c) => {
+            const parent = parents.get(c.parentId);
+            return toReadChild(c, parent?.title ?? null, parent?.metadata ?? null);
+          });
       });
     },
     // The bounded scope read: its helper module shares the read projection above.

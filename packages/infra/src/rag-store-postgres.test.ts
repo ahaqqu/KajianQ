@@ -460,7 +460,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         const parentId = yield* store.insertDocParent({
           sourceKey: corpusKey("-neigh-a"),
           title: parentTitle,
-          metadata: { pfx: PREFIX },
+          metadata: { pfx: PREFIX, note: PREFIX },
         });
         at = yield* Effect.forEach(ORDINALS, (ordinal) => seed(parentId, ordinal));
         const otherParentId = yield* store.insertDocParent({
@@ -495,6 +495,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         citation: { fixture: "neigh", ordinal: 2 },
         metadata: { pfx: PREFIX, ordinal: 2 },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       expect(rows[0]?.embeddingPrimary).toBeNull();
       expect(rows[0]?.embeddingFallback).toBeNull();
@@ -561,12 +562,13 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
   /**
    * The corpus reads, executed rather than described.
    *
-   * `getDocChildrenByIds`, `countDocChildrenByMetadata` and
-   * `listDocChildrenByParentSourceKey` are the reads whose other coverage is a
-   * fake runner asserting the statement TEXT — and a statement PostgreSQL cannot
-   * parse passes a text assertion. Each row below runs the read against the real
-   * schema and pins the set it returns, empty results included, so a read that
-   * stops executing shows up here as a red suite instead of a green one.
+   * `getDocChildrenByIds`, `countDocChildrenByMetadata`,
+   * `listDocChildrenByParentSourceKey` and `findDocChildrenByMetadata` are the
+   * reads whose other coverage is a fake runner asserting the statement TEXT —
+   * and a statement PostgreSQL cannot parse passes a text assertion. Each row
+   * below runs the read against the real schema and pins the set it returns,
+   * empty results included, so a read that stops executing shows up here as a red
+   * suite instead of a green one.
    */
   describe("the corpus reads execute against real Postgres", () => {
     const ORDINALS = [0, 1, 2];
@@ -580,7 +582,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         const parentId = yield* store.insertDocParent({
           sourceKey: corpusKey("-census"),
           title: parentTitle,
-          metadata: { pfx: PREFIX },
+          metadata: { pfx: PREFIX, note: PREFIX },
         });
         childAt = yield* Effect.forEach(ORDINALS, (ordinal) =>
           store.insertDocChild({
@@ -617,6 +619,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         ordinal: 0,
         metadata: { pfx: PREFIX, census: PREFIX },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       // The read strips vectors the same way the similarity search does: it was
       // asked for display data, so re-shipping the embeddings is dead weight.
@@ -648,6 +651,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
         textRaw: "raw-census-0",
         citation: { fixture: "census", ordinal: 0 },
         parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
       });
       expect(all[0]?.embeddingPrimary).toBeNull();
       // The cap truncates the tail, so the window a caller gets is the parent's
@@ -678,6 +682,42 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
       expect(
         await Effect.runPromise(
           store.listDocChildrenByParentSourceKey(`${PREFIX}-absent-parent`, { limit: 5 }),
+        ),
+      ).toEqual([]);
+    }, 60_000);
+
+    it("findDocChildrenByMetadata returns the matching rows with their parent metadata", async () => {
+      if (!URL) return;
+      const rows = await Effect.runPromise(
+        store.findDocChildrenByMetadata(
+          { pfx: PREFIX, census: PREFIX },
+          { limit: ORDINALS.length + 5 },
+        ),
+      );
+      expect(rows.map((r) => r.id).sort()).toEqual([...childAt].sort());
+      expect(rows.map((r) => r.ordinal).sort((a, b) => a - b)).toEqual(ORDINALS);
+      const ordinalZero = rows.find((r) => r.id === childAt[0]);
+      expect(ordinalZero).toMatchObject({
+        textRaw: "raw-census-0",
+        textAr: "ar-census-0",
+        citation: { fixture: "census", ordinal: 0 },
+        metadata: { pfx: PREFIX, census: PREFIX },
+        parentTitle,
+        parentMetadata: { pfx: PREFIX, note: PREFIX },
+      });
+      expect(ordinalZero?.embeddingPrimary).toBeNull();
+      expect(ordinalZero?.embeddingFallback).toBeNull();
+      // The cap bounds the read, and a match no row carries is an empty read.
+      const capped = await Effect.runPromise(
+        store.findDocChildrenByMetadata({ pfx: PREFIX, census: PREFIX }, { limit: 2 }),
+      );
+      expect(capped).toHaveLength(2);
+      expect(
+        await Effect.runPromise(
+          store.findDocChildrenByMetadata(
+            { pfx: PREFIX, census: `${PREFIX}-absent` },
+            { limit: 5 },
+          ),
         ),
       ).toEqual([]);
     }, 60_000);

@@ -26,10 +26,13 @@ export {
  * The user-facing Trace frame (ADR-0007) — the invariant this module owns:
  * **the panel is derived from the persisted answer trace, never reconstructed
  * client-side.** Both layers come from the trace's own typed events; the only
- * store join is the display title per chunk, resolved by the same chunk ids the
- * trace references. The client renders the frame or nothing — it never
- * interprets raw trace events (the same posture the citations frame takes,
- * ADR-0040).
+ * store join is the display title and the parent's opaque metadata, resolved by
+ * the same chunk ids the trace references. The technical layer takes the parent's
+ * machine-written section summary from that metadata as orientation only: the
+ * cited-sources layer and every answer-path stage (assembler, generator prompt,
+ * citations frame, citation validator) never read it. The client renders the
+ * frame or nothing — it never interprets raw trace events (the same posture the
+ * citations frame takes, ADR-0040).
  *
  * Degradation is honest by omission: a chunk row (or its title) that fails to
  * resolve simply loses its `source` field and renders by id — the panel never
@@ -103,14 +106,26 @@ function sourceTitleOf(row: DocChildById | undefined): string | undefined {
   return typeof title === "string" && title.trim() !== "" ? title : undefined;
 }
 
+/** The parent's machine-written section summary when its opaque metadata carries
+ * a non-blank one. Only the technical trace layer reads it; the answer path never does. */
+function sectionSummaryOf(row: DocChildById | undefined): string | undefined {
+  const summary = row?.parentMetadata?.["summary"];
+  return typeof summary === "string" && summary.trim() !== "" ? summary : undefined;
+}
+
 function toTechnicalChunk(
   ref: ChunkRef,
   chunksById: ReadonlyMap<string, DocChildById>,
 ): ChatTraceChunk {
-  const source = sourceTitleOf(chunksById.get(ref.id));
+  const row = chunksById.get(ref.id);
+  const source = sourceTitleOf(row);
+  const sectionSummary = sectionSummaryOf(row);
   return {
     id: ref.id,
     ...(source !== undefined ? { source } : {}),
+    // The parent identity the panel groups siblings by, so a section's summary renders once.
+    ...(row !== undefined ? { parentId: row.parentId } : {}),
+    ...(sectionSummary !== undefined ? { sectionSummary } : {}),
     ...(ref.score !== undefined ? { score: ref.score } : {}),
     ...(ref.rankDense !== undefined ? { rankDense: ref.rankDense } : {}),
     ...(ref.rankSparse !== undefined ? { rankSparse: ref.rankSparse } : {}),

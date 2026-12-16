@@ -24,7 +24,7 @@ const ANSWER_FIXTURE = [
   'event: citations\ndata: {"messageId":"m-live","refusal":false,"dhaifWarning":false,"citations":[{"carrier":"chunk-1","label":"QS. 2:255","arabic":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ","translation":"Allah, tidak ada tuhan selain Dia.","machineTranslated":false,"source":"Al-Baqarah"}],"occurrences":[{"label":"QS. 2:255","carrier":"chunk-1","start":40,"end":49}]}\n\n',
   // The route selected quran + hadith and then gave the source dimension up, so
   // its row names the route's SELECTION, not a restriction the search dropped.
-  'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"skip","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
+  'event: trace\ndata: {"messageId":"m-live","sources":[{"id":"chunk-1","label":"QS. 2:255","source":"Al-Baqarah"}],"technical":{"intent":"ruling","routing":{"sources":["quran","hadith"],"filters":{"grade":["sahih"],"textLayer":["sharh"],"sourceType":["quran","hadith"]},"relaxed":[{"key":"textLayer","values":["sharh"]},{"key":"sourceType","values":["quran","hadith"]}]},"subQueries":["apa itu ayat kursi","QS 2:255 makna"],"chunks":[{"id":"chunk-1","source":"Al-Baqarah","score":0.03125,"sectionSummary":"Ayat tentang keesaan Allah dan ketuhanan-Nya."}],"models":[{"id":"router-stub","roles":["router"]},{"id":"generator-stub","roles":["generator"]}],"reviewer":{"outcome":"skip","threshold":0.5,"items":[{"index":0,"key":"QS. 2:255","score":0.93},{"index":1,"key":"HR. Malik no. 18","score":0.61}]}}}\n\n',
   "event: done\ndata: {}\n\n",
 ].join("");
 
@@ -974,6 +974,20 @@ Then(
     );
   },
 );
+
+Then("I see the section summary labelled as AI-written", async ({ page }) => {
+  const tech = page.getByTestId("trace-technical");
+  const summary = tech.getByTestId("trace-section-summary");
+  await expect(summary).toBeVisible();
+  await expect(summary.getByTestId("trace-section-summary-label")).toHaveText(
+    "Ringkasan bagian (ditulis AI)",
+  );
+  await expect(summary.getByTestId("trace-section-summary-text")).toContainText(
+    "Ayat tentang keesaan Allah",
+  );
+  // The machine-written orientation is its own block, not the passage's title.
+  await expect(summary).not.toContainText("Al-Baqarah");
+});
 
 Then("the chat page has no serious accessibility violations", async ({ page }) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
