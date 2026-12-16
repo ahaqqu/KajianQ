@@ -1,6 +1,6 @@
 # AC3 ablation tables
 
-head: 65ff1d6; generated: 2026-12-16T12:12:02.622Z
+head: 65ff1d6; generated: 2026-12-16T12:14:35.566Z
 runtime: {"routerModel":"glm-5.3-flash","embedderModel":"gemini-embedding-001","deciderModel":"clef:27b","benchAdoption":"provisional","roleAssignment":"catalog defaults (model_role_assignments read as empty)","retrievalKnobs":{},"keyAlias":true}
 
 ## Arm means
@@ -141,5 +141,10 @@ QS. 98 / required chunks (8):
 | B   | E1         | rerank  | clef:27b             | 21    | 197024    | 0          | 47295          |
 | C   | E2         | embed   | gemini-embedding-001 | 21    | 1599      | 0          | 250            |
 | C   | E2         | rerank  | clef:27b             | 21    | 235909    | 0          | 56628          |
+| A   | E3         | embed   | gemini-embedding-001 | 1     | 14        | 0          | 3              |
+| A   | E3         | rerank  | clef:27b             | 1     | 2586      | 0          | 621            |
+| B   | E3         | embed   | gemini-embedding-001 | 1     | 78        | 0          | 12             |
+| B   | E3         | intent  | glm-5.3-flash        | 1     | 331       | 1165       | 633            |
+| B   | E3         | rerank  | clef:27b             | 1     | 7993      | 0          | 1919           |
 
-Ledger total: 140596 micro-USD across 152 paid calls.
+Ledger total: 143784 micro-USD across 157 paid calls.

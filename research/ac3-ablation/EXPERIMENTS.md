@@ -141,8 +141,8 @@ compared directly with older-head draws that reported 1.000: the head and the fi
 
 **#431 attribution (non-required question).** On the current `gs-v0-014` wording, `QS. 98:5` is
 in both arms. A: 32 chunks, with 98:5–98:8 added by `scope_expansion` (and the required verse
-labelled `QS. 98:5`); B: 55 chunks, with the required verse in the fused block plus 98:1–98:8 from
-scope expansion. The refusal's cause is not a router retrieval miss on this wording; the #429
+labelled `QS. 98:5`); B: 55 chunks, with the required verse in the fused block plus 98:1–98:4 and
+98:6–98:8 from scope expansion. The refusal's cause is not a router retrieval miss on this wording; the #429
 trace already had the verse in the generated context. The #429 probe wording was different (see
 E3 if run).
 
@@ -196,3 +196,47 @@ residual (`gs-v0-010`) is present with and without filters. The claim is settled
 
 **Cost.** E2 = **56,878 µUSD** across 42 paid calls (21 embeds + 21 reranks), 3m25s wall clock.
 Ledger total after E2 = 140,596 µUSD of the 500,000 µUSD cap.
+
+## E3 — the exact #429/#431 probe wording (optional attribution diagnostic)
+
+**Predicted (BRIEF §1/§3).** Retrieval does **not** explain the #431 refusal: `QS. 98:5` is
+retrieved in both arms on the #429 wording, as it was in the recorded #429 trace. This is the
+optional legacy-wording diagnostic the brief allowed; the current fixture's gs-v0-014 row is a
+different wording (E1).
+
+**Setup.** The exact #429 request message, `"Jelaskan perbedaan niat dan ikhlas berdasarkan QS.
+98:5!"`, with the current fixture's expected source type (`quran`) and required citation
+(`QS. 98:5`). Same harness, real router/retriever/rerank, read-only store. Run as arm A and arm B;
+the fixture row was not modified. This is a separate run because the wording is not a current
+fixture row.
+
+**Command.**
+
+```bash
+DATABASE_URL="postgres://kajianq:<password>@127.0.0.1:15433/kajianq?options=-c%20default_transaction_read_only%3Don" \
+AC3_HEAD=65ff1d6 AC3_BUDGET_MICRO_USD=500000 \
+bun --env-file=/home/ahaqqu/Projects/KajianQ/.env \
+  research/ac3-ablation/prototype/run.ts --mode=legacy
+```
+
+**Result.**
+
+| arm        | source-type recall | citation-address recall | QS. 98:5 | chunks | route                                                                                                                                                       |
+| ---------- | ------------------ | ----------------------- | -------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A baseline | 1                  | 1                       | present  | 36     | verbatim only; scope expansion 98:5–98:8 (4), citation lookup 1, neighbours 12                                                                              |
+| B router   | 1                  | 1                       | present  | 74     | intent `comparison`; sources `quran, tafsir, hadith`; 4 sub-queries; scope expansions 10 chunks including 98:1–98:4 and 98:6–98:8 (98:5 in the fused block) |
+
+B also recorded one `filter_relaxed` event: the sourceType dimension `quran, tafsir, hadith` was
+dropped after the filtered primary search returned 0 hits and the drop was adopted on a 10-hit
+retry (`retained: {}`). The required verse was still retrieved (in B's fused block; in A by scope
+expansion). I did not diagnose the zero-hit filtered search; it is an observation for the
+retrieval workstream, not a recall miss for this question.
+
+**Verdict.** **Confirmed**: on the exact #429 wording and the current code, both arms retrieve
+`QS. 98:5` and both score source-type 1 and address 1. The router's retrieval therefore cannot
+explain the generator refusal recorded in #429/#431. The current generator was not called, so this
+run does not say whether that wording still refuses; it says the evidence was retrieved. Together
+with E1's current fixture wording, this closes the retrieval-attribution half.
+
+**Cost.** E3 = **3,188 µUSD** across 5 paid calls (2 embeds, 2 reranks, 1 router), ~30 s. Ledger
+total after E3 = 143,784 µUSD of the 500,000 µUSD cap.

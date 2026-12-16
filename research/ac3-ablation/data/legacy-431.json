@@ -1,0 +1,1908 @@
+{
+  "at": "2026-12-16T12:12:43.110Z",
+  "note": "the #429/#431 probe wording; not the current fixture row",
+  "runtime": {
+    "routerModel": "glm-5.3-flash",
+    "embedderModel": "gemini-embedding-001",
+    "deciderModel": "clef:27b",
+    "benchAdoption": "provisional",
+    "roleAssignment": "catalog defaults (model_role_assignments read as empty)",
+    "retrievalKnobs": {},
+    "keyAlias": true
+  },
+  "question": {
+    "id": "gs-v0-014-legacy-429",
+    "question": "Jelaskan perbedaan niat dan ikhlas berdasarkan QS. 98:5!",
+    "language": "id",
+    "expectedSourceTypes": ["quran"],
+    "requiredCitations": ["QS. 98:5"],
+    "expectedBehavior": "answer",
+    "tags": ["tafsir", "quran"]
+  },
+  "arms": {
+    "A": {
+      "arm": "A",
+      "experiment": "E3",
+      "ok": true,
+      "error": null,
+      "costMicroUsd": 624,
+      "costCalls": 2,
+      "route": {
+        "intent": "baseline",
+        "attributes": {
+          "baseline": true
+        },
+        "subqueries": [
+          {
+            "text": "Jelaskan perbedaan niat dan ikhlas berdasarkan QS. 98:5!"
+          }
+        ],
+        "sources": [],
+        "filters": {}
+      },
+      "retrieval": {
+        "chunkCount": 36,
+        "originCounts": {
+          "caller_priority": 3,
+          "fused": 17,
+          "scope_expansion": 4,
+          "verse_neighbours": 12
+        }
+      },
+      "metrics": {
+        "sourceTypeRecall": 1,
+        "citationAddressRecall": 1,
+        "required": [
+          {
+            "label": "QS. 98:5",
+            "present": true
+          }
+        ],
+        "chunks": [
+          {
+            "id": "46ee015b-150c-4840-bcf9-8634d2cba98d",
+            "citation": "QS. 37:160",
+            "sourceType": "quran",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.021311475409836068,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 362, Bab الباب الأول في حقيقة النية ومعناها",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.018032786885245903,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "534fe820-5886-431f-8d9e-b07d241618c3",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 381, Bab بيان أقاويل الشيوخ في الإخلاص",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 2,
+            "score": 0.017741935483870968,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "74ec0783-e2a9-4b5f-b04f-7b644fa560cd",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 362, Bab بيان فضيلة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.01746031746031746,
+            "rerankScore": 0.1043,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d7149ed5-8978-4b67-b6ea-89976ae6c493",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 373, Bab بيان أن النية غير داخلة تحت الاختيار",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.0171875,
+            "rerankScore": 0.0965,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "53d2bb41-caa2-43e2-9ef5-1c6a159230b9",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 365, Bab بيان فضيلة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.016923076923076926,
+            "rerankScore": 0.0803,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f64b1618-dde5-476d-83fe-dfd6bb31025a",
+            "citation": "QS. 26:89",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01884057971014493,
+            "rerankScore": 0.0673,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0f302fe7-f6b6-4810-9425-08d4e28e4925",
+            "citation": "QS. 37:84",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.018571428571428572,
+            "rerankScore": 0.0628,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "84a0cded-8cb9-4344-b1f1-e11d21135256",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 365, Bab بيان حقيقة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.016417910447761197,
+            "rerankScore": 0.0623,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e9a620e8-8bb2-4536-bd25-94fadc8e304b",
+            "citation": "QS. 92:20",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.0196969696969697,
+            "rerankScore": 0.0608,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9d623915-0977-413a-8dda-bab22de2ba35",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 374, Bab بيان أن النية غير داخلة تحت الاختيار",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.016176470588235296,
+            "rerankScore": 0.0608,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f889c0af-65ed-44f9-8c51-0143caf30247",
+            "citation": "QS. 15:40",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.02,
+            "rerankScore": 0.059,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fd840ce6-abff-4b50-83e2-0c2536d40fe4",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 379, Bab بيان حقيقة الإخلاص",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.016666666666666666,
+            "rerankScore": 0.0572,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c46c5e73-ba9f-495f-ba56-50f948c68215",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 370, Bab بيان تفصيل الأعمال المتعلقة بالنية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.015714285714285715,
+            "rerankScore": 0.0512,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b7fdb479-7ebe-44a5-97ed-406628a120b6",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 382, Bab بيان أقاويل الشيوخ في الإخلاص",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01594202898550725,
+            "rerankScore": 0.0489,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "bc960e67-0a38-4d38-8d6a-65ed82406214",
+            "citation": "QS. 38:83",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.019402985074626865,
+            "rerankScore": 0.0428,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "74eb846b-884d-4ccf-98ca-3876af6d054f",
+            "citation": "QS. 37:74",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.020634920634920634,
+            "rerankScore": 0.0425,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "97183ee0-d507-4aad-9f31-9c69575ab11e",
+            "citation": "QS. 9:91",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01911764705882353,
+            "rerankScore": 0.0412,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c4296347-48df-412f-8cb9-15f885cd44b8",
+            "citation": "QS. 37:128",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.020967741935483872,
+            "rerankScore": 0.0326,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "a99693ac-43c2-4c0d-b172-9d12e820397f",
+            "citation": "QS. 37:40",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.0203125,
+            "rerankScore": 0.0296,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e9d6edaa-3020-44dd-bfca-aa35e40a761d",
+            "citation": "QS. 98:5",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": ["QS. 98:5"]
+          },
+          {
+            "id": "b6cec411-329b-4fd6-91f4-8e246dce9fd0",
+            "citation": "QS. 98:6",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "71667734-05bc-4f17-b7bf-500afa290c60",
+            "citation": "QS. 98:7",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "25a2163c-0a16-4f74-83fa-433623bdd9f1",
+            "citation": "QS. 98:8",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c0709b14-1780-4efc-b7a6-b8e7372d05ed",
+            "citation": "QS. 37:159",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e42c8e8a-3e9b-4fc7-948c-d7183e5f05e5",
+            "citation": "QS. 37:161",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9f760e06-561f-413f-af80-5ebfd8f6fde2",
+            "citation": "QS. 37:127",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "32fa58ba-e16f-4459-98ca-3ecdf0267805",
+            "citation": "QS. 37:129",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "437621b8-00ef-474c-afd1-d26bfeb0be57",
+            "citation": "QS. 37:73",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "3f6bdd9f-d494-4456-ad85-1a5566d5c433",
+            "citation": "QS. 37:75",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "73599993-82e1-4985-aed7-9c620f4d3b08",
+            "citation": "QS. 37:39",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "179548a7-73c5-4450-a722-b8587647fd69",
+            "citation": "QS. 37:41",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "363c08ce-6a8a-47f2-b2d1-801acb5637d8",
+            "citation": "QS. 15:39",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b2fc9c98-8b5f-4cc5-b673-d6c1af7fad45",
+            "citation": "QS. 15:41",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9b5735ca-1222-4581-b16a-44c1cd1a43b1",
+            "citation": "QS. 92:19",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f97a3de3-5d0e-44b5-8647-8d5432ed17ce",
+            "citation": "QS. 92:21",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          }
+        ]
+      },
+      "rerank": {
+        "purpose": "rerank",
+        "outcome": "applied",
+        "reason": null,
+        "candidateCount": 17,
+        "items": [
+          {
+            "index": 0,
+            "key": "redacted",
+            "fusedScore": 0.020967741935483872,
+            "rerankScore": 0.0326,
+            "rankAfter": 15
+          },
+          {
+            "index": 1,
+            "key": "redacted",
+            "fusedScore": 0.020634920634920634,
+            "rerankScore": 0.0425,
+            "rankAfter": 13
+          },
+          {
+            "index": 2,
+            "key": "redacted",
+            "fusedScore": 0.0203125,
+            "rerankScore": 0.0296,
+            "rankAfter": 16
+          },
+          {
+            "index": 3,
+            "key": "redacted",
+            "fusedScore": 0.02,
+            "rerankScore": 0.059,
+            "rankAfter": 8
+          },
+          {
+            "index": 4,
+            "key": "redacted",
+            "fusedScore": 0.0196969696969697,
+            "rerankScore": 0.0608,
+            "rankAfter": 6
+          },
+          {
+            "index": 5,
+            "key": "redacted",
+            "fusedScore": 0.019402985074626865,
+            "rerankScore": 0.0428,
+            "rankAfter": 12
+          },
+          {
+            "index": 6,
+            "key": "redacted",
+            "fusedScore": 0.01911764705882353,
+            "rerankScore": 0.0412,
+            "rankAfter": 14
+          },
+          {
+            "index": 7,
+            "key": "redacted",
+            "fusedScore": 0.01884057971014493,
+            "rerankScore": 0.0673,
+            "rankAfter": 3
+          },
+          {
+            "index": 8,
+            "key": "redacted",
+            "fusedScore": 0.018571428571428572,
+            "rerankScore": 0.0628,
+            "rankAfter": 4
+          },
+          {
+            "index": 9,
+            "key": "redacted",
+            "fusedScore": 0.01746031746031746,
+            "rerankScore": 0.1043,
+            "rankAfter": 0
+          },
+          {
+            "index": 10,
+            "key": "redacted",
+            "fusedScore": 0.0171875,
+            "rerankScore": 0.0965,
+            "rankAfter": 1
+          },
+          {
+            "index": 11,
+            "key": "redacted",
+            "fusedScore": 0.016923076923076926,
+            "rerankScore": 0.0803,
+            "rankAfter": 2
+          },
+          {
+            "index": 12,
+            "key": "redacted",
+            "fusedScore": 0.016666666666666666,
+            "rerankScore": 0.0572,
+            "rankAfter": 9
+          },
+          {
+            "index": 13,
+            "key": "redacted",
+            "fusedScore": 0.016417910447761197,
+            "rerankScore": 0.0623,
+            "rankAfter": 5
+          },
+          {
+            "index": 14,
+            "key": "redacted",
+            "fusedScore": 0.016176470588235296,
+            "rerankScore": 0.0608,
+            "rankAfter": 7
+          },
+          {
+            "index": 15,
+            "key": "redacted",
+            "fusedScore": 0.01594202898550725,
+            "rerankScore": 0.0489,
+            "rankAfter": 11
+          },
+          {
+            "index": 16,
+            "key": "redacted",
+            "fusedScore": 0.015714285714285715,
+            "rerankScore": 0.0512,
+            "rankAfter": 10
+          }
+        ]
+      },
+      "filterRelaxations": [],
+      "expansions": {
+        "scope": [
+          {
+            "key": "surah",
+            "value": "98:5",
+            "returned": 4,
+            "cap": 12,
+            "truncated": false
+          }
+        ],
+        "neighbourhood": [
+          {
+            "anchors": [
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "c4296347-48df-412f-8cb9-15f885cd44b8",
+              "74eb846b-884d-4ccf-98ca-3876af6d054f",
+              "a99693ac-43c2-4c0d-b172-9d12e820397f",
+              "f889c0af-65ed-44f9-8c51-0143caf30247",
+              "e9a620e8-8bb2-4536-bd25-94fadc8e304b",
+              "bc960e67-0a38-4d38-8d6a-65ed82406214",
+              "97183ee0-d507-4aad-9f31-9c69575ab11e",
+              "f64b1618-dde5-476d-83fe-dfd6bb31025a",
+              "0f302fe7-f6b6-4810-9425-08d4e28e4925",
+              "e9d6edaa-3020-44dd-bfca-aa35e40a761d",
+              "b6cec411-329b-4fd6-91f4-8e246dce9fd0",
+              "71667734-05bc-4f17-b7bf-500afa290c60",
+              "25a2163c-0a16-4f74-83fa-433623bdd9f1"
+            ],
+            "returned": 12,
+            "radius": 1,
+            "cap": 12,
+            "truncated": true
+          }
+        ],
+        "citationLookup": [
+          {
+            "labels": ["QS. 98:5"],
+            "missing": [],
+            "dropped": [],
+            "returned": 0,
+            "cap": 8,
+            "truncated": false
+          }
+        ],
+        "callerPriority": [
+          {
+            "k": 3,
+            "ids": [
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+              "534fe820-5886-431f-8d9e-b07d241618c3"
+            ],
+            "alreadyPresent": [
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+              "534fe820-5886-431f-8d9e-b07d241618c3"
+            ]
+          }
+        ]
+      },
+      "eventCounts": {
+        "router:intent": 1,
+        "router:subquery": 1,
+        "retriever:llm_call": 2,
+        "retriever:search_hits": 2,
+        "retriever:scope_expansion": 1,
+        "retriever:citation_lookup": 1,
+        "retriever:neighbour_expansion": 1,
+        "retriever:caller_priority": 1,
+        "retriever:rerank": 1,
+        "retriever:retrieval": 1,
+        "assembler:assembly": 1
+      }
+    },
+    "B": {
+      "arm": "B",
+      "experiment": "E3",
+      "ok": true,
+      "error": null,
+      "costMicroUsd": 2564,
+      "costCalls": 3,
+      "route": {
+        "intent": "comparison",
+        "attributes": {
+          "category": "tafsir",
+          "textLayer": "sharh",
+          "sourceType": ["quran", "tafsir", "hadith"]
+        },
+        "subqueries": [
+          {
+            "text": "Jelaskan perbedaan niat dan ikhlas berdasarkan QS. 98:5!",
+            "role": "factual",
+            "origin": "rule"
+          },
+          {
+            "text": "QS. Al-Bayyinah 98:5 wa ma umiru illa li ya'budullaha mukhlisina lahud-din hunafa tafsir Ibnu Katsir",
+            "role": "factual",
+            "origin": "model"
+          },
+          {
+            "text": "makna lughawi dan istilahi kata mukhlisin ikhlas dalam tafsir klasik",
+            "role": "factual",
+            "origin": "model"
+          },
+          {
+            "text": "perbedaan niyyah niat dan ikhlas pada hadits innamal a'malu binniyyat dan kaidah ibadah",
+            "role": "factual",
+            "origin": "model"
+          }
+        ],
+        "sources": ["quran", "tafsir", "hadith"],
+        "filters": {
+          "sourceType": ["quran", "tafsir", "hadith"]
+        }
+      },
+      "retrieval": {
+        "chunkCount": 74,
+        "originCounts": {
+          "caller_priority": 3,
+          "fused": 49,
+          "scope_expansion": 10,
+          "verse_neighbours": 12
+        }
+      },
+      "metrics": {
+        "sourceTypeRecall": 1,
+        "citationAddressRecall": 1,
+        "required": [
+          {
+            "label": "QS. 98:5",
+            "present": true
+          }
+        ],
+        "chunks": [
+          {
+            "id": "46ee015b-150c-4840-bcf9-8634d2cba98d",
+            "citation": "QS. 37:160",
+            "sourceType": "quran",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.042622950819672135,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 362, Bab الباب الأول في حقيقة النية ومعناها",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 1,
+            "score": 0.05325307377049181,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "534fe820-5886-431f-8d9e-b07d241618c3",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 381, Bab بيان أقاويل الشيوخ في الإخلاص",
+            "sourceType": "kitab",
+            "origin": "caller_priority",
+            "rankDense": 2,
+            "score": 0.052125329867265355,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b7fdb479-7ebe-44a5-97ed-406628a120b6",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 382, Bab بيان أقاويل الشيوخ في الإخلاص",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.04857939162286989,
+            "rerankScore": 0.0974,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fd840ce6-abff-4b50-83e2-0c2536d40fe4",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 379, Bab بيان حقيقة الإخلاص",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.050350631136044884,
+            "rerankScore": 0.083,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c4296347-48df-412f-8cb9-15f885cd44b8",
+            "citation": "QS. 37:128",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.041935483870967745,
+            "rerankScore": 0.0597,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "74eb846b-884d-4ccf-98ca-3876af6d054f",
+            "citation": "QS. 37:74",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.04126984126984127,
+            "rerankScore": 0.0469,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f889c0af-65ed-44f9-8c51-0143caf30247",
+            "citation": "QS. 15:40",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.05971548507462686,
+            "rerankScore": 0.0374,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e9d6edaa-3020-44dd-bfca-aa35e40a761d",
+            "citation": "QS. 98:5",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.042622950819672135,
+            "rerankScore": 0.0343,
+            "satisfiesRequired": ["QS. 98:5"]
+          },
+          {
+            "id": "a99693ac-43c2-4c0d-b172-9d12e820397f",
+            "citation": "QS. 37:40",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.040009469696969696,
+            "rerankScore": 0.0303,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d09b2334-de40-45d2-afd3-01df83a8a878",
+            "citation": "QS. 9:31",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.0403125,
+            "rerankScore": 0.0282,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "bc960e67-0a38-4d38-8d6a-65ed82406214",
+            "citation": "QS. 38:83",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.05852063213345039,
+            "rerankScore": 0.0261,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "fbc41e05-ad6f-4f24-8537-e0b3825a3d43",
+            "citation": "QS. 40:14",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.0392063492063492,
+            "rerankScore": 0.0249,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "12fee32a-c660-488c-bc8c-5ccbbc2fe8c9",
+            "citation": "QS. 22:31",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01884057971014493,
+            "rerankScore": 0.0227,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "53d2bb41-caa2-43e2-9ef5-1c6a159230b9",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 365, Bab بيان فضيلة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.034665012406947894,
+            "rerankScore": 0.0223,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b1a6e10a-96d2-4ebd-aca5-df7ed8881568",
+            "citation": "QS. 39:11",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.061053130929791276,
+            "rerankScore": 0.0206,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "1e81c4fa-9272-4bd3-b450-6c7a387838ab",
+            "citation": "HR. Bukhari no. 6689",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.01953125,
+            "rerankScore": 0.02,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9d623915-0977-413a-8dda-bab22de2ba35",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 374, Bab بيان أن النية غير داخلة تحت الاختيار",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.03259438103599649,
+            "rerankScore": 0.0197,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "74ec0783-e2a9-4b5f-b04f-7b644fa560cd",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 362, Bab بيان فضيلة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.03464781746031746,
+            "rerankScore": 0.0194,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c46c5e73-ba9f-495f-ba56-50f948c68215",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 370, Bab بيان تفصيل الأعمال المتعلقة بالنية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.033174603174603176,
+            "rerankScore": 0.0194,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c8977c43-9de2-46ba-bd94-58ed3c722c64",
+            "citation": "QS. 39:2",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.020634920634920634,
+            "rerankScore": 0.0179,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f64b1618-dde5-476d-83fe-dfd6bb31025a",
+            "citation": "QS. 26:89",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01884057971014493,
+            "rerankScore": 0.0171,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "6b171d36-dcc2-46a5-bfaf-7c1fd390c8bd",
+            "citation": "QS. 37:169",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.0376890756302521,
+            "rerankScore": 0.0169,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "d7149ed5-8978-4b67-b6ea-89976ae6c493",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 373, Bab بيان أن النية غير داخلة تحت الاختيار",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.0333639705882353,
+            "rerankScore": 0.0161,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "ebd029c4-fd2a-4257-ac54-01f868f7e033",
+            "citation": "QS. 39:14",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 4,
+            "score": 0.040009469696969696,
+            "rerankScore": 0.0156,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "4c838de4-03a3-4503-9e6c-e3aaf0039542",
+            "citation": "QS. 106:3",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01911764705882353,
+            "rerankScore": 0.0156,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9e5c65eb-f2f2-42a7-97ec-07d0a4a39c9e",
+            "citation": "QS. 21:73",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.018571428571428572,
+            "rerankScore": 0.0149,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "46ed5c4c-1b9b-4cf9-85cd-aac7a6efe42b",
+            "citation": "HR. Bukhari no. 5070",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.020491803278688523,
+            "rerankScore": 0.0146,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f6c95ed8-4a14-4f56-8836-8cf71fa1634c",
+            "citation": "QS. 6:106",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01884057971014493,
+            "rerankScore": 0.0144,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e9a620e8-8bb2-4536-bd25-94fadc8e304b",
+            "citation": "QS. 92:20",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.0196969696969697,
+            "rerankScore": 0.0142,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b1206e3a-c98e-4628-9f73-d6203aa7b0f9",
+            "citation": "QS. 39:3",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.0196969696969697,
+            "rerankScore": 0.014,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0fb5a7be-a601-470d-b067-2c16dff83086",
+            "citation": "HR. Bukhari no. 54",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 3,
+            "score": 0.01984126984126984,
+            "rerankScore": 0.0133,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "0f302fe7-f6b6-4810-9425-08d4e28e4925",
+            "citation": "QS. 37:84",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.018571428571428572,
+            "rerankScore": 0.0133,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b44c37b8-79b7-4c88-bd99-046e4e118537",
+            "citation": "HR. Bukhari no. 2529",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.018115942028985508,
+            "rerankScore": 0.0131,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "585327cc-2711-4e92-99d1-3dab55b1f388",
+            "citation": "HR. Nasai no. 460 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.019230769230769232,
+            "rerankScore": 0.0127,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "17544e5f-ddad-4c5c-8c34-7ade65d92a23",
+            "citation": "HR. Bukhari no. 3898",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.01893939393939394,
+            "rerankScore": 0.0123,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "8057142b-2bd5-48de-9554-7937f3d2679c",
+            "citation": "QS. 4:146",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.018571428571428572,
+            "rerankScore": 0.012,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "97183ee0-d507-4aad-9f31-9c69575ab11e",
+            "citation": "QS. 9:91",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01911764705882353,
+            "rerankScore": 0.0116,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "68e1f2f8-81a9-4c00-b671-00d54300d786",
+            "citation": "QS. 23:2",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.019402985074626865,
+            "rerankScore": 0.0111,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "24837253-823c-41f5-9c23-a0b71527f334",
+            "citation": "HR. Muslim no. 4927",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.018656716417910446,
+            "rerankScore": 0.0111,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "7f7c850a-9888-4503-8ad3-b078fc6ebe39",
+            "citation": "HR. Bukhari no. 6953",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 8,
+            "score": 0.01838235294117647,
+            "rerankScore": 0.0104,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "ba049495-b3f3-44fe-ae92-f65cb9854782",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 376, Bab الباب الثاني فى الاخلاص وفضيلته وحقيقته ودرجاته",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 1,
+            "score": 0.018032786885245903,
+            "rerankScore": 0.0104,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c483a82c-ce83-4efa-89d3-7c0fbcfeada1",
+            "citation": "HR. Nasai no. 75 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 5,
+            "score": 0.019230769230769232,
+            "rerankScore": 0.0101,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f20e8867-92ec-4f8e-bfa2-f27923e600d5",
+            "citation": "QS. 16:123",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.019402985074626865,
+            "rerankScore": 0.0099,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "235b1ca6-d7c7-4a1a-9352-d3097fb618ec",
+            "citation": "HR. Nasai no. 3794 (Hasan)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 2,
+            "score": 0.018548387096774192,
+            "rerankScore": 0.0099,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "38ddf75c-d5db-4b91-8ea7-e52d5b627b46",
+            "citation": "HR. Abu Dawud no. 2201 (Sahih)",
+            "sourceType": "hadith",
+            "origin": null,
+            "rankDense": 10,
+            "score": 0.017857142857142856,
+            "rerankScore": 0.0099,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9f2a5e59-fa09-4233-ac2e-66d10ef86d93",
+            "citation": "QS. 10:105",
+            "sourceType": "quran",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.019402985074626865,
+            "rerankScore": 0.0095,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "435ea0ca-4f55-4b26-b37b-eb40141d3f30",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 366, Bab بيان سر قوله صلى الله عليه وسلم نية المؤمن خير من عمله",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.016666666666666666,
+            "rerankScore": 0.0083,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b6bcad73-f06c-4586-aa2d-91d1c045036f",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 380, Bab بيان حقيقة الإخلاص",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01594202898550725,
+            "rerankScore": 0.008,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "84a0cded-8cb9-4344-b1f1-e11d21135256",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 365, Bab بيان حقيقة النية",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 7,
+            "score": 0.016417910447761197,
+            "rerankScore": 0.0076,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "53374bf7-8464-4cc3-a02e-c02fc86368d8",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 389, Bab الباب الثالث في الصدق وفضيلته وحقيقته",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 6,
+            "score": 0.016666666666666666,
+            "rerankScore": 0.0067,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "2666e1bc-e7ed-4b12-a13b-cddcf1936ed2",
+            "citation": "Ihya Ulumuddin, Imam al-Ghazali, Jilid 4, Hal. 376, Bab الباب الثاني فى الاخلاص وفضيلته وحقيقته ودرجاته",
+            "sourceType": "kitab",
+            "origin": null,
+            "rankDense": 9,
+            "score": 0.01594202898550725,
+            "rerankScore": 0.0053,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b6cec411-329b-4fd6-91f4-8e246dce9fd0",
+            "citation": "QS. 98:6",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "71667734-05bc-4f17-b7bf-500afa290c60",
+            "citation": "QS. 98:7",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "25a2163c-0a16-4f74-83fa-433623bdd9f1",
+            "citation": "QS. 98:8",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "293378be-c75b-48dd-8e51-d78383c702ca",
+            "citation": "QS. 98:1",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "3b39fb05-fc58-4f76-819e-21396696eb7f",
+            "citation": "QS. 98:2",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f36d20d8-a4e5-4931-b010-01f68db0876d",
+            "citation": "QS. 98:3",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e34707e1-3174-4e01-8174-36b4084d1eb9",
+            "citation": "QS. 98:4",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "cc946990-39b4-4fc6-aa95-c11af89a3ac7",
+            "citation": "QS. 106:1",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "7f82418b-4b59-42fb-a679-05275676a830",
+            "citation": "QS. 106:2",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "81ea5ac6-d9a5-4b9c-b740-23a8271bdc9d",
+            "citation": "QS. 106:4",
+            "sourceType": "quran",
+            "origin": "scope_expansion",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "cb503fa0-7f14-4179-bcd8-229e6d60d419",
+            "citation": "QS. 39:10",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "f1972fbd-6036-41dd-b98c-10e47ea44863",
+            "citation": "QS. 39:12",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "363c08ce-6a8a-47f2-b2d1-801acb5637d8",
+            "citation": "QS. 15:39",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "b2fc9c98-8b5f-4cc5-b673-d6c1af7fad45",
+            "citation": "QS. 15:41",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "80e76d73-46dc-4b53-a2a0-e73be8ffbc4d",
+            "citation": "QS. 38:82",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "cda7d0e5-0d0e-4588-a0de-aa476e406220",
+            "citation": "QS. 38:84",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "c0709b14-1780-4efc-b7a6-b8e7372d05ed",
+            "citation": "QS. 37:159",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "e42c8e8a-3e9b-4fc7-948c-d7183e5f05e5",
+            "citation": "QS. 37:161",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "9f760e06-561f-413f-af80-5ebfd8f6fde2",
+            "citation": "QS. 37:127",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "32fa58ba-e16f-4459-98ca-3ecdf0267805",
+            "citation": "QS. 37:129",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "437621b8-00ef-474c-afd1-d26bfeb0be57",
+            "citation": "QS. 37:73",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          },
+          {
+            "id": "3f6bdd9f-d494-4456-ad85-1a5566d5c433",
+            "citation": "QS. 37:75",
+            "sourceType": "quran",
+            "origin": "verse_neighbours",
+            "rankDense": null,
+            "score": null,
+            "rerankScore": null,
+            "satisfiesRequired": []
+          }
+        ]
+      },
+      "rerank": {
+        "purpose": "rerank",
+        "outcome": "applied",
+        "reason": null,
+        "candidateCount": 49,
+        "items": [
+          {
+            "index": 0,
+            "key": "redacted",
+            "fusedScore": 0.061053130929791276,
+            "rerankScore": 0.0206,
+            "rankAfter": 12
+          },
+          {
+            "index": 1,
+            "key": "redacted",
+            "fusedScore": 0.05971548507462686,
+            "rerankScore": 0.0374,
+            "rankAfter": 4
+          },
+          {
+            "index": 2,
+            "key": "redacted",
+            "fusedScore": 0.05852063213345039,
+            "rerankScore": 0.0261,
+            "rankAfter": 8
+          },
+          {
+            "index": 3,
+            "key": "redacted",
+            "fusedScore": 0.050350631136044884,
+            "rerankScore": 0.083,
+            "rankAfter": 1
+          },
+          {
+            "index": 4,
+            "key": "redacted",
+            "fusedScore": 0.04857939162286989,
+            "rerankScore": 0.0974,
+            "rankAfter": 0
+          },
+          {
+            "index": 5,
+            "key": "redacted",
+            "fusedScore": 0.042622950819672135,
+            "rerankScore": 0.0343,
+            "rankAfter": 5
+          },
+          {
+            "index": 6,
+            "key": "redacted",
+            "fusedScore": 0.041935483870967745,
+            "rerankScore": 0.0597,
+            "rankAfter": 2
+          },
+          {
+            "index": 7,
+            "key": "redacted",
+            "fusedScore": 0.04126984126984127,
+            "rerankScore": 0.0469,
+            "rankAfter": 3
+          },
+          {
+            "index": 8,
+            "key": "redacted",
+            "fusedScore": 0.0403125,
+            "rerankScore": 0.0282,
+            "rankAfter": 7
+          },
+          {
+            "index": 9,
+            "key": "redacted",
+            "fusedScore": 0.040009469696969696,
+            "rerankScore": 0.0303,
+            "rankAfter": 6
+          },
+          {
+            "index": 10,
+            "key": "redacted",
+            "fusedScore": 0.040009469696969696,
+            "rerankScore": 0.0156,
+            "rankAfter": 21
+          },
+          {
+            "index": 11,
+            "key": "redacted",
+            "fusedScore": 0.0392063492063492,
+            "rerankScore": 0.0249,
+            "rankAfter": 9
+          },
+          {
+            "index": 12,
+            "key": "redacted",
+            "fusedScore": 0.0376890756302521,
+            "rerankScore": 0.0169,
+            "rankAfter": 19
+          },
+          {
+            "index": 13,
+            "key": "redacted",
+            "fusedScore": 0.034665012406947894,
+            "rerankScore": 0.0223,
+            "rankAfter": 11
+          },
+          {
+            "index": 14,
+            "key": "redacted",
+            "fusedScore": 0.03464781746031746,
+            "rerankScore": 0.0194,
+            "rankAfter": 15
+          },
+          {
+            "index": 15,
+            "key": "redacted",
+            "fusedScore": 0.0333639705882353,
+            "rerankScore": 0.0161,
+            "rankAfter": 20
+          },
+          {
+            "index": 16,
+            "key": "redacted",
+            "fusedScore": 0.033174603174603176,
+            "rerankScore": 0.0194,
+            "rankAfter": 16
+          },
+          {
+            "index": 17,
+            "key": "redacted",
+            "fusedScore": 0.03259438103599649,
+            "rerankScore": 0.0197,
+            "rankAfter": 14
+          },
+          {
+            "index": 18,
+            "key": "redacted",
+            "fusedScore": 0.020634920634920634,
+            "rerankScore": 0.0179,
+            "rankAfter": 17
+          },
+          {
+            "index": 19,
+            "key": "redacted",
+            "fusedScore": 0.020491803278688523,
+            "rerankScore": 0.0146,
+            "rankAfter": 24
+          },
+          {
+            "index": 20,
+            "key": "redacted",
+            "fusedScore": 0.01984126984126984,
+            "rerankScore": 0.0133,
+            "rankAfter": 28
+          },
+          {
+            "index": 21,
+            "key": "redacted",
+            "fusedScore": 0.0196969696969697,
+            "rerankScore": 0.014,
+            "rankAfter": 27
+          },
+          {
+            "index": 22,
+            "key": "redacted",
+            "fusedScore": 0.0196969696969697,
+            "rerankScore": 0.0142,
+            "rankAfter": 26
+          },
+          {
+            "index": 23,
+            "key": "redacted",
+            "fusedScore": 0.01953125,
+            "rerankScore": 0.02,
+            "rankAfter": 13
+          },
+          {
+            "index": 24,
+            "key": "redacted",
+            "fusedScore": 0.019402985074626865,
+            "rerankScore": 0.0111,
+            "rankAfter": 35
+          },
+          {
+            "index": 25,
+            "key": "redacted",
+            "fusedScore": 0.019402985074626865,
+            "rerankScore": 0.0095,
+            "rankAfter": 43
+          },
+          {
+            "index": 26,
+            "key": "redacted",
+            "fusedScore": 0.019402985074626865,
+            "rerankScore": 0.0099,
+            "rankAfter": 40
+          },
+          {
+            "index": 27,
+            "key": "redacted",
+            "fusedScore": 0.019230769230769232,
+            "rerankScore": 0.0127,
+            "rankAfter": 31
+          },
+          {
+            "index": 28,
+            "key": "redacted",
+            "fusedScore": 0.019230769230769232,
+            "rerankScore": 0.0101,
+            "rankAfter": 39
+          },
+          {
+            "index": 29,
+            "key": "redacted",
+            "fusedScore": 0.01911764705882353,
+            "rerankScore": 0.0156,
+            "rankAfter": 22
+          },
+          {
+            "index": 30,
+            "key": "redacted",
+            "fusedScore": 0.01911764705882353,
+            "rerankScore": 0.0116,
+            "rankAfter": 34
+          },
+          {
+            "index": 31,
+            "key": "redacted",
+            "fusedScore": 0.01893939393939394,
+            "rerankScore": 0.0123,
+            "rankAfter": 32
+          },
+          {
+            "index": 32,
+            "key": "redacted",
+            "fusedScore": 0.01884057971014493,
+            "rerankScore": 0.0227,
+            "rankAfter": 10
+          },
+          {
+            "index": 33,
+            "key": "redacted",
+            "fusedScore": 0.01884057971014493,
+            "rerankScore": 0.0171,
+            "rankAfter": 18
+          },
+          {
+            "index": 34,
+            "key": "redacted",
+            "fusedScore": 0.01884057971014493,
+            "rerankScore": 0.0144,
+            "rankAfter": 25
+          },
+          {
+            "index": 35,
+            "key": "redacted",
+            "fusedScore": 0.018656716417910446,
+            "rerankScore": 0.0111,
+            "rankAfter": 36
+          },
+          {
+            "index": 36,
+            "key": "redacted",
+            "fusedScore": 0.018571428571428572,
+            "rerankScore": 0.0133,
+            "rankAfter": 29
+          },
+          {
+            "index": 37,
+            "key": "redacted",
+            "fusedScore": 0.018571428571428572,
+            "rerankScore": 0.012,
+            "rankAfter": 33
+          },
+          {
+            "index": 38,
+            "key": "redacted",
+            "fusedScore": 0.018571428571428572,
+            "rerankScore": 0.0149,
+            "rankAfter": 23
+          },
+          {
+            "index": 39,
+            "key": "redacted",
+            "fusedScore": 0.018548387096774192,
+            "rerankScore": 0.0099,
+            "rankAfter": 41
+          },
+          {
+            "index": 40,
+            "key": "redacted",
+            "fusedScore": 0.01838235294117647,
+            "rerankScore": 0.0104,
+            "rankAfter": 37
+          },
+          {
+            "index": 41,
+            "key": "redacted",
+            "fusedScore": 0.018115942028985508,
+            "rerankScore": 0.0131,
+            "rankAfter": 30
+          },
+          {
+            "index": 42,
+            "key": "redacted",
+            "fusedScore": 0.018032786885245903,
+            "rerankScore": 0.0104,
+            "rankAfter": 38
+          },
+          {
+            "index": 43,
+            "key": "redacted",
+            "fusedScore": 0.017857142857142856,
+            "rerankScore": 0.0099,
+            "rankAfter": 42
+          },
+          {
+            "index": 44,
+            "key": "redacted",
+            "fusedScore": 0.016666666666666666,
+            "rerankScore": 0.0083,
+            "rankAfter": 44
+          },
+          {
+            "index": 45,
+            "key": "redacted",
+            "fusedScore": 0.016666666666666666,
+            "rerankScore": 0.0067,
+            "rankAfter": 47
+          },
+          {
+            "index": 46,
+            "key": "redacted",
+            "fusedScore": 0.016417910447761197,
+            "rerankScore": 0.0076,
+            "rankAfter": 46
+          },
+          {
+            "index": 47,
+            "key": "redacted",
+            "fusedScore": 0.01594202898550725,
+            "rerankScore": 0.0053,
+            "rankAfter": 48
+          },
+          {
+            "index": 48,
+            "key": "redacted",
+            "fusedScore": 0.01594202898550725,
+            "rerankScore": 0.008,
+            "rankAfter": 45
+          }
+        ]
+      },
+      "filterRelaxations": [
+        {
+          "dropped": {
+            "sourceType": ["quran", "tafsir", "hadith"]
+          },
+          "retained": {},
+          "adopted": true,
+          "track": "primary",
+          "hits": 10
+        }
+      ],
+      "expansions": {
+        "scope": [
+          {
+            "key": "surah",
+            "value": "98:5",
+            "returned": 3,
+            "cap": 12,
+            "truncated": false
+          },
+          {
+            "key": "retrieved_surah",
+            "value": "98",
+            "returned": 4,
+            "cap": 12,
+            "remaining": 9,
+            "truncated": false
+          },
+          {
+            "key": "retrieved_surah",
+            "value": "106",
+            "returned": 3,
+            "cap": 12,
+            "remaining": 5,
+            "truncated": false
+          }
+        ],
+        "neighbourhood": [
+          {
+            "anchors": [
+              "b1a6e10a-96d2-4ebd-aca5-df7ed8881568",
+              "f889c0af-65ed-44f9-8c51-0143caf30247",
+              "bc960e67-0a38-4d38-8d6a-65ed82406214",
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "e9d6edaa-3020-44dd-bfca-aa35e40a761d",
+              "c4296347-48df-412f-8cb9-15f885cd44b8",
+              "74eb846b-884d-4ccf-98ca-3876af6d054f",
+              "d09b2334-de40-45d2-afd3-01df83a8a878",
+              "a99693ac-43c2-4c0d-b172-9d12e820397f",
+              "ebd029c4-fd2a-4257-ac54-01f868f7e033",
+              "fbc41e05-ad6f-4f24-8537-e0b3825a3d43",
+              "6b171d36-dcc2-46a5-bfaf-7c1fd390c8bd",
+              "c8977c43-9de2-46ba-bd94-58ed3c722c64",
+              "b1206e3a-c98e-4628-9f73-d6203aa7b0f9",
+              "e9a620e8-8bb2-4536-bd25-94fadc8e304b",
+              "68e1f2f8-81a9-4c00-b671-00d54300d786",
+              "9f2a5e59-fa09-4233-ac2e-66d10ef86d93",
+              "f20e8867-92ec-4f8e-bfa2-f27923e600d5",
+              "4c838de4-03a3-4503-9e6c-e3aaf0039542",
+              "97183ee0-d507-4aad-9f31-9c69575ab11e",
+              "12fee32a-c660-488c-bc8c-5ccbbc2fe8c9",
+              "f64b1618-dde5-476d-83fe-dfd6bb31025a",
+              "f6c95ed8-4a14-4f56-8836-8cf71fa1634c",
+              "0f302fe7-f6b6-4810-9425-08d4e28e4925",
+              "8057142b-2bd5-48de-9554-7937f3d2679c",
+              "9e5c65eb-f2f2-42a7-97ec-07d0a4a39c9e",
+              "b6cec411-329b-4fd6-91f4-8e246dce9fd0",
+              "71667734-05bc-4f17-b7bf-500afa290c60",
+              "25a2163c-0a16-4f74-83fa-433623bdd9f1",
+              "293378be-c75b-48dd-8e51-d78383c702ca",
+              "3b39fb05-fc58-4f76-819e-21396696eb7f",
+              "f36d20d8-a4e5-4931-b010-01f68db0876d",
+              "e34707e1-3174-4e01-8174-36b4084d1eb9",
+              "cc946990-39b4-4fc6-aa95-c11af89a3ac7",
+              "7f82418b-4b59-42fb-a679-05275676a830",
+              "81ea5ac6-d9a5-4b9c-b740-23a8271bdc9d"
+            ],
+            "returned": 12,
+            "radius": 1,
+            "cap": 12,
+            "truncated": true
+          }
+        ],
+        "citationLookup": [
+          {
+            "labels": ["QS. 98:5"],
+            "missing": [],
+            "dropped": [],
+            "returned": 0,
+            "cap": 8,
+            "truncated": false
+          }
+        ],
+        "callerPriority": [
+          {
+            "k": 3,
+            "ids": [
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+              "534fe820-5886-431f-8d9e-b07d241618c3"
+            ],
+            "alreadyPresent": [
+              "46ee015b-150c-4840-bcf9-8634d2cba98d",
+              "e7bfbece-baaa-4b7a-b66c-3b5e84ce4f30",
+              "534fe820-5886-431f-8d9e-b07d241618c3"
+            ]
+          }
+        ]
+      },
+      "eventCounts": {
+        "router:llm_call": 1,
+        "router:source_routing": 1,
+        "router:intent": 1,
+        "router:subquery": 4,
+        "retriever:llm_call": 2,
+        "retriever:filter_relaxed": 1,
+        "retriever:search_hits": 8,
+        "retriever:scope_expansion": 3,
+        "retriever:citation_lookup": 1,
+        "retriever:neighbour_expansion": 1,
+        "retriever:chain_evidence": 1,
+        "retriever:caller_priority": 1,
+        "retriever:rerank": 1,
+        "retriever:retrieval": 1,
+        "assembler:assembly": 1
+      }
+    }
+  },
+  "ledgerTotalMicroUsd": 143784
+}
