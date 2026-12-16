@@ -207,8 +207,15 @@ progress on unrelated work — and so a decision postponed is visibly a decision
 A recommendation without a default is a demand; a default without a recommendation is indecision.
 `Becomes` is what stops a brief from being a document the branch swallows.
 
-**Done when** every decision's evidence IDs resolve to log entries, and every decision carries a
-default under silence and a `Becomes`.
+**A model call made mandatory on a delivery path carries its budget in the brief.** When a decision
+makes a model call mandatory on a delivery path — or materially grows its input — the brief records
+the input size, the timeout and retry budget, a measured worst-case latency on a long input, and the
+user-visible failure path and copy: the provider's timeout and retry budget is the user's wait, and a
+failure with no mapped product outcome leaves the request with neither an answer nor a refusal.
+
+**Done when** every decision's evidence IDs resolve to log entries, every decision carries a default
+under silence and a `Becomes`, and a decision that makes a model call mandatory on a delivery path
+(or materially grows its input) records that budget.
 
 ## 10. Exit: hand back, and close the branch
 
