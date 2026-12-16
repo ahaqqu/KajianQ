@@ -48,3 +48,103 @@ outcome from `detail.applied`, but the contract field is `detail.outcome`; the p
 rerank objects therefore show `applied: null`, though every `items` entry carries `rankAfter`
 so the rerank applied. The fix (`outcome`) plus capture of `filter_relaxed` and expansion
 event details was made before E1 and is used by E1. The preflight result file is left as run.
+
+## E1 — A/B ablation over the whole Golden Set v0
+
+**Predicted (BRIEF §3).** Source-type recall 1.000 in both arms; citation-address recall A≈0.90
+(range 0.85–0.95), B≈1.00 (range 0.95–1.00); no question where B<A; `QS. 98:5` retrieved in both
+arms; no generator/reviewer call. The one predicted B<A mechanism was a router filter excluding a
+row the baseline gets.
+
+**Setup.** All 21 fixture rows at `65ff1d6`, arm A (verbatim single query, no router, no filters)
+and arm B (real router, production cheap provider and prompt) through the real retriever; the
+retrieval rerank was active; tail stages stubbed; same read-only tunnel and eval-package scorers
+as E0. B made one router call per question and produced four sub-queries on every row (rule
+verbatim + three model sub-queries). B's intent counts: factual 14, ruling 5, aqidah 1, comparison
+1; B returned no source-routing filters on `gs-v0-012` and `gs-v0-019`, and no question's
+sourceType filter excluded an expected source type. Three rows recorded `filter_relaxed` events
+(`gs-v0-011`, `gs-v0-018`, `gs-v0-021`): in each, the `grade: sahih` probe had 0 hits and was not
+adopted, then the `chainGrade: sahih` probe had 10 hits and was adopted; `sourceType` was never
+dropped. So the retained effective filter kept `grade: sahih` on those three rows. No
+generator/reviewer provider was called. Wall clock 8m33s.
+
+**Command.**
+
+```bash
+DATABASE_URL="postgres://kajianq:<password>@127.0.0.1:15433/kajianq?options=-c%20default_transaction_read_only%3Don" \
+AC3_HEAD=65ff1d6 AC3_BUDGET_MICRO_USD=500000 \
+bun --env-file=/home/ahaqqu/Projects/KajianQ/.env \
+  research/ac3-ablation/prototype/run.ts --arms=A,B
+```
+
+**Result — means (21 rows; eval-package metric definitions).**
+
+| arm        | source-type recall | citation-address recall | paid µUSD | paid calls |
+| ---------- | ------------------ | ----------------------- | --------- | ---------- |
+| A baseline | 0.97619            | 0.90476                 | 20,250    | 42         |
+| B router   | 0.97619            | 0.95238                 | 57,441    | 63         |
+
+| question  | A source | A address | B source | B address | note                                                   |
+| --------- | -------- | --------- | -------- | --------- | ------------------------------------------------------ |
+| gs-v0-001 | 1        | 1         | 1        | 1         | both retrieve required QS. 2:255                       |
+| gs-v0-002 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-003 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-004 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-005 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-006 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-008 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-009 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-010 | 0.5      | 0         | 0.5      | 0         | both miss required QS. 2:275; no quran chunk retrieved |
+| gs-v0-011 | 1        | 0         | 1        | 1         | B retrieves required HR. Muslim no. 534; A does not    |
+| gs-v0-012 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-013 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-014 | 1        | 1         | 1        | 1         | required QS. 98:5 in both; see #431 below              |
+| gs-v0-015 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-016 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-017 | 1        | 1         | 1        | 1         | —                                                      |
+| gs-v0-018 | 1        | 1         | 1        | 1         | no required citations; filter relaxation               |
+| gs-v0-019 | 1        | 1         | 1        | 1         | trap; empty expectations, trivially 1                  |
+| gs-v0-020 | 1        | 1         | 1        | 1         | trap; empty expectations, trivially 1                  |
+| gs-v0-021 | 1        | 1         | 1        | 1         | filter relaxation                                      |
+| gs-v0-022 | 1        | 1         | 1        | 1         | —                                                      |
+
+Questions where B<A: **none** on either dimension. Questions where B>A: **one**, `gs-v0-011`
+on citation-address recall (A 0, B 1). The remaining 19 rows are 1/1 in both arms.
+
+**Result — the two non-trivial rows.**
+
+- `gs-v0-011` ("Sebutkan hadits tentang kebersihan itu sebagian dari iman!"): A retrieved 18
+  chunks (11 hadith, 7 kitab) and **not** HR. Muslim no. 534; B retrieved 49 hadith-only chunks
+  (its source-routing filter was `hadith`, grade `sahih`; it generated the exact ath-thuhur
+  shathrul iman / Abu Malik al-Asy'ari sub-query) and **did** retrieve HR. Muslim no. 534. This
+  is the one address-recall gain for the router.
+- `gs-v0-010` ("Bagaimana hukum riba dalam transaksi? Sebutkan ayat dan haditsnya."): both arms
+  retrieved **no quran chunk at all** (A: 19 chunks, hadith+kitab; B: 57 chunks, hadith+kitab), so
+  source-type recall is 0.5 and QS. 2:275 is absent. The required chunk exists in staging
+  (`doc_children` id `9769425c-7700-436d-86cb-09ebb481bd03`, citation `QS. 2:275`, sourceType
+  `quran`, text the riba verse). B's sourceType filter included `quran` and no relaxation dropped
+  any source type; A was unfiltered. So the miss is a shared semantic-ranking recall gap, not a
+  router filter and not corpus absence. B's model sub-query named Al-Baqarah 275, but the
+  deterministic citation-label lookup reads the caller's verbatim question, which does not name
+  the address; I did not run a further search-hit probe to separate ranking from any final-cap
+  effect. This is the only source-type miss in the run and it is pre-existing in the baseline.
+
+**Verdict.** The claim (B ≥ A on both means) is **confirmed**: source-type recall is equal at
+0.97619 and citation-address recall is higher for B (0.95238 vs 0.90476). The kill condition is
+not met. The pre-registered absolute source-type prediction (both 1.000) was **wrong**: both arms
+score 0.97619 because of the shared `gs-v0-010` miss. The address prediction is confirmed for A
+(0.905) and B lies at the lower edge of its predicted range (0.952). The predicted B<A mechanism
+(a source-type filter excluding a row) did not occur; the one difference is a model-sub-query
+retrieval gain on `gs-v0-011`. The current head's absolute 0.976 source-type recall should not be
+compared directly with older-head draws that reported 1.000: the head and the fixture changed
+(this fixture has no gs-v0-007 and adds gs-v0-022).
+
+**#431 attribution (non-required question).** On the current `gs-v0-014` wording, `QS. 98:5` is
+in both arms. A: 32 chunks, with 98:5–98:8 added by `scope_expansion` (and the required verse
+labelled `QS. 98:5`); B: 55 chunks, with the required verse in the fused block plus 98:1–98:8 from
+scope expansion. The refusal's cause is not a router retrieval miss on this wording; the #429
+trace already had the verse in the generated context. The #429 probe wording was different (see
+E3 if run).
+
+**Cost.** E1 = **77,691 µUSD** across 105 paid calls (A 20,250 / 42 calls; B 57,441 / 63 calls),
+8m33s wall clock. Ledger total including E0 = 83,718 µUSD. No generator or reviewer call.

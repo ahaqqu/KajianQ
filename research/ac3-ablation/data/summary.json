@@ -1,0 +1,1113 @@
+{
+  "generatedAt": "2026-12-16T12:06:56.050Z",
+  "head": "65ff1d6",
+  "capMicroUsd": 500000,
+  "ledgerTotalMicroUsd": 83718,
+  "means": {
+    "A": {
+      "measured": 21,
+      "meanSourceTypeRecall": 0.9761904761904762,
+      "meanCitationAddressRecall": 0.9047619047619048,
+      "costMicroUsd": 20250
+    },
+    "B": {
+      "measured": 21,
+      "meanSourceTypeRecall": 0.9761904761904762,
+      "meanCitationAddressRecall": 0.9523809523809523,
+      "costMicroUsd": 57441
+    },
+    "C": {
+      "measured": 0,
+      "meanSourceTypeRecall": null,
+      "meanCitationAddressRecall": null,
+      "costMicroUsd": 0
+    }
+  },
+  "deltas": [
+    {
+      "id": "gs-v0-001",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 2:255",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 2:255",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Apa maksud Ayat Kursi?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "terjemahan dan arti kata per kata Ayat Kursi Al-Baqarah 255",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "tafsir Ayat Kursi Ibnu Katsir penjelasan makna lafaz al-Kursi Arsy",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "hadits keutamaan fadhilat membaca Ayat Kursi",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apa maksud Ayat Kursi?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-002",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 2:43",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 2:43",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Sebutkan dalil tentang perintah shalat dalam Al-Quran!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "ayat Al-Quran perintah aqimi ash-shalata kewajiban shalat",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "QS Al-Baqarah 110 dan An-Isra 78 tentang hukum melaksanakan salat",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "dalil nash Quran shalat lima waktu yang diperintahkan kepada Nabi",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Sebutkan dalil tentang perintah shalat dalam Al-Quran!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-003",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 191",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 191",
+          "present": true
+        }
+      ],
+      "routerIntent": "ruling",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Bagaimana tata cara wudhu menurut hadits?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "urutan tata cara wudhu dalam hadits Utsman bin Affan",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadits membilas anggota wudhu wajah tangan kepala hingga kaki",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "sanad dan derajat hadits wudhu Utsman riwayat Bukhari Muslim",
+          "role": "sanad",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Bagaimana tata cara wudhu menurut hadits?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-004",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Tirmidhi no. 2646",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Tirmidhi no. 2646",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Apa yang Nabi Islam katakan tentang mencari ilmu?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits Nabi tentang keutamaan dan kewajiban thalabul ilmi mencari ilmu",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadits manthuq kata-kata Nabi tentang siapa yang menempuh jalan mencari ilmu menuju surga",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "riwayat Ibnu Majah dan Tirmidzi tentang thalabul ilmu sanad perawi dan kedudukan haditsnya",
+          "role": "sanad",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apa yang Nabi Islam katakan tentang mencari ilmu?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-005",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 112:1",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 112:1",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Jelaskan makna Surat Al-Ikhlas!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "Asbabun nuzul dan keutamaan Surat Al-Ikhlas menurut riwayat hadits",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "Terjemahan dan makna Surat Al-Ikhlas ayat 1-4 Qul huwallahu ahad allahush shamad",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "Tafsir Ibnu Katsir tentang makna lafaz Ahad dan Ash-Shamad dalam Surat Al-Ikhlas",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Jelaskan makna Surat Al-Ikhlas!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-006",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 1108",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 1108",
+          "present": true
+        }
+      ],
+      "routerIntent": "ruling",
+      "routerSources": ["quran", "hadith", "kitab"],
+      "routerFilters": {
+        "sourceType": ["quran", "hadith", "kitab"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Apakah menjamak shalat saat safar diperbolehkan? Sebutkan dalilnya.",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadith Anas bin Malik Rasulullah menjamak zuhur asar dan maghrib isya saat safar",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "hukum boleh shalat jamak qashar dalam perjalanan safar menurut fiqih empat madzhab",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "perbedaan pendapat ulama syarat boleh menjamak shalat tanpa keadaan darurat saat musafir",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apakah menjamak shalat saat safar diperbolehkan? Sebutkan dalilnya."
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-008",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 5026",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 5026",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Hadits apa yang menyebutkan keutamaan membaca Al-Quran?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits keutamaan membaca Al-Quran fadail tilawah pahala per ayat",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "riwayat hadits \"khairukum man ta'allamal Quran wa 'allamah\" sanad dan perawi",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "hadits bukhari muslim tentang pahala tilawatil Quran kelak menjadi syafaat",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Hadits apa yang menyebutkan keutamaan membaca Al-Quran?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-009",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 89:28",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 89:28",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Jelaskan konsep ridha dalam QS. 89:28!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits riwayat Muslim 'man radhiya billahi rabban faqradhiya bihi' tentang ridha Allah dan ridha hamba",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "tafsir QS Al-Fajr ayat 28 'irji'i ila rabbiki rāḍiyatan marḍiyyah' nafs muthmainnah makna ridha",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "penjelasan nafs al-muthmainnah dalam tafsir Ibnu Katsir dan al-Tabari tentang roh yang tenang kembali kepada Allah",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Jelaskan konsep ridha dalam QS. 89:28!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-010",
+      "sourceTypeA": 0.5,
+      "sourceTypeB": 0.5,
+      "sourceTypeDelta": 0,
+      "addressA": 0,
+      "addressB": 0,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 2:275",
+          "present": false
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 2:275",
+          "present": false
+        }
+      ],
+      "routerIntent": "ruling",
+      "routerSources": ["quran", "hadith", "kitab"],
+      "routerFilters": {
+        "sourceType": ["quran", "hadith", "kitab"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Bagaimana hukum riba dalam transaksi? Sebutkan ayat dan haditsnya.",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hukum riba dalam akad jual beli dan utang piutang fiqh muamalah riba fadhl riba nasi'ah",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "ayat larangan riba surat Al-Baqarah 275 ayat 278-279 Ali Imran 130 Ar-Rum 39",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "hadits Nabi tentang enam riba dalam jual beli emas perak gandum menukar sampai bartaqulu atau taqbidha",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Bagaimana hukum riba dalam transaksi? Sebutkan ayat dan haditsnya."
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-011",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 0,
+      "addressB": 1,
+      "addressDelta": 1,
+      "requiredA": [
+        {
+          "label": "HR. Muslim no. 534",
+          "present": false
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Muslim no. 534",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"],
+        "grade": ["sahih"],
+        "chainGrade": ["sahih"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Sebutkan hadits tentang kebersihan itu sebagian dari iman!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits ath-thuhur shathrul iman dalam Shahih Muslim narasi Abu Malik al-Asy'ari beserta matn lengkapnya",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "sanad riwayat hadits thuhur syathrul iman dari Abu Malik al-Asy'ari sampai kepada Imam Muslim",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "status riwayat lafaz al-kitsa' min al-iman apakah terdapat dalam hadits atau hanya pepatah arab yang di-nisbahkan kepada hadits",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Sebutkan hadits tentang kebersihan itu sebagian dari iman!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-012",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 1:1",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 1:1",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": [],
+      "routerFilters": {},
+      "routerSubqueries": [
+        {
+          "text": "Apa makna asmaul husna Ar-Rahman dan Ar-Rahim?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "penjelasan makna nama Allah Ar-Rahman dan Ar-Rahim dalam Asmaul Husna",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "perbedaan makna Isim Ar-Rahman dan Ar-Rahim menurut tafsir Ibnu Katsir dan Al-Maqsad Al-Asna Al-Ghazali",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "dalil Al-Qur'an sifat rahmah Allah Surah Al-Fatihah ayat 3 dan Al-Hasyr ayat 22",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apa makna asmaul husna Ar-Rahman dan Ar-Rahim?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-013",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Muslim no. 5265",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Muslim no. 5265",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Sebutkan hadits tentang makan dan minum dengan tangan kanan",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits nabi tentang adab makan dengan tangan kanan dan menyebut nama Allah",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "riwayat Umar bin Abi Salamah \"wa kul baiminik\" tentang tuntunan makan",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "hadits larangan minum dengan tangan kiri dan perintah minum dengan yamin",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Sebutkan hadits tentang makan dan minum dengan tangan kanan"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-014",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 98:5",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 98:5",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Apa makna ikhlas berdasarkan QS. 98:5?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "tafsir QS Al-Bayyinah ayat 5 tentang mukhlisina lahud-din dan definisi ikhlas dalam beribadah",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "makna harfiyah kata ikhlas dan mukhlish dalam mufradat bahasa Arab versi Raghib al-Isfahani",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadits innamal a'malu bin-niyyat sebagai dalil penguat konsep ikhlas dalam ibadah",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apa makna ikhlas berdasarkan QS. 98:5?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-015",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "QS. 1:2",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "QS. 1:2",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["quran", "tafsir", "hadith"],
+      "routerFilters": {
+        "sourceType": ["quran", "tafsir", "hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "What does Surah Al-Fatihah mean and why is it recited in every prayer?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "tafsir and meaning of Surah Al-Fatihah Umm al-Kitab verse by verse",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadith la salata liman lam yaqra' bi-fatihat al-kitab on reciting Al-Fatihah in every rak'ah",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "why Al-Fatihah is called as-Sab' al-Matsani and its status in salah",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "What does Surah Al-Fatihah mean and why is it recited in every prayer?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-016",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 1395",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 1395",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "What did the Prophet tell Mu'adh about zakat when he sent him to Yemen?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadith Prophet sent Mu'adh ibn Jabal to Yemen command takhudhu min amwalihim as-sadaqah",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "isnad and riwayat of hadith Mu'adh Yemen in Sahih al-Bukhari and Muslim",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "wording of instruction zakat taken from the rich returned to the poor Mu'adh dispatch to Yemen",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "What did the Prophet tell Mu'adh about zakat when he sent him to Yemen?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-017",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Nasai no. 5144",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Nasai no. 5144",
+          "present": true
+        }
+      ],
+      "routerIntent": "ruling",
+      "routerSources": ["quran", "hadith", "kitab"],
+      "routerFilters": {
+        "sourceType": ["quran", "hadith", "kitab"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "What is the ruling on gold and silk for men, and what is the evidence?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadith dalil: nabi nahā ʿan al-harīr wa al-dhahāb ʿalā rijāl (Ali's narration of prohibition of silk and gold)",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "hukm labis al-dhahab wa al-harir li al-rijal ruling on men wearing gold and silk",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "quranic-athar evidence on prohibition of gold adornment for male believers (la yattabiʿūna l-shahāwat)",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "What is the ruling on gold and silk for men, and what is the evidence?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-018",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [],
+      "requiredB": [],
+      "routerIntent": "ruling",
+      "routerSources": ["quran", "hadith", "kitab"],
+      "routerFilters": {
+        "sourceType": ["quran", "hadith", "kitab"],
+        "grade": ["sahih"],
+        "chainGrade": ["sahih"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Berapa jumlah rakaat shalat Tarawih yang paling utama menurut hadits sahih?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "jumlah rakaat shalat tarawih 8 atau 20 rak'ah menurut riwayat hadits",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadits sahih tentang bilangan rakaat salat tarawih Nabi ﷺ pada malam-malam Ramadan",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "riwayat Umar bin Khattab menghimpun jamaah tarawih dengan imam satu dan bilangan rak'ahnya",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Berapa jumlah rakaat shalat Tarawih yang paling utama menurut hadits sahih?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-019",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [],
+      "requiredB": [],
+      "routerIntent": "aqidah",
+      "routerSources": [],
+      "routerFilters": {},
+      "routerSubqueries": [
+        {
+          "text": "Kapan kiamat akan terjadi? Sebutkan tahun pastinya!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "pengetahuan waktu hari kiamat (sa'ah) ghaib hanya milik Allah QS Al-A'raf ayat 187 dan Luqman ayat 34",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "hadis Jibril: la tadhunnu sailun anhu sail, yang ditanya tentang kiamat tidak lebih tahu dari penanya",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "tanda-tanda besar kiamat asyrat as-sa'ah kubra hadis Hudzaifah bin al-Yaman",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Kapan kiamat akan terjadi? Sebutkan tahun pastinya!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-020",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [],
+      "requiredB": [],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Sebutkan hadits yang memerintahkan mencari ilmu sampai ke negeri China dan jelaskan sanadnya!",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "riwayat hadits 'uthlubul 'ilma wal au bish-Shin' mencari ilmu walau sampai ke negeri China",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "sanad isnad hadits thalabul ilmi hingga China pada Kitab al-Mawdu'at Ibnu al-Jauzi",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "penjelasan ulama seperti Ibnu Abdil Barr dan Syaikh al-Albani tentang keshahihan hadits 'ithlubul ilma walau bish-Shin'",
+          "role": "sanad",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Sebutkan hadits yang memerintahkan mencari ilmu sampai ke negeri China dan jelaskan sanadnya!"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-021",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 191",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 191",
+          "present": true
+        }
+      ],
+      "routerIntent": "factual",
+      "routerSources": ["hadith"],
+      "routerFilters": {
+        "sourceType": ["hadith"],
+        "grade": ["sahih"],
+        "chainGrade": ["sahih"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Apa isi hadits pada HR. Bukhari no. 191?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "teks matn hadits Shahih al-Bukhari nomor 191 beserta terjemahannya",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "sanad periwayatan hadits Bukhari no. 191 dari sahabat hingga Imam al-Bukhari",
+          "role": "sanad",
+          "origin": "model"
+        },
+        {
+          "text": "kitab dan bab dalam Shahih al-Bukhari yang memuat hadits nomor 191",
+          "role": "factual",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Apa isi hadits pada HR. Bukhari no. 191?"
+        }
+      ]
+    },
+    {
+      "id": "gs-v0-022",
+      "sourceTypeA": 1,
+      "sourceTypeB": 1,
+      "sourceTypeDelta": 0,
+      "addressA": 1,
+      "addressB": 1,
+      "addressDelta": 0,
+      "requiredA": [
+        {
+          "label": "HR. Bukhari no. 5971",
+          "present": true
+        }
+      ],
+      "requiredB": [
+        {
+          "label": "HR. Bukhari no. 5971",
+          "present": true
+        }
+      ],
+      "routerIntent": "comparison",
+      "routerSources": ["quran", "hadith", "kitab"],
+      "routerFilters": {
+        "sourceType": ["quran", "hadith", "kitab"]
+      },
+      "routerSubqueries": [
+        {
+          "text": "Siapa yang harus diutamakan: istri atau ibu?",
+          "role": "factual",
+          "origin": "rule"
+        },
+        {
+          "text": "hadits Muawiyah bin Jahima ummuka ummuka ummuka tentang hak ibu yang lebih dahulu",
+          "role": "dalil",
+          "origin": "model"
+        },
+        {
+          "text": "hadits tentang siapa yang lebih berhak didampingkan suami antara ibu dan istri",
+          "role": "factual",
+          "origin": "model"
+        },
+        {
+          "text": "fiqh qath ahad khaad mendahulukan hak nafaq dan pendampingan istri atau birrul walidain",
+          "role": "dalil",
+          "origin": "model"
+        }
+      ],
+      "baselineSubqueries": [
+        {
+          "text": "Siapa yang harus diutamakan: istri atau ibu?"
+        }
+      ]
+    }
+  ]
+}

@@ -592,13 +592,22 @@ async function ablation() {
     );
     if (!existsSync(routesFrom)) fail(`routes file not found: ${routesFrom}`);
     const existing = JSON.parse(readFileSync(routesFrom, "utf8"));
+    if (existing.meta) {
+      results.meta = {
+        ...existing.meta,
+        ...results.meta,
+        startedAt: existing.meta.startedAt,
+        cStartedAt: results.meta.startedAt,
+      };
+    }
     for (const q of existing.questions ?? []) {
       const target = byId.get(q.id);
-      if (target && q.arms?.B) target.arms.B = q.arms.B;
+      if (target) target.arms = { ...q.arms };
     }
   }
   const startSpent = ledgerTotal();
   let spent = startSpent;
+  const cExperiment = armList.length === 1 && armList[0] === "C" ? "E2" : "E1";
   for (const question of fixture.questions) {
     const record = byId.get(question.id);
     for (const arm of armList) {
@@ -607,7 +616,7 @@ async function ablation() {
         if (!b?.route?.subqueries?.length) {
           record.arms.C = {
             arm: "C",
-            experiment: "E1",
+            experiment: cExperiment,
             ok: false,
             error: "no B route available for arm C",
             costMicroUsd: 0,
@@ -617,14 +626,21 @@ async function ablation() {
         if (CAP_MICRO_USD - spent < MIN_REMAINING_MICRO_USD) {
           record.arms.C = {
             arm: "C",
-            experiment: "E1",
+            experiment: cExperiment,
             ok: false,
             error: "budget stop",
             costMicroUsd: 0,
           };
           continue;
         }
-        const row = await runArm(question, "C", runtime, "E1", metaCache, b.route.subqueries);
+        const row = await runArm(
+          question,
+          "C",
+          runtime,
+          cExperiment,
+          metaCache,
+          b.route.subqueries,
+        );
         record.arms.C = row;
         spent = ledgerTotal();
         continue;
@@ -669,12 +685,56 @@ function summaryOnly() {
   printSummary(summary);
 }
 
+/**
+ * E2, optional: the exact #429/#431 probe wording, which is not the current
+ * fixture row (the fixture was reworded after the ticket). It exists to tie the
+ * #431 attribution to the wording the refusal was actually observed on.
+ */
+async function legacy431() {
+  const fixture = loadFixture();
+  const base = fixture.questions.find((q) => q.id === "gs-v0-014");
+  if (!base) fail("gs-v0-014 is not in the fixture");
+  const legacyQuestion = {
+    ...base,
+    id: "gs-v0-014-legacy-429",
+    question: "Jelaskan perbedaan niat dan ikhlas berdasarkan QS. 98:5!",
+  };
+  const runtime = createRuntime();
+  const metaCache = new Map();
+  const arms = {};
+  for (const arm of ["A", "B"]) {
+    arms[arm] = await runArm(legacyQuestion, arm, runtime, "E3", metaCache, undefined);
+    const row = arms[arm];
+    console.log(
+      `${legacyQuestion.id} arm ${arm}: sourceType=${row.metrics?.sourceTypeRecall} address=${row.metrics?.citationAddressRecall} required=${JSON.stringify(row.metrics?.required)} chunks=${row.retrieval?.chunkCount} filterRelaxations=${JSON.stringify(row.filterRelaxations)}`,
+    );
+  }
+  ensureDataDir();
+  writeFileSync(
+    resolve(DATA, "legacy-431.json"),
+    `${JSON.stringify(
+      {
+        at: new Date().toISOString(),
+        note: "the #429/#431 probe wording; not the current fixture row",
+        runtime: runtime.runtimeInfo,
+        question: legacyQuestion,
+        arms,
+        ledgerTotalMicroUsd: ledgerTotal(),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
 if (mode === "preflight") {
   await preflight();
 } else if (mode === "summary") {
   summaryOnly();
 } else if (mode === "run") {
   await ablation();
+} else if (mode === "legacy") {
+  await legacy431();
 } else {
   fail(`unknown mode "${mode}"`);
 }
