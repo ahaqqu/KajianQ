@@ -335,3 +335,19 @@ source-type recall 0.976 in both A and B; citation-address recall 0.905 in A, 0.
 and the data were redacted of the trace `key` UUIDs that gitleaks flagged. The finding is carried
 into #431 (attribution settled: retrieval held, the refusal is generator-side) and #875 (the
 gs-v0-010 retrieval residual).
+
+## Follow-up on gs-v0-010
+
+The E1/E2 `gs-v0-010` miss **stands**; the live staging QA probe #891 confirmed it at merge
+`ee833ba` on 2026-12-16 at 22:19 UTC: no quran chunk in any of the eight `search_hits` top-10
+lists, the target absent from the 47-chunk context and the persisted trace, and an answer with
+no Quran label. The earlier #875 re-probe hit (19:43 UTC) is **not** a corpus-state correction:
+the follow-up embedding-only probe at 22:30 UTC, with the same four live sub-queries and the
+pipeline's exact embed options, retrieved `QS. 2:275` at caller-fallback rank 1. The same-input
+embedding output varied across calls and times (84 tokens/13 µUSD for the AC3 strings at
+12:02/12:09 UTC vs 19:43 UTC; 67 tokens/11 µUSD for the live strings 11 minutes apart); the
+deployed key/model version is unpinned (the deployed env is root-only; the repo records the local
+paid key as the serving key); code, corpus, stored target vectors, SQL and filters are unchanged
+from `65ff1d6` to `ee833ba`. The earlier "stale-corpus" reading is withdrawn. The follow-up
+probes cost 13 + 11 µUSD; they are separate from the AC3 measurement (140,596 µUSD; 143,784 µUSD
+including E3) and from QA #891 (16,861 µUSD). The AC3 tables and recorded numbers are unchanged.
