@@ -257,7 +257,7 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
     });
     const targetIds = await Effect.runPromise(program);
 
-    const forcedStore = planForcedStore(URL, "-c enable_seqscan=off");
+    const forcedStore = planForcedStore(URL, "-c enable_seqscan=off -c hnsw.ef_search=40");
     for (const track of ["primary", "fallback"] as const) {
       const hits = await Effect.runPromise(
         forcedStore.similaritySearch(track, query, {
