@@ -33,6 +33,21 @@ describe("rag-store-postgres-query: buildSimilarityQuery", () => {
     expect(buildSimilarityQuery("primary", [])).toContain("LIMIT $2");
   });
 
+  it("materializes every matched distance before taking the limit", () => {
+    const q = buildSimilarityQuery("primary", []);
+    // An index-backed `ORDER BY embedding <=> $1 LIMIT $2` returns the top-k of
+    // an approximate candidate window. Materializing the scores first keeps the
+    // limit in the exact distance order, then joins back only those rows.
+    expect(q).toContain("WITH scored AS MATERIALIZED");
+    expect(q).toContain("SELECT id, (embedding_primary <=> $1::vector) AS distance");
+    expect(q).toContain("nearest AS MATERIALIZED");
+    expect(q).toContain("ORDER BY distance, id");
+    expect(q).toContain("LIMIT $2");
+    expect(q).toContain("JOIN doc_children c ON c.id = n.id");
+    expect(q).toContain("ORDER BY n.distance, c.id");
+    expect(q).not.toContain("ORDER BY embedding_primary <=> $1::vector");
+  });
+
   it("never interpolates filter key text — keys are bound parameters, not string-built", () => {
     const q = buildSimilarityQuery("primary", ["exact", "exact"]);
     // A real filter key would only ever appear as a bound $N value, not in SQL.
@@ -70,7 +85,7 @@ describe("rag-store-postgres-query: a filter's derived case", () => {
     expect(q).toContain(
       "AND (metadata->>$5 = ANY($6::text[]) OR (metadata->>$5 IS NULL AND metadata->>$7 = ANY($8::text[])))",
     );
-    expect(q).toContain("ORDER BY embedding_primary <=> $1::vector");
+    expect(q).toContain("ORDER BY distance, id");
   });
 
   it("binds four values for a derived clause and two for an exact one, in slot order", () => {

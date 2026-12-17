@@ -96,21 +96,19 @@ export function buildSimilarityQuery(
   // id/text/metadata, so shipping them is pure overhead. The hit's
   // `embeddingPrimary`/`embeddingFallback` are therefore `null` by contract.
   const select = `
-  SELECT id, parent_id, text_raw, text_ar, text_id, citation,
+  SELECT c.id, c.parent_id, c.text_raw, c.text_ar, c.text_id, c.citation,
          NULL::text AS embedding_primary,
          NULL::text AS embedding_fallback,
-         ordinal, metadata, created_at,
-         (${column} <=> $1::vector) AS distance,
-         ROW_NUMBER() OVER (ORDER BY ${column} <=> $1::vector) AS rank_dense
-  FROM doc_children
-  WHERE ${column} IS NOT NULL`;
-  if (clauses.length === 0) {
-    return `${select}\n  ORDER BY ${column} <=> $1::vector\n  LIMIT $2\n`;
-  }
+         c.ordinal, c.metadata, c.created_at,
+         n.distance,
+         ROW_NUMBER() OVER (ORDER BY n.distance, c.id) AS rank_dense
+  FROM nearest n
+  JOIN doc_children c ON c.id = n.id
+  ORDER BY n.distance, c.id`;
   // $1 embedding, $2 limit → filters start at $3, two slots per clause and two
   // more for a clause's absent-key alternative.
   let slot = 3;
-  const where: string[] = [];
+  const where: string[] = [`${column} IS NOT NULL`];
   for (const clause of clauses) {
     if (clause === "chain_grade" || clause === "chain_narrator") {
       // The relation clause binds ONE value set and no key: the relation table and
@@ -137,5 +135,24 @@ export function buildSimilarityQuery(
       `(metadata->>$${kIdx} = ANY($${vIdx}::text[]) OR (metadata->>$${kIdx} IS NULL AND metadata->>$${aIdx} = ANY($${aVIdx}::text[])))`,
     );
   }
-  return `${select}\n        AND ${where.join("\n        AND ")}\n  ORDER BY ${column} <=> $1::vector\n  LIMIT $2\n`;
+  // Materialize the scored rows before the limit. A `WHERE ... ORDER BY
+  // embedding <=> $1 LIMIT $2` lets the planner satisfy the order from an
+  // approximate nearest-neighbour index, which can return the top-k of the
+  // index's candidate window rather than the true top-k. Materializing makes
+  // the distance sort explicit over every matching row; the final join fetches
+  // only the selected rows' text and metadata.
+  return `
+  WITH scored AS MATERIALIZED (
+    SELECT id, (${column} <=> $1::vector) AS distance
+    FROM doc_children
+    WHERE ${where.join("\n        AND ")}
+  ),
+  nearest AS MATERIALIZED (
+    SELECT id, distance
+    FROM scored
+    ORDER BY distance, id
+    LIMIT $2
+  )
+  ${select}
+`;
 }
