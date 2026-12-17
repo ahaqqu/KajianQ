@@ -379,10 +379,11 @@ quran+hadith+kitab with no relaxation. The fallback column has all 6,236 quran r
 fallback vectors), and `hnsw.ef_search=400` returns them at LIMIT 10. The E4 provider/time/route
 hypothesis is withdrawn; the serving-key fingerprint is no longer needed.
 
-**AC3 impact and caveat.** The AC3 `gs-v0-010` miss stands. Its mechanism is the HNSW approximate
-search at the live LIMIT-10 path (the AC3 run used the live retriever's limit). The AC3 artifact
-did not persist search-stage ids; its context-level no-quran and its numbers were on that
-approximate path. A future re-measure should use the fixed search; no paid AC3 re-run is made now.
+**AC3 impact and caveat.** The AC3 `gs-v0-010` miss stands. The AC3 artifact did not persist
+per-search top-10 ids, so the evidence supports only that the AC3 numbers were measured on the
+LIMIT-10 HNSW path (the AC3 run used the live retriever's limit) and that its context-level
+no-quran is consistent with, not proof of, that mechanism; E4's rerank/context-drop possibility is
+not ruled out. A future re-measure should use the fixed search; no paid AC3 re-run is made now.
 The 22:19 overall live-answer miss may still involve other searches/rerank/route effects; this
 investigation fully explains the caller-fallback top-10 list and the LIMIT-10 path, not every layer
 of the live answer.
@@ -392,6 +393,7 @@ LIMIT 10, not an embedding/provider/key/filter issue. The E4 provider/time/route
 withdrawn. The AC3 `gs-v0-010` miss stands on the LIMIT-10 HNSW path; a future re-measure should use
 the fixed search. #875 remains the ticket. This entry changes no measured score or table.
 
-**Cost.** No new paid call by this root-cause investigation. Recorded probe spend is **63 µUSD**
-(49 µUSD in E4 plus 14 µUSD for the local reference), separate from QA #891 and the AC3
+**Cost.** No new paid call by this root-cause investigation. Recorded probe spend is **77 µUSD**
+(49 µUSD in E4 plus 14 µUSD for the local reference plus 14 µUSD for the two serving-box test
+calls made after that local reference: 17+67 tokens = 3+11 µUSD), separate from QA #891 and the AC3
 measurement.

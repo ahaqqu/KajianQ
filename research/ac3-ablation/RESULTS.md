@@ -399,12 +399,15 @@ serving box returned the local vector with the local paid key (SHA-256
 the quran rows (with `hnsw.ef_search=400`, the LIMIT-10 fallback query returns the exact
 quran-including top-10). The serving-key fingerprint check is no longer needed.
 
-The AC3 `gs-v0-010` miss stands; its mechanism is the HNSW approximate search at the live LIMIT-10
-path (the AC3 run used the live retriever's limit). The AC3 numbers were measured on that
-approximate path; a future re-measure should use the fixed search, with no paid AC3 re-run now.
-The 22:19 overall live-answer miss may still involve other searches/rerank/route effects; the
-caller-fallback top-10 list is fully explained.
+The AC3 `gs-v0-010` miss stands. The AC3 artifact did not persist per-search top-10 ids; the
+evidence supports only that the AC3 numbers were measured on the LIMIT-10 HNSW path (the AC3 run
+used the live retriever's limit) and that the context-level no-quran is consistent with, not proof
+of, that mechanism; E4's rerank/context-drop possibility is not ruled out. A future re-measure
+should use the fixed search, with no paid AC3 re-run now. The 22:19 overall live-answer miss may
+still involve other searches/rerank/route effects; the caller-fallback top-10 list is fully
+explained.
 
-The root-cause investigation made no new embedding calls; recorded probe spend is 63 µUSD (49 µUSD
-in the follow-up probes plus 14 µUSD for the local reference), separate from QA #891 and the AC3
-measurement. The measured tables and E4 are unchanged.
+The root-cause investigation made no new embedding calls; recorded probe spend is 77 µUSD (49 µUSD
+in the follow-up probes plus 14 µUSD for the local reference plus 14 µUSD for the two serving-box
+test calls made after that local reference: 17+67 tokens = 3+11 µUSD), separate from QA #891 and
+the AC3 measurement. The measured tables and E4 are unchanged.
