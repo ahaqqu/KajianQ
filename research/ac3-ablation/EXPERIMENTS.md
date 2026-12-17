@@ -248,7 +248,9 @@ total after E3 = 143,784 µUSD of the 500,000 µUSD cap.
 fresh caller rank, byte identity, catalog and key provenance), the live QA probe #891 report
 (comment [7787728038](https://github.com/ahaqqu/KajianQ/issues/891#issuecomment-7787728038)), the
 QA re-probe #891 (comment
-[7788546831](https://github.com/ahaqqu/KajianQ/issues/891#issuecomment-7788546831)), and the
+[7788546831](https://github.com/ahaqqu/KajianQ/issues/891#issuecomment-7788546831)), the #875
+follow-up diagnosis (comment
+[7788045552](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7788045552)), and the
 earlier embedding-only re-probe (comment
 [7783444251](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7783444251)). It does not
 change E1/E2, the arm tables, or `data/results.json`.
@@ -259,8 +261,8 @@ through the deployed chat at merge `ee833ba` on 2026-12-16 at 22:19 UTC and conf
 miss at the search stage: no quran chunk in any of the eight `search_hits` top-10 lists
 (80 ids), the target id absent from the 47-chunk context and the persisted trace, zero quran
 chunks in the final context, and an answer whose 11 citation labels are all kitab/hadith (no
-`QS.` label). The target's stored vectors exist; corpus, code and the embedder catalog are
-unchanged as far as established.
+`QS.` label). The target's stored vectors exist; the corpus, the embed/retrieval code and the
+embedder catalog are unchanged as far as established.
 
 **The earlier embedding-only probes.** Both used the same paid key as the AC3 run. The earlier
 #875 re-probe at 19:43 UTC embedded the four AC3 B sub-queries (84 prompt tokens, 13 µUSD, model
