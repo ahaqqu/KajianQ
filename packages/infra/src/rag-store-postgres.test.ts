@@ -39,7 +39,16 @@ let cleanup: () => Promise<void>;
 // Every key this suite creates is `${PREFIX}${suffix}`, and cleanup deletes those
 // exact keys rather than a `LIKE ${PREFIX}-%` pattern, whose reach would exceed
 // the rows this suite owns in the shared database.
-const SOURCE_KEY_SUFFIXES = ["", "-upsert", "-neigh-a", "-neigh-b", "-census", "-derived"] as const;
+const SOURCE_KEY_SUFFIXES = [
+  "",
+  "-upsert",
+  "-neigh-a",
+  "-neigh-b",
+  "-census",
+  "-derived",
+  "-nearest",
+  "-nearest-filter",
+] as const;
 const TRACE_MESSAGE_SUFFIX = "-msg-1";
 const EVAL_RUN_LABEL_SUFFIX = "-run";
 
@@ -56,6 +65,14 @@ const evalRunLabel = () => `${PREFIX}${EVAL_RUN_LABEL_SUFFIX}`;
 
 function vec(dim: number, seed: number): number[] {
   return Array.from({ length: dim }, (_, i) => Math.sin(seed * 1000 + i * 0.01));
+}
+
+/** A store whose connections pin planner/session settings, so a regression test
+ * can exercise the approximate index plan deterministically. */
+function planForcedStore(baseUrl: string, options: string): RagStore {
+  const forcedUrl = new globalThis.URL(baseUrl);
+  forcedUrl.searchParams.set("options", options);
+  return createPostgresRagStore(postgresSqlRunner(postgresPool(forcedUrl.toString())));
 }
 
 run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
@@ -160,6 +177,97 @@ run("RagStore contract (real Postgres, Effect-shaped seam)", () => {
     expect(hits[0]?.child.id).toBe(childId);
     expect(hits[0]?.distance ?? 1).toBeLessThan(1e-6);
     expect(arHits.some((h) => h.child.id === childId)).toBe(true);
+  }, 60_000);
+
+  it("returns the exact nearest hits at the search limit, not the HNSW candidate window", async () => {
+    if (!URL) return;
+    const query = Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0));
+    const vectorFor = (ordinal: number) =>
+      Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : i === 1 ? ordinal + 1 : 0));
+    const program = Effect.gen(function* () {
+      const parentId = yield* store.insertDocParent({
+        sourceKey: corpusKey("-nearest"),
+        title: "contract-fixture-nearest",
+        metadata: { pfx: PREFIX, recall: "nearest" },
+      });
+      const ids: string[] = [];
+      for (let ordinal = 0; ordinal < 20; ordinal++) {
+        ids.push(
+          yield* store.insertDocChild({
+            parentId,
+            textRaw: `raw-nearest-${ordinal}`,
+            textAr: `text-ar-nearest-${ordinal}`,
+            textId: `text-id-nearest-${ordinal}`,
+            embeddingPrimary: vectorFor(ordinal),
+            embeddingFallback: vectorFor(ordinal),
+            ordinal,
+            metadata: { pfx: PREFIX, recall: "nearest" },
+          }),
+        );
+      }
+      return ids;
+    });
+    const ids = await Effect.runPromise(program);
+
+    // Force the approximate plan with a one-candidate window. A query that lets
+    // HNSW choose the top-10 returns fewer than ten rows here; the store must
+    // still rank every matching row by its exact distance.
+    const forcedStore = planForcedStore(URL, "-c enable_seqscan=off -c hnsw.ef_search=1");
+    for (const track of ["primary", "fallback"] as const) {
+      const hits = await Effect.runPromise(
+        forcedStore.similaritySearch(track, query, {
+          limit: 10,
+          filters: { pfx: PREFIX, recall: "nearest" },
+        }),
+      );
+      expect(hits.map((hit) => hit.child.id)).toEqual(ids.slice(0, 10));
+      expect(hits.map((hit) => hit.rankDense)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
+  }, 60_000);
+
+  it("applies the served filter before limiting, outside the HNSW candidate window", async () => {
+    if (!URL) return;
+    const query = Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : 0));
+    const vectorFor = (ordinal: number) => {
+      const scale = ordinal < 50 ? (ordinal + 1) * 0.01 : 100 + (ordinal - 50);
+      return Array.from({ length: 1536 }, (_, i) => (i === 0 ? 1 : i === 1 ? scale : 0));
+    };
+    const program = Effect.gen(function* () {
+      const parentId = yield* store.insertDocParent({
+        sourceKey: corpusKey("-nearest-filter"),
+        title: "contract-fixture-nearest-filter",
+        metadata: { pfx: PREFIX },
+      });
+      const targetIds: string[] = [];
+      for (let ordinal = 0; ordinal < 60; ordinal++) {
+        const target = ordinal >= 50;
+        const id = yield* store.insertDocChild({
+          parentId,
+          textRaw: `raw-nearest-filter-${ordinal}`,
+          textAr: `text-ar-nearest-filter-${ordinal}`,
+          textId: `text-id-nearest-filter-${ordinal}`,
+          embeddingPrimary: vectorFor(ordinal),
+          embeddingFallback: vectorFor(ordinal),
+          ordinal,
+          metadata: { pfx: PREFIX, recall: target ? "nearest-filter" : "other" },
+        });
+        if (target) targetIds.push(id);
+      }
+      return targetIds;
+    });
+    const targetIds = await Effect.runPromise(program);
+
+    const forcedStore = planForcedStore(URL, "-c enable_seqscan=off");
+    for (const track of ["primary", "fallback"] as const) {
+      const hits = await Effect.runPromise(
+        forcedStore.similaritySearch(track, query, {
+          limit: 10,
+          filters: { pfx: PREFIX, recall: "nearest-filter" },
+        }),
+      );
+      expect(hits.map((hit) => hit.child.id)).toEqual(targetIds);
+      expect(hits.map((hit) => hit.rankDense)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
   }, 60_000);
 
   it("creates an anonymous session, resolves it by token, and cascade-deletes the user", async () => {
