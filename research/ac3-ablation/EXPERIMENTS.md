@@ -322,3 +322,76 @@ key, strings, options, catalog, corpus, filters, tracks and SQL are matched. The
 total probe spend. QA #891 cost **16,861 µUSD** at 22:19 and **16,829 µUSD** at 22:56, for
 **33,690 µUSD** cumulative. These are separate from the AC3 A/B/C measurement (140,596 µUSD at the
 E2 ledger point; 143,784 µUSD including E3). This record update made no new paid call.
+
+## E5 — correction: gs-v0-010 miss is HNSW at LIMIT 10; provider/route hypothesis withdrawn
+
+**Recorded evidence, not a new harness run.** This correction records the #875 root-cause
+investigation (comment
+[7790475898](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790475898)) and the
+manager's acceptance (comment
+[7790502487](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790502487)). The
+investigation cites the serving-box vector test (comment
+[7790293464](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790293464)) and its local
+reference (comment
+[7790209559](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790209559)). It was
+read-only and made no new embedding calls. It leaves E4's text and the measured tables unchanged,
+but supersedes E4's provider/time/route explanation.
+
+**Mechanism.** The live retriever's default is LIMIT 10 (`SEARCH_HITS_TRACE_LIMIT = 10`; serving
+binds no override). At that limit PostgreSQL plans the pgvector HNSW index on both tracks with the
+default `hnsw.ef_search = 40`; the repo sets no `hnsw.ef_search`. The live caller-primary and
+caller-fallback top-10 lists at both 22:19 and 22:56 are exactly the HNSW LIMIT-10 results for the
+saved local caller vector under the live B filter. The exact (Seq Scan) nearest hit in the
+caller-fallback track is `QS. 2:275` (`9769425c-7700-436d-86cb-09ebb481bd03`), exact fallback rank 1.
+The local 22:30/22:51 probes' LIMIT-50/1000 "quran-state" lists were Seq Scan results, so the
+earlier live-vs-probe comparison was not apples-to-apples.
+
+**Evidence.** Saved caller vector SHA-256
+`84956f1b75da535cc0ca6bff9c9d613ad2fc6d860ce6156f8fce29bd5887b909`; the serving box returned the
+same hash with the local paid key. Both 22:19 and 22:56 live traces have `source_routing` filters
+`{sourceType:[quran,hadith,kitab]}` with no `filter_relaxed` event, and their `search_hits` events
+record `hits: 10` with `rankDense` 1–10. The live lists are identical in both runs:
+
+- caller-primary `#0`: `558353f3, a36b0a95, 80838375, 5c3ecbd6, 09aa148e, 41b6aedc, a035436b, a485478c, b2a7f5db, 04a23f5b`
+- caller-fallback `#1`: `9f7c2cd5, af933a5c, 4a8645b2, 09aa148e, 49bcdf38, 41fbb495, a85f0047, f089ebbe, 5ba6737f, 16bbcca3`
+
+The saved vector and B filter produce these plans and lists (same query shape as
+`buildSimilarityQuery`):
+
+| query                                                | plan                                              | result                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| primary, LIMIT 10                                    | Index Scan `doc_children_embedding_primary_hnsw`  | **matches live `#0` exactly**                                                                                                             |
+| primary, LIMIT 10, `enable_indexscan=off`            | Seq Scan exact                                    | differs at ranks 4/6 (`0843e5d5`, `02ec07e3`)                                                                                             |
+| primary, LIMIT 50/1000                               | Seq Scan                                          | exact primary list                                                                                                                        |
+| fallback, LIMIT 10                                   | Index Scan `doc_children_embedding_fallback_hnsw` | **matches live `#1` exactly** (all hadith)                                                                                                |
+| fallback, LIMIT 10, `enable_indexscan=off`; LIMIT 60 | Seq Scan exact                                    | `9769425c` (QS. 2:275) rank 1; `4397d4e6`, `e9e9ab54`, `9f7c2cd5`, `af933a5c`, `4a8645b2`, `09aa148e`, `430d36aa`, `48f52d5e`, `49bcdf38` |
+| fallback, LIMIT 10, `hnsw.ef_search=400`             | HNSW                                              | same exact top-10 (quran ranks 1,2,3,8,9)                                                                                                 |
+
+Both tracks have HNSW indexes; the fallback index contains the quran rows. The live store's limit
+is the retriever default 10; there is no quran-excluding filter. The exact fallback top-10 has
+quran rows at ranks 1,2,3,8,9; the HNSW LIMIT-10 list is all hadith.
+
+**What is ruled out.** Key, embedder resolution, model, filters, track, corpus and the fallback
+column are ruled out. The serving box returned the same local vector with the local paid key. The
+effective embedder is the catalog's direct `google:gemini-embedding-001` (no `model_role_assignments`,
+no OpenRouter embedder row), both traces record the direct model id, and the route filter is
+quran+hadith+kitab with no relaxation. The fallback column has all 6,236 quran rows (kitab has no
+fallback vectors), and `hnsw.ef_search=400` returns them at LIMIT 10. The E4 provider/time/route
+hypothesis is withdrawn; the serving-key fingerprint is no longer needed.
+
+**AC3 impact and caveat.** The AC3 `gs-v0-010` miss stands. Its mechanism is the HNSW approximate
+search at the live LIMIT-10 path (the AC3 run used the live retriever's limit). The AC3 artifact
+did not persist search-stage ids; its context-level no-quran and its numbers were on that
+approximate path. A future re-measure should use the fixed search; no paid AC3 re-run is made now.
+The 22:19 overall live-answer miss may still involve other searches/rerank/route effects; this
+investigation fully explains the caller-fallback top-10 list and the LIMIT-10 path, not every layer
+of the live answer.
+
+**Verdict.** The caller-fallback miss is an approximate-nearest-neighbour/query-plan effect at
+LIMIT 10, not an embedding/provider/key/filter issue. The E4 provider/time/route explanation is
+withdrawn. The AC3 `gs-v0-010` miss stands on the LIMIT-10 HNSW path; a future re-measure should use
+the fixed search. #875 remains the ticket. This entry changes no measured score or table.
+
+**Cost.** No new paid call by this root-cause investigation. Recorded probe spend is **63 µUSD**
+(49 µUSD in E4 plus 14 µUSD for the local reference), separate from QA #891 and the AC3
+measurement.
