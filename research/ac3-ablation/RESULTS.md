@@ -377,3 +377,37 @@ E0 preflight of `gs-v0-021`, not `gs-v0-010`).
 The probe diagnostics cost 13 + 11 + 25 µUSD (49 µUSD total). QA #891 cost 16,861 µUSD at 22:19
 and 16,829 µUSD at 22:56 (33,690 µUSD cumulative). These are separate from the AC3 measurement
 (140,596 µUSD; 143,784 µUSD including E3). The AC3 tables and recorded numbers are unchanged.
+
+## Correction: gs-v0-010 is HNSW at LIMIT 10, not provider/route
+
+This corrects the preceding follow-up note. The #875 root cause (comment
+[7790475898](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790475898)), accepted by
+the manager (comment
+[7790502487](https://github.com/ahaqqu/KajianQ/issues/875#issuecomment-7790502487)), withdraws the
+provider/time/route explanation recorded above. The live retriever uses LIMIT 10 and the store
+uses pgvector's HNSW index on both tracks at the default `hnsw.ef_search = 40`; the live
+caller-primary and caller-fallback top-10 lists at 22:19 and 22:56 match the local HNSW LIMIT-10
+lists exactly. The exact (Seq Scan) nearest hit in the caller-fallback track is `QS. 2:275`
+(`9769425c-7700-436d-86cb-09ebb481bd03`), exact fallback rank 1. The local LIMIT-50/1000
+"quran-state" lists the probes reported were Seq Scans, so that comparison was not
+apples-to-apples.
+
+Key, embedder resolution, model, filters, track, corpus and the fallback column are ruled out. The
+serving box returned the local vector with the local paid key (SHA-256
+`84956f1b75da535cc0ca6bff9c9d613ad2fc6d860ce6156f8fce29bd5887b909`); the route filter is
+`{sourceType:[quran,hadith,kitab]}` with no `filter_relaxed` event, and the fallback column contains
+the quran rows (with `hnsw.ef_search=400`, the LIMIT-10 fallback query returns the exact
+quran-including top-10). The serving-key fingerprint check is no longer needed.
+
+The AC3 `gs-v0-010` miss stands. The AC3 artifact did not persist per-search top-10 ids; the
+evidence supports only that the AC3 numbers were measured on the LIMIT-10 HNSW path (the AC3 run
+used the live retriever's limit) and that the context-level no-quran is consistent with, not proof
+of, that mechanism; E4's rerank/context-drop possibility is not ruled out. A future re-measure
+should use the fixed search, with no paid AC3 re-run now. The 22:19 overall live-answer miss may
+still involve other searches/rerank/route effects; the caller-fallback top-10 list is fully
+explained.
+
+The root-cause investigation made no new embedding calls; recorded probe spend is 77 µUSD (49 µUSD
+in the follow-up probes plus 14 µUSD for the local reference plus 14 µUSD for the two serving-box
+test calls made after that local reference: 17+67 tokens = 3+11 µUSD), separate from QA #891 and
+the AC3 measurement. The measured tables and E4 are unchanged.
