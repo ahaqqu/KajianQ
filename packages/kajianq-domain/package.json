@@ -17,8 +17,8 @@
     "@app/infra": "workspace:*",
     "@app/rag-core": "workspace:*",
     "@app/rag-ingest": "workspace:*",
-    "@aws-sdk/client-s3": "^3.1185.0",
-    "effect": "4.2.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "effect": "4.2.1",
     "valibot": "1.6.0"
   },
   "devDependencies": {
