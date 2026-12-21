@@ -10,10 +10,10 @@
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "hono": ">=4.13.0 <5",
+    "hono": ">=4.13.0 <6",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "hono": ">=4.13.0 <5"
+    "hono": ">=4.13.0 <6"
   }
 }
