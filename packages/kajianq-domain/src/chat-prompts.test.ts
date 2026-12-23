@@ -42,6 +42,53 @@ describe("the canonical refusal contract", () => {
 });
 
 /**
+ * Rule 2 is the citation contract. A kitab passage's printed label is its
+ * citable address; a hadith number printed inside the passage is text to
+ * quote, not an address. Turning one into an `HR. <kitab> no. N` label invents
+ * a citation the context never printed, which the citation gate refuses.
+ * These assertions pin the instruction; compliance is measured on live answers.
+ */
+describe("the kitab citation rule", () => {
+  const ruleTwo = (language: "id" | "en"): string =>
+    chatSystemPrompt(language)
+      .split("\n")
+      .find((line) => line.startsWith("2."))!;
+
+  it.each([
+    [
+      "id",
+      /bukan alamat sitasi/,
+      /judul kitab, penulis, jilid, halaman, bab/,
+      /menjadi sitasi 'HR\.'/,
+    ],
+    [
+      "en",
+      /not a citation address/,
+      /work title, author, volume, page, bab/,
+      /into an 'HR\.' citation/,
+    ],
+  ] as const)(
+    "says a hadith number printed inside a kitab is text, not a citation address (%s)",
+    (language, notAnAddress, kitabLabelParts, hrConversion) => {
+      const rule = ruleTwo(language);
+      // The instruction names the kitab label's parts and the internal-number shape.
+      expect(rule).toMatch(kitabLabelParts);
+      expect(rule).toContain("# 22703");
+      // It forbids converting the internal number into an HR citation.
+      expect(rule).toMatch(hrConversion);
+      expect(rule).toMatch(notAnAddress);
+      if (language === "id") {
+        expect(rule).toMatch(/persis seperti label sumbernya/);
+        expect(rule).toMatch(/SELURUH jawaban ditolak/);
+      } else {
+        expect(rule).toMatch(/exactly as its source label/);
+        expect(rule).toMatch(/WHOLE answer a refusal/);
+      }
+    },
+  );
+});
+
+/**
  * The grounding discipline is stronger than "answer only from context".
  *
  * Live staging (gs-v0-001): asked for the meaning of Ayat al-Kursi, the
