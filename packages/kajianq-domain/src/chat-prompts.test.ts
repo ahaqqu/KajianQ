@@ -7,8 +7,15 @@ import {
   chatSystemPrompt,
   chatUserPrompt,
   REFERENCE_NOT_EVIDENCE_PROMPT,
+  type ChatLanguage,
 } from "./chat-prompts";
 import { DEFAULT_REFUSALS } from "./chat-reviewer";
+
+/** One numbered rule of the system prompt, as the prompt prints it. */
+const ruleLine = (language: ChatLanguage, n: number): string =>
+  chatSystemPrompt(language)
+    .split("\n")
+    .find((line) => line.startsWith(`${n}.`))!;
 
 /**
  * The refusal contract between the generator and the detector.
@@ -49,11 +56,6 @@ describe("the canonical refusal contract", () => {
  * These assertions pin the instruction; compliance is measured on live answers.
  */
 describe("the kitab citation rule", () => {
-  const ruleTwo = (language: "id" | "en"): string =>
-    chatSystemPrompt(language)
-      .split("\n")
-      .find((line) => line.startsWith("2."))!;
-
   it.each([
     [
       "id",
@@ -70,7 +72,7 @@ describe("the kitab citation rule", () => {
   ] as const)(
     "says a hadith number printed inside a kitab is text, not a citation address (%s)",
     (language, notAnAddress, kitabLabelParts, hrConversion) => {
-      const rule = ruleTwo(language);
+      const rule = ruleLine(language, 2);
       // The instruction names the kitab label's parts and the internal-number shape.
       expect(rule).toMatch(kitabLabelParts);
       expect(rule).toContain("# 22703");
@@ -170,9 +172,7 @@ describe("the usul authority order", () => {
     ["id", ["Quran", "Hadits", "Tafsir", "Kitab"]],
     ["en", ["Quran", "Hadith", "Tafsir", "Kitab"]],
   ] as const)("states the authority order in order (%s)", (language, sources) => {
-    const rule = chatSystemPrompt(language)
-      .split("\n")
-      .find((line) => line.startsWith("7."));
+    const rule = ruleLine(language, 7);
     expect(rule).toBeDefined();
     // Every source of the authority order is named, and named in that order —
     // the sequence is the content, so its absence is the defect.
@@ -184,9 +184,7 @@ describe("the usul authority order", () => {
   it.each([["id"], ["en"]] as const)("carries the hadith grade precedence (%s)", (language) => {
     // mutawatir > sahih > hasan, with dhaif flagged: the grade order is part of
     // the authority rule, not a separate hint.
-    const rule = chatSystemPrompt(language)
-      .split("\n")
-      .find((line) => line.startsWith("7."))!;
+    const rule = ruleLine(language, 7);
     const grades = ["mutawatir", "sahih", "hasan"].map((grade) => rule.indexOf(grade));
     for (const grade of grades) expect(grade).toBeGreaterThan(-1);
     expect(grades).toEqual([...grades].sort((a, b) => a - b));
@@ -215,48 +213,42 @@ describe("the usul authority order", () => {
  * ignored (see the specific-fact block above).
  */
 describe("the evidence-present answer rule", () => {
-  /** Rule 1's line — the refusal and the duty that qualifies it share it. */
-  const ruleOne = (language: "id" | "en"): string =>
-    chatSystemPrompt(language)
-      .split("\n")
-      .find((line) => line.startsWith("1."))!;
-
   it("answers from the context under the question's own term, per language", () => {
     // The licence is scoped to evidence that describes the asked thing under
     // another name — ADR-0015's condition, not a general "the term is absent,
     // so answer anyway".
-    expect(ruleOne("id")).toMatch(
+    expect(ruleLine("id", 1)).toMatch(
       /Bila konteks memuat jawaban atas hal yang ditanyakan, sekalipun konteks menyebut hal itu dengan nama lain/,
     );
-    expect(ruleOne("en")).toMatch(
+    expect(ruleLine("en", 1)).toMatch(
       /When the context contains the answer to the thing the question asks about, even where the context describes that thing under another name/,
     );
     // Using the question's own term is not itself grounds for refusal.
-    expect(ruleOne("id")).toMatch(
+    expect(ruleLine("id", 1)).toMatch(
       /memakai istilah pertanyaan bukan menambah tafsir dan bukan alasan menolak/,
     );
-    expect(ruleOne("en")).toMatch(
+    expect(ruleLine("en", 1)).toMatch(
       /using the question's own term is not adding interpretation and is not a reason to refuse/,
     );
   });
 
   it("answers a comparison from what the context states, without inventing a ranking", () => {
-    expect(ruleOne("id")).toMatch(/meminta perbandingan atau mana yang paling utama/);
-    expect(ruleOne("en")).toMatch(/asks for a comparison or which option is most excellent/);
+    expect(ruleLine("id", 1)).toMatch(/meminta perbandingan atau mana yang paling utama/);
+    expect(ruleLine("en", 1)).toMatch(/asks for a comparison or which option is most excellent/);
     // The negative half is the product's boundary: the ranking is the evidence's
     // to state, never the model's to supply.
-    expect(ruleOne("id")).toMatch(/jangan menetapkan peringkat yang tidak dinyatakan konteks/);
-    expect(ruleOne("en")).toMatch(/do not set out a ranking the context does not state/);
+    expect(ruleLine("id", 1)).toMatch(/jangan menetapkan peringkat yang tidak dinyatakan konteks/);
+    expect(ruleLine("en", 1)).toMatch(/do not set out a ranking the context does not state/);
   });
 
   it("leaves the absent-fact refusal and the no-gloss ban intact", () => {
     // The permission must not read as "answer anything topical": the same rule
     // still routes a demanded-but-absent fact to the exact sentence, and rule 6
     // still forbids interpretation the context does not carry.
-    expect(ruleOne("id")).toContain(`"${DEFAULT_REFUSALS.id}"`);
-    expect(ruleOne("en")).toContain(`"${DEFAULT_REFUSALS.en}"`);
-    expect(ruleOne("id")).toMatch(/tidak ada di konteks/);
-    expect(ruleOne("en")).toMatch(/is absent from the context/);
+    expect(ruleLine("id", 1)).toContain(`"${DEFAULT_REFUSALS.id}"`);
+    expect(ruleLine("en", 1)).toContain(`"${DEFAULT_REFUSALS.en}"`);
+    expect(ruleLine("id", 1)).toMatch(/tidak ada di konteks/);
+    expect(ruleLine("en", 1)).toMatch(/is absent from the context/);
     expect(chatSystemPrompt("id")).toMatch(/Jangan menambahkan tafsir/);
     expect(chatSystemPrompt("en")).toMatch(/Do not add tafsir/);
   });
