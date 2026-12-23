@@ -108,17 +108,28 @@ describe("the answer-focus rule", () => {
         expect(rule).toMatch(
           /sekali pada riwayat primer\/terkuat, dan secara lengkap untuk setiap hadits yang berbeda/,
         );
-        // A parallel is named by address and grade, not re-quoted.
+        // A parallel is named by address and grade, not re-quoted — and the
+        // compact form is scoped to a printed collection label. A kitab
+        // parallel cites its printed kitab label under rule 2, never its
+        // internal number.
         expect(rule).toMatch(
-          /sebutkan kitab \+ nomor \+ derajat \(beserta penilainya\) secara ringkas/,
+          /bila label sumbernya label koleksi tercetak \(bentuk 'HR\. \.\.\. no\. N'\), sebutkan koleksi \+ nomor \+ derajat \(beserta penilainya\) secara ringkas/,
+        );
+        expect(rule).toMatch(
+          /bila paralelnya tercatat di kitab, sitasi label kitab yang tercetak menurut aturan 2 — nomor yang tercetak di dalam teks kitab itu bukan alamat sitasi/,
         );
         expect(rule).toMatch(/JANGAN mengulang matn Arab lengkap dan isnad untuk setiap paralel/);
       } else {
         expect(rule).toMatch(
           /once for the primary\/strongest narration, and in full for every different hadith/,
         );
-        expect(rule).toMatch(/name the collection \+ number \+ grade \(and its grader\) compactly/);
-        expect(rule).toMatch(/do NOT repeat the full Arabic matn and isnad for every parallel/);
+        expect(rule).toMatch(
+          /when its source label is a printed collection label \(the 'HR\. \.\.\. no\. N' form\), name the collection \+ number \+ grade \(and its grader\) compactly/,
+        );
+        expect(rule).toMatch(
+          /when the parallel is recorded in a kitab passage, cite its printed kitab label under rule 2 — a number printed inside the kitab text is not a citation address/,
+        );
+        expect(rule).toMatch(/Do NOT repeat the full Arabic matn and isnad for every parallel/);
       }
     },
   );
